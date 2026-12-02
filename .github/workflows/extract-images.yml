@@ -1,0 +1,31 @@
+name: Extract Foger images
+on:
+  push:
+    branches: [main]
+    paths:
+      - foger-images-217.zip
+      - .github/workflows/extract-images.yml
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip images
+        run: |
+          if [ ! -f foger-images-217.zip ]; then echo "no zip found"; exit 0; fi
+          if [ -d images ] && [ "$(ls images/*.webp 2>/dev/null | wc -l)" -ge 217 ]; then echo "images already extracted"; exit 0; fi
+          unzip -o foger-images-217.zip
+          mkdir -p docs/assets/img
+          cp images/*.webp docs/assets/img/
+          echo "images: $(ls images/*.webp | wc -l)"
+          echo "docs images: $(ls docs/assets/img/*.webp | wc -l)"
+      - name: Commit extracted images
+        run: |
+          git config user.name "shanthaneddula"
+          git config user.email "60511018+shanthaneddula@users.noreply.github.com"
+          git add images docs/assets/img
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Extract foger-images-217.zip into images/ and docs/assets/img/ [skip ci]"
+          git push
