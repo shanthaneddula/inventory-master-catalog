@@ -1,0 +1,8 @@
+{
+  "runtime": "typescript",
+  "platformVersion": 31,
+  "entry": "client/dist/index.html",
+  "name": "Foger — Shelf Count & Reorder",
+  "slug": "foger-shelf-count-reorder",
+  "managedCronJobs": []
+}
