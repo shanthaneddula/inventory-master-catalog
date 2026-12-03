@@ -53,7 +53,47 @@ not yet in `docs/index.html`).
 - No prices for Lost Mary anywhere in the source discussion — none are recorded.
 - No 0% nicotine Lost Mary flavours were listed in the source — none are recorded.
   See `VERIFICATION.md` for the 45-vs-51 MT35000 count discrepancy (unreconciled).
-- `docs/preview.html` — test-first preview with both brands, brand pills,
+- `docs/preview.html` — test-first preview with all three brands, brand pills,
+  series sub-tabs, 3-Col / 1-Row layout toggle, counted items sinking to the
+  bottom, Shelf=0 counting as filled. Test it on a phone before it replaces
+  `docs/index.html`.
+
+
+**Fifty Bar** — added Dec 3, 2026 on branch `feat/lost-mary-ui` (preview only,
+not yet in `docs/index.html`).
+
+| Series | Flavors | In stock | Sold out |
+| --- | ---: | ---: | ---: |
+| Air | 15 | 0 | 15 |
+| Mini | 10 | 0 | 10 |
+| DVRT | 11 | 11 | 0 |
+| Black Series | 10 | 3 | 7 |
+| White Series | 10 | 3 | 7 |
+| Midnight Series | 10 | 6 | 4 |
+| Texas Edition | 9 | 7 | 2 |
+| Silver Series | 10 | 0 | 10 |
+| Nixodine | 10 | 6 | 4 |
+| X Fruitia | 20 | 10 | 10 |
+| X Hidden Hills | 18 | 11 | 7 |
+| X Humble | 11 | 2 | 9 |
+| **Total Fifty Bar items** | **144** | **59** | **85** |
+
+- `data/fifty-bar/catalog.json` — 144 rows, entityIds 40001-40144.
+  SHA-256: `4ddd6788dff6f968c38189cb0dec46d699cf6841f9e54166e3f0d8743c7cae6a`
+- `data/fifty-bar/catalog.csv` — the same 144 rows as a UTF-8 CSV.
+- `data/fifty-bar/images-manifest.json` — no photos extracted yet; every entry
+  is sha256 null / bytes 0 with the note "No direct CDN photo extracted yet;
+  initials fallback active". The preview UI shows initials badges.
+- Specs: 20K series 20,000 puffs / 800mAh / 18mL / 5%; Air 800mAh / 5% (no
+  puff count or e-liquid shown); Mini 500mAh / 7mL / 5% (no puff count shown);
+  DVRT 5% (no battery, e-liquid or puff count shown); Nixodine 20,000 puffs /
+  800mAh / 18mL with nicotine recorded as "Not nicotine" — see VERIFICATION.md
+  for the contradiction with the image alt text ("tobacco-free 6-methyl
+  nicotine"), which is unresolved.
+- No prices are recorded in the catalog (schema has no price field); site
+  prices are in VERIFICATION.md. Only 11 rows have a verified sourceUrl;
+  the other 133 are empty because product slugs cannot be reliably guessed.
+- `docs/preview.html` — test-first preview with all three brands, brand pills,
   series sub-tabs, 3-Col / 1-Row layout toggle, counted items sinking to the
   bottom, Shelf=0 counting as filled. Test it on a phone before it replaces
   `docs/index.html`.

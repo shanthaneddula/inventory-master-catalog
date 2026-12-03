@@ -3,6 +3,119 @@
 **Repo rule: this is a master copy. No changes unless verified, with proofs
 attached to the change request (CR).**
 
+## Dec 3, 2026 — Fifty Bar added (branch feat/lost-mary-ui)
+
+- **Source:** https://fiftybars.com/find-your-vape/ — full finder extraction
+  on Dec 3, 2026 (browser-task:f5401fb0, device Chrome on the user's laptop).
+  No age gate appeared, no sign-in, no order, nothing added to a cart.
+  The finder shows 146 products = **144 vape products + 2 accessories**
+  (Dual Port Charger $15.99, Type-C charging cable $9.99, both in stock).
+  The 2 accessories are NOT in this catalog.
+- **Counts (in stock / sold out on the finder, Dec 3, 2026):**
+
+  | Series | Count | In stock | Sold out |
+  | --- | ---: | ---: | ---: |
+  | Fifty Bar Air | 15 | 0 | 15 |
+  | Fifty Bar Mini | 10 | 0 | 10 |
+  | Fifty Bar DVRT | 11 | 11 | 0 |
+  | Fifty Bar Black Series | 10 | 3 | 7 |
+  | Fifty Bar White Series | 10 | 3 | 7 |
+  | Fifty Bar Midnight Series | 10 | 6 | 4 |
+  | Fifty Bar Texas Edition | 9 | 7 | 2 |
+  | Fifty Bar Silver Series | 10 | 0 | 10 |
+  | Fifty Bar Nixodine | 10 | 6 | 4 |
+  | Fifty Bar X Fruitia | 20 | 10 | 10 |
+  | Fifty Bar X Hidden Hills | 18 | 11 | 7 |
+  | Fifty Bar X Humble | 11 | 2 | 9 |
+  | **Total Fifty Bar items** | **144** | **59** | **85** |
+
+  Row order inside each series follows the extraction: in-stock flavours
+  first, then sold out. Availability is a Dec 3 snapshot only — the catalog
+  has no stock field and is not a live stock check.
+- **Specs (Device Details tab of representative product pages; shared
+  across all flavours in a series):**
+  - Air: battery 800mAh; nicotine 5% (50mg); FreshMax coil; Boost/Eco
+    modes; full display; USB-C rechargeable; MTL; disposable.
+    **Puff count NOT SHOWN; e-liquid capacity NOT SHOWN** — both fields
+    are empty in the catalog, not inferred.
+  - Mini: battery 500mAh; e-liquid 7mL; nicotine 5% (50mg); FreshMax coil;
+    single mode; no display; USB-C rechargeable; MTL; disposable.
+    **Puff count NOT SHOWN** — field empty, not inferred.
+  - DVRT: nicotine 5% (50mg); fixed coil; fixed airflow; single mode;
+    no display; NOT rechargeable; MTL; disposable.
+    **Battery, e-liquid capacity and puff count NOT SHOWN** — all empty.
+  - 20K hardware (Black, White, Midnight, Texas, Silver, X Fruitia,
+    X Hidden Hills, X Humble): 20,000 puffs; 800mAh; 18mL; 5% (50mg);
+    dual parallel mesh coil; adjustable airflow; Normal/Boost modes;
+    full display; USB-C rechargeable; MTL; disposable. Verified in full
+    Device Details tables for Black Series and X Fruitia; every 20K
+    product page carries the same statement "Every Fifty Bar runs the
+    same hardware: an 18mL tank, an 800mAh rechargeable battery, a Dual
+    Parallel [mesh coil]…".
+  - Nixodine: same 20K hardware (20,000 puffs; 800mAh; 18mL) EXCEPT
+    nicotine — see the contradiction below.
+- **Nixodine nicotine contradiction — NOT resolved:** the Device Details
+  table says Nicotine Level **"Not nicotine"**, while the product image
+  alt text describes it as **"tobacco-free 6-methyl nicotine"**. Both are
+  reported exactly as shown. The catalog records nicotineLevel as
+  "Not nicotine" (the table value). Do not change it without a fresh
+  check of the Nixodine product page.
+- **Prices (site prices, Dec 3, 2026 — recorded here only; the catalog
+  schema has NO price field):** Air $19.99; Mini $12.99; DVRT $8.99;
+  Black / White / Midnight / Silver / Nixodine / X Fruitia / X Hidden
+  Hills / X Humble $16.99, was $19.99; Texas Edition mostly $16.99,
+  was $19.99, except Chill Out Watermelon and Sour Mango at $19.99.
+  Site header also advertises "20K MAX PUFFS / 115+ FLAVORS /
+  $9 FLAT RATE SHIP" and "Orders are currently shipping within
+  7 business days".
+- **Flavour descriptions:** the finder truncates every description, so
+  all non-verified descriptions in the catalog are the truncated text
+  exactly as displayed (ending in "…"). Full one-line descriptions
+  verified on product pages: Air Blue Sour Burst; Mini Banana Churro;
+  DVRT Blue Razz Ice; Black Cinnamon Funnel Cake; White Frozen
+  Watermelon; Nixodine Baja Mango; X Fruitia Baja Burst, Berry Pop,
+  Bonker Berries; X Hidden Hills Yeti Mint; X Humble Sweet Mint.
+  Notes from the extraction, kept out of the flavour profiles:
+  White Frozen Watermelon was formerly "Watermelon Patch"; X Fruitia
+  Island Punch was formerly "Hawaii'n Punch"; X Fruitia Sour Punch was
+  formerly "Sour Batch"; X Fruitia Berry Pop is shown on the device as
+  "B-Pop"; X Hidden Hills Iced Out Mint is listed as
+  "Hidden Hills X Diamond Boyz". The finder's grid occasionally
+  misaligned description text between cards across renders; the affected
+  texts (Berry Pop, Bonker Berries, X Hidden Hills in-stock flavours)
+  were cross-checked against product pages and three independent renders.
+  Flavour names, prices, availability and specs were consistent across
+  every render.
+- **Product page URLs — do NOT guess slugs:** only the 11 verified pages
+  in the extraction have a `sourceUrl` (Air Blue Sour Burst, Mini Banana
+  Churro, DVRT Blue Razz Ice, Black Cinnamon Funnel Cake, White Frozen
+  Watermelon via /watermelon-patch-fifty-bar/, Nixodine Baja Mango,
+  X Fruitia Baja Burst, Berry Pop via /b-pop-fruitia-fifty-bar/, Bonker
+  Berries, X Hidden Hills Yeti Mint, X Humble Sweet Mint). All other
+  133 rows have `sourceUrl` empty. Product URLs use legacy/variant
+  slugs — a guessed /berry-pop-fruitia-fifty-bar/ returned a 404.
+  Each flavour's page must be reached through its finder
+  "View Product" link. Per-series finder URLs:
+  https://fiftybars.com/find-your-vape/?vf_series=fifty+bar+air
+  (and likewise fifty+bar+mini, fifty+bar+dvrt, fifty+bar+black+series,
+  fifty+bar+white+series, fifty+bar+midnight+series,
+  fifty+bar+texas+edition, fifty+bar+silver+series, fifty+bar+nixodine,
+  fifty+bar+x+fruitia, fifty+bar+x+hidden+hills, fifty+bar+x+humble).
+- **Images:** none extracted. `imageUrl` / `imageFile` are empty on all
+  144 rows; `data/fifty-bar/images-manifest.json` has sha256 null /
+  bytes 0 with the note "No direct CDN photo extracted yet; initials
+  fallback active". The preview UI shows initials badges.
+- **`data/fifty-bar/catalog.json` SHA-256:**
+  `4ddd6788dff6f968c38189cb0dec46d699cf6841f9e54166e3f0d8743c7cae6a`
+- **UI (test-first):** `docs/preview.html` now embeds 473 products
+  (Foger 223 + Lost Mary 106 + Fifty Bar 144) with brand pills
+  All (473) / Foger (223) / Lost Mary (106) / Fifty Bar (144) and
+  dynamic series sub-tabs for all 12 Fifty Bar series. All existing
+  preview behaviour is unchanged (1-Row toggle, counted sink, Shelf=0
+  counts as filled, Verify Data with initials fallback).
+  `docs/index.html` was NOT changed on this branch. Test preview.html
+  on iPhone/Android before replacing index.html or merging.
+
 ## Dec 2, 2026 — Lost Mary added (branch feat/lost-mary-ui) + Foger 0% pods
 
 - **Lost Mary source:** Gemini discussion "Reclaimer Price Guide"
