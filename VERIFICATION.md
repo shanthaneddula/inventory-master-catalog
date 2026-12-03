@@ -3,6 +3,66 @@
 **Repo rule: this is a master copy. No changes unless verified, with proofs
 attached to the change request (CR).**
 
+## Dec 2, 2026 — Lost Mary added (branch feat/lost-mary-ui) + Foger 0% pods
+
+- **Lost Mary source:** Gemini discussion "Reclaimer Price Guide"
+  (https://gemini.google.com/share/81a3f14e3125045cf1d490bd062a5116, 2 Dec 2026).
+  lostmary.com has no public GraphQL/JSON product feed — its MT35000 page
+  renders a JS carousel exposing only 5 flavours in static indexing
+  (Pink Lemonade, Scary Berry, Strawberry, Tigers Blood, Watermelon).
+  The full list below follows the Gemini generator script, source recorded as
+  "lostmary.com + authorized US distributor catalog". No prices and no
+  product photos were extracted for Lost Mary; `imageUrl` / `imageFile` /
+  `sourceUrl` are empty on all 106 rows and the UI uses the initials fallback.
+- **Counts:**
+
+  | Series | Count |
+  | --- | ---: |
+  | MT35000 Turbo | 51 |
+  | NERA Fullview 70K Kit | 16 |
+  | NERA Fullview 70K Pod | 19 |
+  | VIZ 55K | 20 |
+  | **Total Lost Mary items** | **106** |
+
+  Specs (from the Gemini discussion): MT35000 Turbo 35,000 puffs, 1000mAh,
+  18 mL; NERA Fullview 70K Kit 70,000 puffs, 800mAh, 2x12 mL pods;
+  NERA Fullview 70K Pod 70,000 puffs total, reuses the Kit's 800mAh battery;
+  VIZ 55K 55,000 puffs, 850mAh, 16.7 mL. All 5% (50mg).
+- **Discrepancy — NOT reconciled:** Gemini's own summary table said
+  45 MT35000 flavours / 97 Lost Mary total, but its generator script listed
+  51 MT35000 / 106 total. This catalog follows the 106-item script list.
+  Recount against lostmary.com / the distributor catalog before treating
+  Lost Mary as fully verified.
+- **Flavour profiles:** only one profile was given in the Gemini discussion —
+  MT35000 Baja Splash: "Sweet tropical citrus soda with a smooth cream
+  finish". Every other Lost Mary row carries the flavour name only as its
+  profile. No profile, price, image, source URL or spec was invented.
+- **0% nicotine — Lost Mary: none listed.** The Gemini discussion listed no
+  0% / nicotine-free flavour for either brand. All Lost Mary rows are 5%.
+  The user still needs to name which Lost Mary 0% flavours he carries.
+- **Foger 0% pods (user-confirmed shop stock, 2026-12-02):** 5 new
+  Switch Pro Pod rows, entityIds 30001-30005 — Blue Razz Ice 0%,
+  Cool Mint 0%, Juicy Peach Ice 0%, Miami Mint 0%, Watermelon Ice 0%.
+  Each copies puffCount 30,000, battery 200mAh, profile, sourceUrl,
+  imageUrl and imageFile from its matching 5% namesake (all 5 namesakes
+  exist in the feed catalog). These 5 rows are NOT from the fogervapes.com
+  feed; their `source` field says so. Foger counts are now
+  Kit 91 / Pod 101 / Bit 30 / Battery 1 / **total 223 / flavours 222**.
+  `data/foger/images-manifest.json` is unchanged (namesake photos reused).
+- **`data/lost-mary/catalog.json` SHA-256:**
+  `ab730d2ce6862e5ed00bb1f769c558f0752c212de896e905be1604be2573ad31`
+- **`data/foger/catalog.json` SHA-256 (after 0% addition):**
+  `9d86911caffa74728e07c31a50aba6078a7e8feb89b7a64ad519c344332fcc00`
+- **UI (test-first):** `docs/preview.html` is the preview only —
+  brand pills All (329) / Foger (223) / Lost Mary (106), dynamic series
+  sub-tabs, [3-Col]/[1-Row] layout toggle, active-row highlight,
+  move-to-bottom on Done or 150ms after blur (with scrollIntoView
+  nearest, to avoid the jumping-row trap), Shelf=0 counts as filled,
+  untouched blank stays uncounted, -/+ steppers with tappable number
+  (0-5), Verify Data reads both catalogs with initials fallback.
+  `docs/index.html` was NOT changed on this branch. Test preview.html on
+  iPhone/Android before replacing index.html or merging.
+
 ## Dec 1, 2026 verification proof (this package)
 
 - **Source checked live:** https://fogervapes.com/flavor-finder/

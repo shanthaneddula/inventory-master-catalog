@@ -13,25 +13,51 @@ extract, verify, and update it (see `VERIFICATION.md`).
 | Series | Flavors |
 | --- | ---: |
 | Switch Pro Kit | 91 |
-| Switch Pro Pod | 96 |
+| Switch Pro Pod | 101 (96 at 5% + 5 at 0%, user-confirmed Dec 2, 2026) |
 | Bit 35K | 30 |
 | Switch Pro Battery (charging device, not a flavor) | 1 |
-| **Total listed items** | **218** |
-| **Total flavors** | **217** |
+| **Total listed items** | **223** |
+| **Total flavors** | **222** |
 
 - `data/foger/catalog.json` — one row per product: entityId, series, flavor name,
   full flavor profile, specs (puff count, nicotine, battery, e-liquid flavor),
   `sourceUrl` (the product's own page on fogervapes.com, copied from the feed,
   never constructed), `imageUrl` (the original CDN URL), and `imageFile`
   (the stored image in `images/`).
-  SHA-256: `b07d88eebb122b825280a481251131dd10be2ebb2a007d71f8f39a8eb1a05b32`
-- `data/foger/catalog.csv` — the same 218 rows as a UTF-8 CSV.
+  SHA-256: `9d86911caffa74728e07c31a50aba6078a7e8feb89b7a64ad519c344332fcc00` (was `b07d88eebb122b825280a481251131dd10be2ebb2a007d71f8f39a8eb1a05b32` before the Dec 2 0% addition)
+- `data/foger/catalog.csv` — the same 223 rows as a UTF-8 CSV.
 - `data/foger/images-manifest.json` — per product: CDN image URL, stored file,
   SHA-256 and byte size of the stored image, and a note where there is no image.
 - `images/` — 217 product photos, downloaded once from the CDN and converted
   to WebP (2.9 MB total). One product has no photo in the feed:
   **Pink & Blue (Switch Pro Kit)** — its tile uses an initials fallback.
   No image was invented for it.
+
+**Lost Mary** — added Dec 2, 2026 on branch `feat/lost-mary-ui` (preview only,
+not yet in `docs/index.html`).
+
+| Series | Flavors |
+| --- | ---: |
+| MT35000 Turbo | 51 |
+| NERA Fullview 70K Kit | 16 |
+| NERA Fullview 70K Pod | 19 |
+| VIZ 55K | 20 |
+| **Total Lost Mary items** | **106** |
+
+- `data/lost-mary/catalog.json` — 106 rows, all 5% (50mg), entityIds 20001-20106.
+  SHA-256: `ab730d2ce6862e5ed00bb1f769c558f0752c212de896e905be1604be2573ad31`
+- `data/lost-mary/catalog.csv` — the same 106 rows as a UTF-8 CSV.
+- `data/lost-mary/images-manifest.json` — no photos extracted yet; every entry
+  is sha256 null / bytes 0 with the note "No direct CDN photo extracted yet;
+  initials fallback active". The preview UI shows initials badges.
+- No prices for Lost Mary anywhere in the source discussion — none are recorded.
+- No 0% nicotine Lost Mary flavours were listed in the source — none are recorded.
+  See `VERIFICATION.md` for the 45-vs-51 MT35000 count discrepancy (unreconciled).
+- `docs/preview.html` — test-first preview with both brands, brand pills,
+  series sub-tabs, 3-Col / 1-Row layout toggle, counted items sinking to the
+  bottom, Shelf=0 counting as filled. Test it on a phone before it replaces
+  `docs/index.html`.
+
 - `docs/` — the no-cost shelf-count site (GitHub Pages). Minimal Count page
   (flavor, On Shelf / To Order steppers, search, line filters, progress,
   Copy Order, CSV export; counts live only in the visitor's browser and all
@@ -60,7 +86,7 @@ inventory-master-catalog/
 
 See `VERIFICATION.md`. In short: re-pull the fogervapes.com storefront
 GraphQL feed, count Kit / Pod / Bit / Battery, and compare against
-91 / 96 / 30 / 1. To re-check a single product, open its `sourceUrl` from
+91 / 101 / 30 / 1. To re-check a single product, open its `sourceUrl` from
 `catalog.json` and compare the flavor profile, specs, and photo with the
 row and with `images/<slug>.webp`.
 

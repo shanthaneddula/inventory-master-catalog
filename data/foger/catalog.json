@@ -4,11 +4,11 @@
   "verifiedAt": "2026-12-01",
   "counts": {
     "kit": 91,
-    "pod": 96,
+    "pod": 101,
     "bit": 30,
     "battery": 1,
-    "totalItems": 218,
-    "flavors": 217
+    "totalItems": 223,
+    "flavors": 222
   },
   "products": [
     {
@@ -1580,6 +1580,22 @@
       "source": "fogervapes.com/flavor-finder/"
     },
     {
+      "entityId": 30001,
+      "series": "pod",
+      "seriesLabel": "Switch Pro Pod",
+      "flavorName": "Blue Razz Ice 0%",
+      "flavorProfile": "Blue Razz Ice: Tart blue raspberry candy up front with a crisp menthol chill on the exhale. Sweet, sharp, and refreshingly cold from the first puff to the last.",
+      "puffCount": "30,000",
+      "nicotineLevel": "0%",
+      "batteryCapacity": "200mAh",
+      "eliquidFlavor": "blue razz",
+      "sourceUrl": "https://fogervapes.com/blue-razz-ice-foger-switch-pro-pod-30k-puffs/",
+      "imageUrl": "https://cdn11.bigcommerce.com/s-rq1lhizmqq/images/stencil/500w/products/11429/9994/blue-razz-ice-foger-switch-pro-30k-puffs-pod__23947.1796158707.png",
+      "imageFile": "images/pod-blue-razz-ice.webp",
+      "verifiedAt": "2026-12-02",
+      "source": "User-confirmed shop stock (2026-12-02); profile/photo from 5% namesake, not the fogervapes.com feed"
+    },
+    {
       "entityId": 11712,
       "series": "pod",
       "seriesLabel": "Switch Pro Pod",
@@ -1786,6 +1802,22 @@
       "imageFile": "images/pod-cool-mint.webp",
       "verifiedAt": "2026-12-01",
       "source": "fogervapes.com/flavor-finder/"
+    },
+    {
+      "entityId": 30002,
+      "series": "pod",
+      "seriesLabel": "Switch Pro Pod",
+      "flavorName": "Cool Mint 0%",
+      "flavorProfile": "Cool Mint: Clean peppermint with a crisp, cooling finish and no fruit in the way. Sharp, simple, and refreshing from the first puff to the last.",
+      "puffCount": "30,000",
+      "nicotineLevel": "0%",
+      "batteryCapacity": "200mAh",
+      "eliquidFlavor": "mint",
+      "sourceUrl": "https://fogervapes.com/cool-mint-foger-switch-pro-pod-30k-puffs/",
+      "imageUrl": "https://cdn11.bigcommerce.com/s-rq1lhizmqq/images/stencil/500w/products/11365/9987/cool-mint-foger-switch-pro-30k-puffs-pod__26761.1788982322.png",
+      "imageFile": "images/pod-cool-mint.webp",
+      "verifiedAt": "2026-12-02",
+      "source": "User-confirmed shop stock (2026-12-02); profile/photo from 5% namesake, not the fogervapes.com feed"
     },
     {
       "entityId": 11710,
@@ -2108,6 +2140,22 @@
       "source": "fogervapes.com/flavor-finder/"
     },
     {
+      "entityId": 30003,
+      "series": "pod",
+      "seriesLabel": "Switch Pro Pod",
+      "flavorName": "Juicy Peach Ice 0%",
+      "flavorProfile": "Juicy Peach Ice: Ripe, juicy peach up front with a clean menthol chill on the exhale. Sweet, bright, and refreshingly cold from the first puff to the last.",
+      "puffCount": "30,000",
+      "nicotineLevel": "0%",
+      "batteryCapacity": "200mAh",
+      "eliquidFlavor": "peach",
+      "sourceUrl": "https://fogervapes.com/juicy-peach-ice-foger-switch-pro-pod-30k-puffs/",
+      "imageUrl": "https://cdn11.bigcommerce.com/s-rq1lhizmqq/images/stencil/500w/products/11490/9824/juicy-peach-ice-foger-switch-pro-30k-puffs-pod__45155.1788982076.png",
+      "imageFile": "images/pod-juicy-peach-ice.webp",
+      "verifiedAt": "2026-12-02",
+      "source": "User-confirmed shop stock (2026-12-02); profile/photo from 5% namesake, not the fogervapes.com feed"
+    },
+    {
       "entityId": 11714,
       "series": "pod",
       "seriesLabel": "Switch Pro Pod",
@@ -2250,6 +2298,22 @@
       "imageFile": "images/pod-miami-mint.webp",
       "verifiedAt": "2026-12-01",
       "source": "fogervapes.com/flavor-finder/"
+    },
+    {
+      "entityId": 30004,
+      "series": "pod",
+      "seriesLabel": "Switch Pro Pod",
+      "flavorName": "Miami Mint 0%",
+      "flavorProfile": "Miami Mint: Cool spearmint with a bright, clean finish and a light sweetness underneath. Crisp, smooth, and refreshing from the first puff to the last.",
+      "puffCount": "30,000",
+      "nicotineLevel": "0%",
+      "batteryCapacity": "200mAh",
+      "eliquidFlavor": "mint",
+      "sourceUrl": "https://fogervapes.com/miami-mint-foger-switch-pro-pod-30k-puffs/",
+      "imageUrl": "https://cdn11.bigcommerce.com/s-rq1lhizmqq/images/stencil/500w/products/11370/9960/miami-mint-foger-switch-pro-30k-puffs-pod__10187.1788982280.png",
+      "imageFile": "images/pod-miami-mint.webp",
+      "verifiedAt": "2026-12-02",
+      "source": "User-confirmed shop stock (2026-12-02); profile/photo from 5% namesake, not the fogervapes.com feed"
     },
     {
       "entityId": 11711,
@@ -2954,6 +3018,22 @@
       "imageFile": "images/pod-watermelon-ice.webp",
       "verifiedAt": "2026-12-01",
       "source": "fogervapes.com/flavor-finder/"
+    },
+    {
+      "entityId": 30005,
+      "series": "pod",
+      "seriesLabel": "Switch Pro Pod",
+      "flavorName": "Watermelon Ice 0%",
+      "flavorProfile": "Watermelon Ice: Juicy, ripe watermelon with a clean menthol chill on the exhale. Sweet, light, and refreshingly cold from the first puff to the last.",
+      "puffCount": "30,000",
+      "nicotineLevel": "0%",
+      "batteryCapacity": "200mAh",
+      "eliquidFlavor": "watermelon",
+      "sourceUrl": "https://fogervapes.com/watermelon-ice-foger-switch-pro-pod-30k-puffs/",
+      "imageUrl": "https://cdn11.bigcommerce.com/s-rq1lhizmqq/images/stencil/500w/products/11357/9958/watermelon-ice-foger-switch-pro-30k-puffs-pod__42067.1788982276.png",
+      "imageFile": "images/pod-watermelon-ice.webp",
+      "verifiedAt": "2026-12-02",
+      "source": "User-confirmed shop stock (2026-12-02); profile/photo from 5% namesake, not the fogervapes.com feed"
     },
     {
       "entityId": 11713,
