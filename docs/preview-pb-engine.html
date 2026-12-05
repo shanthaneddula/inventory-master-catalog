@@ -184,7 +184,11 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 #undo-dismiss{flex:0 0 auto;width:44px;height:44px;border:none;background:transparent;color:#fff;font-size:16px}
 
 /* --- verify summary (engine CSS) --- */
-.pbv{border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:8px;overflow:hidden;
+/* overflow:clip (NOT hidden): clip still rounds the card corners, but unlike
+   hidden it does NOT make .pbv a scroll container — a hidden ancestor would
+   become the sticky header's scrollport and disable viewport sticking
+   entirely (the matrix header would scroll away with the page). */
+.pbv{border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:8px;overflow:clip;
   box-shadow:0 1px 3px rgba(0,0,0,0.04)}
 .pbv-head,.pbs-head{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 12px;background:none;border:none;text-align:left;font:inherit;color:var(--text)}
 .pbv-name{font-size:15px;font-weight:800;flex-shrink:0}
@@ -266,6 +270,65 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
 .tshold{flex:0 0 auto;min-height:44px;padding:0 12px;background:#f2f2f2;border:1px solid var(--border);
   border-radius:999px;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .tshold[aria-pressed="true"]{background:#000;color:#fff;border-color:#000}
+
+/* Series subtitle (Kit vs Pod disambiguation): brand · seriesLabel directly
+   under the flavour name, above the specs line. 12px #545454 (AAA). */
+.series-sub{font-size:12px;color:var(--dim);line-height:1.3;margin-top:1px}
+
+/* ===== verify comparison matrix (Amazon-style) =====
+   The header bar is a SEPARATE sticky element above the scroll wrapper:
+   a thead inside the horizontally-scrolling wrapper cannot stick on vertical
+   scroll (the wrapper becomes a vertical scroll container with no overflow,
+   so sticky top never engages — verified in the headless gate). The header
+   row is synced to the table's scrollLeft via transform, and the left
+   "Product" cell is fixed while the supplier cells slide. Column widths are
+   identical in header and table (table-layout:fixed): sticky 148px, each
+   supplier 84px, total 484px — always wider than a 360/390px viewport, so
+   the table always scrolls horizontally. */
+.mx{position:relative;margin:4px 0 8px}
+.mx-head{position:sticky;top:var(--header-h,142px);z-index:12;display:flex;background:var(--surface);
+  border:1px solid var(--border);border-bottom:none;border-radius:12px 12px 0 0;overflow:hidden}
+.mx-h-sticky{flex:0 0 148px;width:148px;min-height:44px;display:flex;align-items:center;padding:0 12px;
+  font-size:13px;font-weight:800;background:var(--surface);box-shadow:4px 0 8px -4px rgba(0,0,0,.18);z-index:2}
+.mx-h-scroll{flex:1;min-width:0;overflow:hidden}
+.mx-h-row{display:flex;width:336px;will-change:transform}
+.mx-hcell{flex:0 0 84px;width:84px;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.mx-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x;border:1px solid var(--border);
+  border-top:none;border-radius:0 0 12px 12px;background:var(--surface)}
+.mx-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:484px}
+.mx-table td{border-top:1px solid var(--border);vertical-align:top;padding:8px;background:var(--surface)}
+.mx-table tr:first-child td{border-top:none}
+.mx-table td + td{border-left:1px solid var(--border)}
+td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -4px rgba(0,0,0,.18)}
+.mx-name{font-size:14px;font-weight:800;line-height:1.25;overflow-wrap:break-word}
+.mx-hand{font-size:12px;color:var(--dim);margin-top:2px}
+.mx-step{display:flex;align-items:center;gap:4px;margin-top:6px}
+.mx-step-lbl{font-size:10px;font-weight:800;letter-spacing:.05em;color:var(--dim);flex:0 0 auto}
+.mx-btn{width:40px;height:44px;flex:0 0 auto;border-radius:12px;border:none;background:#f2f2f2;color:var(--text);
+  font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+.mx-val{flex:1;min-width:0;height:44px;text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;
+  background:#f9f9f9;color:var(--text);border:1px solid transparent;border-radius:8px;padding:0 2px;
+  -webkit-appearance:none;appearance:none;outline:none}
+.mx-val:focus{border-color:#000;box-shadow:0 0 0 2px rgba(0,0,0,.15)}
+.mx-cell{width:84px;text-align:center;cursor:pointer}
+.mx-price{display:block;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.mx-status{display:block;font-size:11px;font-weight:700;color:var(--dim);margin-top:2px}
+.mx-cell.sel{background:#000 !important;color:#fff}
+.mx-cell.sel .mx-status{color:#fff}
+.mx-cell.out{background:#f2f2f2;color:var(--dim);cursor:default}
+.mx-cell.sel-out{outline:2px dashed #000;outline-offset:-2px}
+.mx-cell.nodata{color:var(--dim);cursor:default}
+.mx-fade{position:absolute;top:0;right:0;bottom:0;width:28px;pointer-events:none;z-index:5;
+  background:linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,.9))}
+
+/* ===== by supplier tab ===== */
+#sup-sel{width:100%;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface);
+  padding:0 10px;margin-top:12px}
+.sup-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#000;
+  color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
+.sup-badge.out{background:var(--track);color:var(--dim)}
+.sup-badge.nodata{background:transparent;border:1px dashed var(--border);color:var(--dim)}
+.tile.sup-out{opacity:.55}
 </style>
 </head>
 <body>
@@ -278,6 +341,7 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
   <nav class="tabs" role="tablist" aria-label="Screens">
     <button id="tab-count" class="tab active" type="button" role="tab" aria-selected="true">Count</button>
     <button id="tab-verify" class="tab" type="button" role="tab" aria-selected="false">Verify</button>
+    <button id="tab-supplier" class="tab" type="button" role="tab" aria-selected="false">By Supplier</button>
   </nav>
 </header>
 <main>
@@ -296,9 +360,19 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
     <div class="grid list-mode" id="grid"></div>
   </section>
   <section id="main-verify" class="hidden">
-    <p class="verify-note">Only items with boxes &gt; 0. This is the order, not the catalog. Prices are per box.</p>
+    <p class="verify-note">Items you've counted or ordered. Tap a supplier cell to assign it — tapping an in-stock cell adds 1 box if the order is 0. Prices are per box.</p>
     <button id="show-empty" type="button" class="linklike" hidden></button>
     <div id="vlist"></div>
+  </section>
+  <section id="main-supplier" class="hidden">
+    <select id="sup-sel" aria-label="Choose wholesaler">
+      <option value="aws" selected>AWS</option>
+      <option value="xpress">Xpress</option>
+      <option value="fs">FS</option>
+      <option value="ludicrous">Ludicrous</option>
+    </select>
+    <p class="verify-note">Only this supplier's prices and stock. Ordering here updates Count and Verify.</p>
+    <div id="suplist"></div>
   </section>
   <section id="main-success" class="hidden">
     <div id="success-root"></div>
@@ -570,6 +644,89 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
     return out;
   }
 
+  /* ---------- verify comparison matrix ----------
+     Rows = items the user has counted (inHand != null) or ordered (boxes > 0),
+     grouped Brand -> Series. Items neither counted nor ordered do not appear.
+     Display column order is AWS, Xpress, FS, Ludicrous (not SUPPLIERS order). */
+  const MATRIX_SUPPLIERS = ['aws', 'xpress', 'fs', 'ludicrous'];
+  const mxScroll = {}; // seriesKey -> last horizontal scrollLeft (restored after re-render)
+
+  function matrixReport(opts) {
+    opts = opts || {};
+    const onOrder = onOrderIndex();
+    const tree = new Map();
+    catalog.forEach(c => {
+      if (onOrder.has(c.id)) return;
+      if (!tree.has(c.brand)) tree.set(c.brand, new Map());
+      const series = tree.get(c.brand);
+      if (!series.has(c.seriesLabel)) {
+        series.set(c.seriesLabel, { seriesLabel: c.seriesLabel, items: [] });
+      }
+      const e = get(c.id);
+      if (e.inHand != null || e.boxes > 0) series.get(c.seriesLabel).items.push(c);
+    });
+    const out = new Map();
+    for (const [brand, seriesMap] of tree) {
+      const kept = new Map();
+      for (const [k, n] of seriesMap) {
+        if (n.items.length > 0 || opts.showEmpty) kept.set(k, n);
+      }
+      if (kept.size) out.set(brand, kept);
+    }
+    return out;
+  }
+
+  function matrixCell(c, supId) {
+    const row = snapshot[supId] && snapshot[supId][Number(c.id)];
+    const assigned = assignedSupplier(c.id);
+    const sel = assigned && assigned.supplier.id === supId;
+    if (!row || row.pricePerBox == null) {
+      return `<td class="mx-cell nodata" aria-disabled="true"><span class="mx-price">—</span><span class="mx-status">No data</span></td>`;
+    }
+    const price = '$' + row.pricePerBox.toFixed(2);
+    if (row.status === 'OUT') {
+      return `<td class="mx-cell out${sel ? ' sel-out' : ''}" aria-disabled="true"><span class="mx-price">${price}</span><span class="mx-status">OUT</span></td>`;
+    }
+    const status = row.status === 'LOW'
+      ? `● LOW${row.qty != null ? ' ≤' + row.qty : ''}` : 'IN';
+    return `<td class="mx-cell${sel ? ' sel' : ''}" data-matrix-sup="${c.id}:${supId}" role="button" tabindex="0" aria-label="${esc(supplierById.get(supId).name)} ${price} ${status} for ${esc(c.flavorName)}"><span class="mx-price">${price}</span><span class="mx-status">${status}</span></td>`;
+  }
+
+  function matrixTable(items, seriesKey) {
+    const headCells = MATRIX_SUPPLIERS.map(id =>
+      `<div class="mx-hcell">${esc(supplierById.get(id).name)}</div>`).join('');
+    const rows = items.map(c => {
+      const e = get(c.id);
+      const boxes = e.boxes || 0;
+      const hand = e.inHand == null ? 'In hand: —' : `In hand: ${e.inHand}`;
+      const cells = MATRIX_SUPPLIERS.map(id => matrixCell(c, id)).join('');
+      return `<tr>
+        <td class="mx-sticky">
+          <div class="mx-name">${esc(c.flavorName)}</div>
+          <div class="series-sub">${esc(c.brand)} · ${esc(c.seriesLabel)}</div>
+          <div class="mx-hand">${hand}</div>
+          <div class="mx-step">
+            <span class="mx-step-lbl">ORD</span>
+            <button type="button" class="mx-btn" data-boxes-step="${c.id}" data-d="-1" aria-label="One box fewer">−</button>
+            <input class="mx-val" data-boxes="${c.id}" inputmode="numeric" autocomplete="off"
+                   value="${boxes || ''}" placeholder="0" aria-label="Boxes to order">
+            <button type="button" class="mx-btn" data-boxes-step="${c.id}" data-d="1" aria-label="One box more">+</button>
+          </div>
+        </td>${cells}
+      </tr>`;
+    }).join('');
+    return `<div class="mx" data-mx="${esc(seriesKey)}">
+      <div class="mx-head">
+        <div class="mx-h-sticky">Product</div>
+        <div class="mx-h-scroll"><div class="mx-h-row">${headCells}</div></div>
+      </div>
+      <div class="mx-wrap" data-mx-wrap="${esc(seriesKey)}">
+        <table class="mx-table"><tbody>${rows}</tbody></table>
+      </div>
+      <div class="mx-fade" aria-hidden="true"></div>
+    </div>`;
+  }
+
   /* ---------- verify summary rendering ---------- */
   const esc = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -593,6 +750,7 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
     const price = a && a.pricePerBox != null ? '$' + (a.pricePerBox * boxes).toFixed(2) : '—';
     return `<div class="pbl" data-row="${c.id}">
       <span class="pbl-name">${esc(c.flavorName)}</span>
+      <span class="series-sub" style="flex:1 1 100%">${esc(c.brand)} · ${esc(c.seriesLabel)}</span>
       <span class="pbl-meta-row">
         <span class="pbl-boxes">${plural(boxes, 'box', 'boxes')}</span>
         ${supBtn}
@@ -663,10 +821,17 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
         </div>`);
       }
     } else {
-      const tree = report({ showEmpty: state.ui.showEmpty });
+      // Brand mode is the comparison matrix: counted-or-ordered items grouped
+      // Brand -> Series; each open series renders one matrix table.
+      const tree = matrixReport({ showEmpty: state.ui.showEmpty });
       for (const [brand, seriesMap] of tree) {
         let toOrder = 0, boxes = 0;
-        for (const n of seriesMap.values()) { toOrder += n.toOrder; boxes += n.boxes; }
+        for (const n of seriesMap.values()) {
+          for (const c of n.items) {
+            const b = get(c.id).boxes || 0;
+            if (b > 0) { toOrder++; boxes += b; }
+          }
+        }
 
         const bKey = 'b:' + brand;
         /* FIX (prototype): a series key beneath this brand implies the brand is open. */
@@ -683,13 +848,18 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
           for (const n of seriesMap.values()) {
             const sKey = bKey + '/' + n.seriesLabel;
             const sOpen = state.ui.openKey === sKey;
+            let sToOrder = 0, sBoxes = 0;
+            for (const c of n.items) {
+              const b = get(c.id).boxes || 0;
+              if (b > 0) { sToOrder++; sBoxes += b; }
+            }
             html.push(`<div class="pbs${sOpen ? ' open' : ''}">
               <button class="pbs-head" type="button" data-open="${esc(sKey)}" aria-expanded="${sOpen}">
                 <span class="pbs-name">${esc(n.seriesLabel)}</span>
-                <span class="pbs-meta">${n.toOrder} to order · ${plural(n.boxes, 'box', 'boxes')}</span>
+                <span class="pbs-meta">${sToOrder} to order · ${plural(sBoxes, 'box', 'boxes')}</span>
                 <span class="pbv-chev">${sOpen ? '▾' : '▸'}</span>
               </button>
-              ${sOpen ? n.items.map(verifyRow).join('') : ''}
+              ${sOpen ? (n.items.length ? matrixTable(n.items, sKey) : '<div class="empty-note">Nothing counted yet.</div>') : ''}
             </div>`);
           }
         }
@@ -698,6 +868,14 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
     }
 
     root.innerHTML = html.join('') || `<div class="empty">Nothing to order yet.</div>`;
+    // Restore matrix horizontal scroll + header sync after the re-render
+    // (a re-render rebuilds the DOM, so scrollLeft would otherwise reset).
+    root.querySelectorAll('[data-mx-wrap]').forEach(w => {
+      const key = w.getAttribute('data-mx-wrap');
+      if (mxScroll[key]) w.scrollLeft = mxScroll[key];
+      const row = w.closest('.mx') && w.closest('.mx').querySelector('.mx-h-row');
+      if (row) row.style.transform = 'translateX(' + (-w.scrollLeft) + 'px)';
+    });
   }
 
   function renderTotals(el) {
@@ -723,8 +901,42 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
     el.classList.toggle('hidden', n === 0);
   }
 
+  /* Matrix cell pick: assign the tapped supplier for this item; if the order
+     qty is 0, auto-add 1 box. OUT / No-data cells carry no data-matrix-sup,
+     so they can never reach here. */
+  function pickMatrixCell(el) {
+    const parts = el.getAttribute('data-matrix-sup').split(':');
+    const id = Number(parts[0]);
+    setSupplierOverride(id, parts[1]);
+    if ((get(id).boxes || 0) === 0) setBoxes(id, 1);
+  }
+
+  /* Matrix horizontal scroll: keep the separate sticky header row in sync and
+     remember the scroll position so a re-render (which rebuilds the DOM)
+     restores it. Scroll events don't bubble, so this listens in capture. */
+  document.addEventListener('scroll', ev => {
+    const w = ev.target && ev.target.closest ? ev.target.closest('[data-mx-wrap]') : null;
+    if (!w) return;
+    const key = w.getAttribute('data-mx-wrap');
+    mxScroll[key] = w.scrollLeft;
+    const mx = w.closest('.mx');
+    const row = mx && mx.querySelector('.mx-h-row');
+    if (row) row.style.transform = 'translateX(' + (-w.scrollLeft) + 'px)';
+  }, true);
+
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const mx = ev.target && ev.target.closest ? ev.target.closest('[data-matrix-sup]') : null;
+    if (!mx) return;
+    ev.preventDefault();
+    pickMatrixCell(mx);
+  });
+
   /* ---------- delegated events ---------- */
   document.addEventListener('click', ev => {
+    const mxEl = ev.target.closest('[data-matrix-sup]');
+    if (mxEl) { pickMatrixCell(mxEl); return; }
+
     const openEl = ev.target.closest('[data-open]');
     if (openEl) {
       const key = openEl.getAttribute('data-open');
@@ -956,6 +1168,7 @@ function tileHTML(c, opts) {
       ${img}
       <div class="tsinfo">
         <div class="name">${esc(c.flavorName)}</div>
+        <div class="series-sub">${esc(c.brand)} · ${esc(c.seriesLabel)}</div>
         <div class="tsmeta">${spec}${supplierLine(c.id)}${onOrderPill}</div>
         ${unitsLine}${lastLine}
         ${hold ? '<div class="tshold-pill">Hold · not restocking</div>' : ''}
@@ -1085,7 +1298,7 @@ document.addEventListener('click', ev => {
     catalog, byId, get, setInHand, setBoxes, bumpBoxes,
     boxUnits, units: id => (get(id).boxes || 0) * boxUnits(id),
     placeOrder, undo, sentToday, onOrderIndex,
-    progress, brandProgress, verifySummary, report, renderVerify, renderTotals, renderSentChip,
+    progress, brandProgress, verifySummary, report, matrixReport, renderVerify, renderTotals, renderSentChip,
     subscribe: fn => { listeners.add(fn); fn(state); return () => listeners.delete(fn); },
     getState: () => state,
     SUPPLIERS, supplierById, setSnapshot, snapshotFor, bestSupplier,
@@ -1149,6 +1362,15 @@ document.addEventListener('click', ev => {
   /* ---------- brand pills ---------- */
   const pillsEl = $('brand-pills');
   function renderPills() {
+    // Dashboard cleanup (A1): the brand cards ARE the navigation on the
+    // dashboard, so the pills row is hidden there entirely. It comes back
+    // in list views (brand / all / search results).
+    if (countView === 'dashboard') {
+      pillsEl.classList.add('hidden');
+      pillsEl.innerHTML = '';
+      return;
+    }
+    pillsEl.classList.remove('hidden');
     // Active pill follows the LIST view: a brand pill in 'brand', the All
     // pill in 'all', none on the dashboard (the dashboard is its own home).
     // The ← Brands pill is the way back to the dashboard — it lives in the
@@ -1260,6 +1482,9 @@ document.addEventListener('click', ev => {
     else PB.renderCount(countRoot, readFilters());
     updateFilterRow();
     PB.renderVerify(vlist);
+    // By Supplier is rendered only while its tab is active: a full 611-row
+    // render on every emit would be wasted work while it is hidden.
+    if (currentTab === 'supplier') renderSupplier();
     PB.renderTotals(totalsEl);
     PB.renderSentChip(sentChip);
     sentChip.setAttribute('aria-pressed', String(showSent));
@@ -1296,9 +1521,10 @@ document.addEventListener('click', ev => {
   }
 
   function updateShowEmptyBtn() {
+    // Empty = a series with nothing counted or ordered (the matrix scope).
     let empty = 0;
-    for (const [, seriesMap] of PB.report({ showEmpty: true })) {
-      for (const n of seriesMap.values()) if (n.toOrder === 0) empty++;
+    for (const [, seriesMap] of PB.matrixReport({ showEmpty: true })) {
+      for (const n of seriesMap.values()) if (n.items.length === 0) empty++;
     }
     const on = PB.getState().ui.showEmpty;
     showEmptyBtn.hidden = empty === 0;
@@ -1307,19 +1533,27 @@ document.addEventListener('click', ev => {
   }
 
   /* ---------- tabs ---------- */
+  let currentTab = 'count'; // 'count' | 'verify' | 'supplier'
   function showTab(which) {
+    currentTab = which;
     const count = which === 'count';
+    const verify = which === 'verify';
+    const sup = which === 'supplier';
     hideSuccess(true); // leaving the success screen keeps undo available via the banner
     $('main-count').classList.toggle('hidden', !count);
-    $('main-verify').classList.toggle('hidden', count);
+    $('main-verify').classList.toggle('hidden', !verify);
+    $('main-supplier').classList.toggle('hidden', !sup);
     $('tab-count').classList.toggle('active', count);
-    $('tab-verify').classList.toggle('active', !count);
+    $('tab-verify').classList.toggle('active', verify);
+    $('tab-supplier').classList.toggle('active', sup);
     $('tab-count').setAttribute('aria-selected', String(count));
-    $('tab-verify').setAttribute('aria-selected', String(!count));
+    $('tab-verify').setAttribute('aria-selected', String(verify));
+    $('tab-supplier').setAttribute('aria-selected', String(sup));
     rerenderAll();
   }
   $('tab-count').addEventListener('click', () => showTab('count'));
   $('tab-verify').addEventListener('click', () => showTab('verify'));
+  $('tab-supplier').addEventListener('click', () => showTab('supplier'));
 
   /* ---------- filters ----------
      Searching from the dashboard opens the flat list (a query has nothing to
@@ -1358,6 +1592,118 @@ document.addEventListener('click', ev => {
     st.ui.showEmpty = !st.ui.showEmpty;
     PB.renderVerify(vlist);
     updateShowEmptyBtn();
+  });
+
+  /* ---------- by supplier tab (Case 2) ----------
+     The user is standing on a wholesaler's site: pick the wholesaler, see
+     exactly what to buy from them. One ORD stepper per item, bound to the
+     same PB.setBoxes state as Count/Verify. OUT rows are greyed and cannot
+     be ordered; rows with no snapshot data for this supplier show "—".
+     Accordion state is wiring-local (supOpen): brands open by default,
+     series closed by default — 611 rows would be a wall otherwise. */
+  let currentSupplier = 'aws'; // remembered while the app is open
+  const supOpen = {}; // key -> bool; brand keys default open, series keys default closed
+  const suplistEl = $('suplist');
+
+  function supIsOpen(key, def) {
+    return supOpen[key] == null ? def : !!supOpen[key];
+  }
+
+  function supRowHTML(c, supId) {
+    const e = PB.get(c.id);
+    const boxes = e.boxes || 0;
+    const rows = PB.snapshotFor(c.id);
+    const row = rows.find(r => r.supplier.id === supId);
+    const specParts = [c.puffCount, c.nicotineLevel].filter(Boolean);
+    const spec = specParts.length ? `<span class="spec">${specParts.map(esc).join(' · ')}</span>` : '';
+    const img = c.img
+      ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="thumb" aria-hidden="true"></div>`;
+    let badge, out = false;
+    if (!row || row.pricePerBox == null) {
+      badge = `<span class="sup-badge nodata">No data</span>`;
+      out = true;
+    } else if (row.status === 'OUT') {
+      badge = `<span class="sup-badge out">OUT · $${row.pricePerBox.toFixed(2)}</span>`;
+      out = true;
+    } else {
+      const label = row.status === 'LOW' ? `● LOW${row.qty != null ? ' ≤' + row.qty : ''}` : 'IN';
+      badge = `<span class="sup-badge">${esc(PB.supplierById.get(supId).name)} ${label} · $${row.pricePerBox.toFixed(2)}</span>`;
+    }
+    const dis = out ? ' disabled aria-disabled="true"' : '';
+    return `<div class="tile${boxes > 0 ? ' has-order' : ''}${out ? ' sup-out' : ''}" data-tile="${c.id}">
+      <div class="row-main">
+        ${img}
+        <div class="tsinfo">
+          <div class="name">${esc(c.flavorName)}</div>
+          <div class="series-sub">${esc(c.brand)} · ${esc(c.seriesLabel)}</div>
+          <div class="tsmeta">${spec}${badge}</div>
+        </div>
+      </div>
+      <div class="row-controls">
+        <div class="tsstep primary" role="group" aria-label="Order (boxes)">
+          <span class="tsstep-lbl">ORD</span>
+          <button type="button" class="tsbtn" data-boxes-step="${c.id}" data-d="-1" aria-label="One box fewer"${dis}>−</button>
+          <input class="tsval" data-boxes="${c.id}" inputmode="numeric" autocomplete="off"
+                 value="${boxes || ''}" placeholder="0" aria-label="Boxes to order"${dis}>
+          <button type="button" class="tsbtn" data-boxes-step="${c.id}" data-d="1" aria-label="One box more"${dis}>+</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderSupplier() {
+    if (!suplistEl) return;
+    const supId = currentSupplier;
+    const tree = new Map();
+    PB.catalog.forEach(c => {
+      if (!tree.has(c.brand)) tree.set(c.brand, new Map());
+      const series = tree.get(c.brand);
+      if (!series.has(c.seriesLabel)) series.set(c.seriesLabel, []);
+      series.get(c.seriesLabel).push(c);
+    });
+    const html = [];
+    for (const [brand, seriesMap] of tree) {
+      const bKey = 'b:' + brand;
+      const bOpen = supIsOpen(bKey, true);
+      let brandItems = 0;
+      for (const items of seriesMap.values()) brandItems += items.length;
+      html.push(`<section class="pbv${bOpen ? ' open' : ''}">
+        <button class="pbv-head" type="button" data-sup-open="${esc(bKey)}" aria-expanded="${bOpen}">
+          <span class="pbv-name">${esc(brand)}</span>
+          <span class="pbv-meta">${brandItems} items</span>
+          <span class="pbv-chev">${bOpen ? '▾' : '▸'}</span>
+        </button>`);
+      if (bOpen) {
+        for (const [label, items] of seriesMap) {
+          const sKey = bKey + '/' + label;
+          const sOpen = supIsOpen(sKey, false);
+          html.push(`<div class="pbs${sOpen ? ' open' : ''}">
+            <button class="pbs-head" type="button" data-sup-open="${esc(sKey)}" aria-expanded="${sOpen}">
+              <span class="pbs-name">${esc(label)}</span>
+              <span class="pbs-meta">${items.length} items</span>
+              <span class="pbv-chev">${sOpen ? '▾' : '▸'}</span>
+            </button>
+            ${sOpen ? items.map(c => supRowHTML(c, supId)).join('') : ''}
+          </div>`);
+        }
+      }
+      html.push(`</section>`);
+    }
+    suplistEl.innerHTML = html.join('');
+  }
+
+  $('sup-sel').addEventListener('change', () => {
+    currentSupplier = $('sup-sel').value;
+    renderSupplier();
+  });
+
+  suplistEl.addEventListener('click', ev => {
+    const t = ev.target.closest('[data-sup-open]');
+    if (!t) return;
+    const key = t.getAttribute('data-sup-open');
+    supOpen[key] = !supIsOpen(key, key.indexOf('/') === -1);
+    renderSupplier();
   });
 
   /* ---------- place order ----------
@@ -1437,6 +1783,7 @@ document.addEventListener('click', ev => {
     renderSuccess(batch);
     $('main-count').classList.add('hidden');
     $('main-verify').classList.add('hidden');
+    $('main-supplier').classList.add('hidden');
     $('main-success').classList.remove('hidden');
     undoBanner.classList.add('hidden');
     // The footer pill ("Nothing to order / Place order") is a Count/Verify
@@ -1518,6 +1865,7 @@ document.addEventListener('click', ev => {
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Choose supplier for ${esc(c.flavorName)}">
         <div class="sheet-grip"></div>
         <div class="sheet-title">${esc(c.flavorName)}</div>
+        <div class="series-sub">${esc(c.brand)} · ${esc(c.seriesLabel)}</div>
         <div class="sheet-sub">Choose a supplier — this overrides the automatic best pick for this order.</div>
         ${forcedNote}
         <div class="sheet-rows">${rowHtml}
