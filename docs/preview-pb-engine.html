@@ -466,14 +466,16 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);bo
   function renderTotals(el) {
     if (!el) return;
     const onOrder = onOrderIndex();
-    let boxes = 0, units = 0, items = 0;
+    let boxes = 0, items = 0;
     catalog.forEach(c => {
       if (onOrder.has(c.id)) return;
       const e = get(c.id);
-      if (e.boxes > 0) { boxes += e.boxes; units += e.boxes * boxUnits(c.id); items++; }
+      if (e.boxes > 0) { boxes += e.boxes; items++; }
     });
+    // Footer stays one line on mobile: items + boxes only. Units live in the
+    // expanded view (verify rows show "= X units" and the per-line qty).
     el.textContent = items
-      ? `${items} items · ${plural(boxes, 'box', 'boxes')} · ${plural(units, 'unit')}`
+      ? `${plural(items, 'item')} · ${plural(boxes, 'box', 'boxes')}`
       : 'Nothing to order';
   }
 
@@ -574,12 +576,16 @@ function supplierLine(id) {
   if (!b) return `<span class="tschip none">No snapshot</span>`;
   const cls = b.status === 'OUT' ? 'out' : b.status === 'LOW' ? 'low' : 'in';
   const price = b.pricePerBox != null ? '$' + b.pricePerBox.toFixed(2) : '—';
-  const warn = b.stale ? '<span class="tswarn" title="Snapshot older than 24h">⚠</span> ' : '';
+  // ⚠ means ONLY "snapshot older than 24h" — never a status warning. It is a
+  // separate element outside the chip, labelled in words: the title tooltip
+  // is hover-only and useless on a phone, and a bare ⚠ next to the chip was
+  // misread as attached to the OUT status.
+  const warn = b.stale ? '<span class="tswarn" title="Snapshot older than 24h">⚠ stale</span>' : '';
   const qty = b.status === 'LOW' && b.qty != null ? ` ≤${b.qty}` : '';
   // LOW carries a ● dot so it differs from IN by shape, not just color.
-  const dot = b.status === 'LOW' ? '● ' : '';
+  const label = b.status === 'LOW' ? `● LOW${qty}` : `${b.status}${qty}`;
   return `${warn}<span class="tschip ${cls}">
-    <b>${esc(b.supplier.name)}</b> ${dot}${esc(b.status)}${qty} · ${price} · ${ago(b.checkedAt)}
+    <b>${esc(b.supplier.name)}</b> ${label} · ${price} · ${ago(b.checkedAt)}
   </span>`;
 }
 
@@ -841,7 +847,8 @@ document.addEventListener('click', ev => {
     }
     const on = PB.getState().ui.showEmpty;
     showEmptyBtn.hidden = empty === 0;
-    showEmptyBtn.textContent = on ? 'Hide empty series' : `Show ${empty} with none`;
+    // Default is hidden (showEmpty: false): the link offers to show them.
+    showEmptyBtn.textContent = on ? 'Hide empty series' : 'Show empty series';
   }
 
   /* ---------- tabs ---------- */
