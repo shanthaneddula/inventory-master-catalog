@@ -1,5 +1,8 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.2 (2026-12-05) — P2 additions over v1.1: getBySupplier brand/series
+ * groups, order history + Saved->Placed->Sent->Received lifecycle with audit
+ * log (localStorage 'puffbuddy.orders.v1'), supplier snapshot freshness.
  * v1.1 (2026-12-05) — engine-alignment patch over v1.0. Drop-in replacement:
  * same paste position (AFTER pb-engine + pb-seed in
  * docs/preview-pb-engine.html, branch feat/pb-engine-prototype).
@@ -301,7 +304,23 @@
     summary.estCostLabel = money(summary.estCost);
     summary.assignedCost = Math.round(summary.assignedCost * 100) / 100;
     summary.assignedCostLabel = money(summary.assignedCost);
-    return { supplier: sup, items: items, summary: summary };
+    /* Brand -> Series tree of carried items, so the By Supplier UI can render
+       counts that match the selected supplier (P0 dropdown-mismatch fix). */
+    var gMap = {}, gOrder = [];
+    items.forEach(function (it) {
+      var g = gMap[it.brand];
+      if (!g) { g = gMap[it.brand] = { brand: it.brand, total: 0, boxes: 0, seriesMap: {}, seriesOrder: [] }; gOrder.push(it.brand); }
+      var s = g.seriesMap[it.series];
+      if (!s) { s = g.seriesMap[it.series] = { series: it.series, seriesLabel: it.seriesLabel, total: 0, boxes: 0, items: [] }; g.seriesOrder.push(it.series); }
+      s.items.push(it); s.total++; s.boxes += it.onOrder ? 0 : it.boxes;
+      g.total++; g.boxes += it.onOrder ? 0 : it.boxes;
+    });
+    var groups = gOrder.map(function (bk) {
+      var g = gMap[bk];
+      return { brand: g.brand, total: g.total, boxes: g.boxes,
+               series: g.seriesOrder.map(function (sk) { return g.seriesMap[sk]; }) };
+    });
+    return { supplier: sup, items: items, groups: groups, summary: summary };
   };
 
   /* Totals across the open order (verifySummary semantics, computed here
@@ -362,7 +381,264 @@
   PB.setOrd = function (itemId, v) { return PB.setBoxes(itemId, v); };
   PB.formatQty = function (v) { return v == null ? "—" : String(v); };
 
+  /* ============ P2: order history, status lifecycle, supplier freshness ============
+   * Lifecycle: saved -> placed -> sent -> received (placed may reopen to saved).
+   * Engine batches (placeOrder) are 'sent' orders. Drafts + status overlays +
+   * audit logs live in localStorage 'puffbuddy.orders.v1' so engine save()
+   * (which persists only version/items/batches) never drops them. */
+  var ORDERS_KEY = "puffbuddy.orders.v1";
+  var ORDER_STATUSES = ["saved", "placed", "sent", "received"];
+  var ALLOWED = { saved: ["placed", "sent"], placed: ["sent", "saved"], sent: ["received"], received: [] };
+  function loadOrders() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(ORDERS_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.orders && o.batchMeta) return o;
+    } catch (e) {}
+    return { seq: 0, orders: {}, batchMeta: {} };
+  }
+  function saveOrders(o) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(ORDERS_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function auditPush(rec, from, to, note) {
+    rec.audit = rec.audit || [];
+    rec.audit.push({ from: from, to: to, at: Date.now(), note: note || "" });
+    rec.updatedAt = Date.now();
+  }
+  function lineSnapshot(c) {
+    var e = PB.get(c.id);
+    var a = PB.assignedSupplier(c.id);
+    var boxes = e.boxes || 0;
+    return {
+      itemId: c.id, flavorName: c.flavorName, brand: c.brand, series: c.series,
+      seriesLabel: c.seriesLabel, subtitle: subtitle(c), boxes: boxes,
+      units: PB.units(c.id),
+      supplierId: a ? a.supplier.id : null, supplierName: a ? a.supplier.name : null,
+      pricePerBox: a ? a.pricePerBox : null, priceLabel: money(a ? a.pricePerBox : null),
+      lineTotal: a && a.pricePerBox != null ? Math.round(a.pricePerBox * boxes * 100) / 100 : null
+    };
+  }
+  function currentOrderLines() {
+    var oo = onOrderMap();
+    return sortCatalog(PB.catalog.slice()).filter(function (c) {
+      return (PB.get(c.id).boxes || 0) > 0 && !oo.has(Number(c.id));
+    }).map(lineSnapshot);
+  }
+  function totalsOf(lines) {
+    var t = { totalBoxes: 0, totalUnits: 0, totalCost: 0, needsSupplierBoxes: 0 };
+    lines.forEach(function (l) {
+      t.totalBoxes += l.boxes; t.totalUnits += l.units;
+      if (l.lineTotal != null) t.totalCost += l.lineTotal; else t.needsSupplierBoxes += l.boxes;
+    });
+    t.totalCost = Math.round(t.totalCost * 100) / 100;
+    t.totalCostLabel = money(t.totalCost);
+    return t;
+  }
+  function suppliersOf(lines) {
+    var map = {}, order = [];
+    lines.forEach(function (l) {
+      var k = l.supplierId || "none";
+      if (!map[k]) { map[k] = { supplierId: l.supplierId, name: l.supplierName || "Needs supplier", boxes: 0, units: 0, cost: 0 }; order.push(k); }
+      map[k].boxes += l.boxes; map[k].units += l.units;
+      if (l.lineTotal != null) map[k].cost += l.lineTotal;
+    });
+    return order.map(function (k) { var s = map[k]; s.cost = Math.round(s.cost * 100) / 100; s.costLabel = money(s.cost); return s; });
+  }
+  function shapeDraft(o) {
+    return {
+      orderId: o.id, source: "draft", status: o.status, label: o.label || "",
+      createdAt: o.createdAt, placedAt: o.placedAt || null, sentAt: o.sentAt || null,
+      receivedAt: o.receivedAt || null, batchId: o.batchId || null,
+      lines: o.lines, suppliers: suppliersOf(o.lines),
+      totals: totalsOf(o.lines), audit: o.audit || []
+    };
+  }
+  function shapeBatch(b, meta) {
+    var lines = (b.lines || []).map(function (l) {
+      return {
+        itemId: l.id, flavorName: l.flavorName, brand: l.brand, seriesLabel: l.seriesLabel,
+        subtitle: l.brand + " · " + l.seriesLabel, boxes: l.boxes, units: l.units,
+        supplierId: l.supplierId, supplierName: l.supplierName,
+        pricePerBox: l.pricePerBox, priceLabel: money(l.pricePerBox),
+        lineTotal: l.pricePerBox != null ? Math.round(l.pricePerBox * l.boxes * 100) / 100 : null
+      };
+    });
+    var status = (meta && meta.status) || b.status || "sent";
+    var audit = [{ from: null, to: "sent", at: b.placedAt, note: "Order sent" }];
+    if (meta && meta.audit) audit = audit.concat(meta.audit);
+    return {
+      orderId: b.id, source: "batch", status: status, label: "",
+      createdAt: b.placedAt, placedAt: b.placedAt, sentAt: b.placedAt,
+      receivedAt: (meta && meta.receivedAt) || b.receivedAt || null, batchId: b.id,
+      scope: b.scope || null, lines: lines, suppliers: suppliersOf(lines),
+      totals: totalsOf(lines), audit: audit
+    };
+  }
+
+  /* Profile history: sent batches + saved/placed drafts, newest first. */
+  PB.getOrderHistory = function (filter) {
+    filter = filter || {};
+    var store = loadOrders();
+    var out = [];
+    var batches = (PB.getState && PB.getState().batches) || [];
+    batches.forEach(function (b) { out.push(shapeBatch(b, store.batchMeta[b.id])); });
+    Object.keys(store.orders).forEach(function (k) { out.push(shapeDraft(store.orders[k])); });
+    out.sort(function (a, b) { return (b.sentAt || b.createdAt) - (a.sentAt || a.createdAt); });
+    if (filter.status) out = out.filter(function (o) { return o.status === filter.status; });
+    if (filter.supplierId) out = out.filter(function (o) {
+      return o.suppliers.some(function (s) { return s.supplierId === filter.supplierId; });
+    });
+    return out;
+  };
+  PB.getOrder = function (orderId) {
+    var all = PB.getOrderHistory();
+    for (var i = 0; i < all.length; i++) if (all[i].orderId === orderId) return all[i];
+    return null;
+  };
+  PB.getOrderAudit = function (orderId) {
+    var o = PB.getOrder(orderId);
+    return o ? o.audit : [];
+  };
+  PB.ORDER_STATUSES = ORDER_STATUSES;
+
+  PB.saveOrderDraft = function (label) {
+    var lines = currentOrderLines();
+    if (!lines.length) return null;
+    var store = loadOrders();
+    store.seq++;
+    var id = "o" + store.seq + "-" + Date.now();
+    var rec = { id: id, status: "saved", label: label || "", createdAt: Date.now(), lines: lines, audit: [] };
+    auditPush(rec, null, "saved", label ? "Draft saved: " + label : "Draft saved");
+    store.orders[id] = rec;
+    saveOrders(store);
+    return shapeDraft(rec);
+  };
+  PB.loadOrderDraft = function (orderId) {
+    var store = loadOrders();
+    var rec = store.orders[orderId];
+    if (!rec || (rec.status !== "saved" && rec.status !== "placed")) return false;
+    rec.lines.forEach(function (l) {
+      PB.setBoxes(l.itemId, l.boxes);
+      if (l.supplierId) PB.setSupplierOverride(l.itemId, l.supplierId);
+    });
+    return true;
+  };
+  PB.deleteOrderDraft = function (orderId) {
+    var store = loadOrders();
+    if (!store.orders[orderId]) return false;
+    delete store.orders[orderId];
+    saveOrders(store);
+    return true;
+  };
+
+  PB.setOrderStatus = function (orderId, next, opts) {
+    opts = opts || {};
+    if (ORDER_STATUSES.indexOf(next) < 0) return { ok: false, error: "unknown status" };
+    var store = loadOrders();
+    /* Batch order (engine placeOrder result): sent -> received only. */
+    var batches = (PB.getState && PB.getState().batches) || [];
+    var batch = null;
+    for (var i = 0; i < batches.length; i++) if (batches[i].id === orderId) batch = batches[i];
+    if (batch) {
+      var meta = store.batchMeta[orderId] || { status: batch.status || "sent", audit: [] };
+      if ((ALLOWED[meta.status] || []).indexOf(next) < 0) return { ok: false, error: "transition " + meta.status + " -> " + next + " not allowed" };
+      var fromB = meta.status;
+      meta.status = next;
+      if (next === "received") meta.receivedAt = Date.now();
+      if (opts.receivedLines) meta.receivedLines = opts.receivedLines;
+      auditPush(meta, fromB, next, opts.note || "");
+      store.batchMeta[orderId] = meta;
+      batch.status = next;
+      if (next === "received") batch.receivedAt = meta.receivedAt;
+      saveOrders(store);
+      if (next === "received" && opts.addToInHand && opts.receivedLines) {
+        opts.receivedLines.forEach(function (rl) {
+          var cur = PB.get(rl.itemId).inHand || 0;
+          PB.setInHand(rl.itemId, cur + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId));
+        });
+      }
+      return { ok: true, order: shapeBatch(batch, meta) };
+    }
+    /* Draft order. */
+    var rec = store.orders[orderId];
+    if (!rec) return { ok: false, error: "order not found" };
+    if ((ALLOWED[rec.status] || []).indexOf(next) < 0) return { ok: false, error: "transition " + rec.status + " -> " + next + " not allowed" };
+    var from = rec.status;
+    if (next === "sent") {
+      /* Apply draft lines, then send through the engine so batches/on-order stay consistent. */
+      rec.lines.forEach(function (l) {
+        PB.setBoxes(l.itemId, l.boxes);
+        if (l.supplierId) PB.setSupplierOverride(l.itemId, l.supplierId);
+      });
+      var newBatch = PB.placeOrder({ type: "all" }, function (c) {
+        var a = PB.assignedSupplier(c.id);
+        return a ? { id: a.supplier.id, name: a.supplier.name, price: a.pricePerBox } : null;
+      });
+      if (!newBatch) return { ok: false, error: "nothing to send" };
+      rec.batchId = newBatch.id;
+      rec.sentAt = newBatch.placedAt;
+    }
+    if (next === "placed") rec.placedAt = Date.now();
+    if (next === "received") {
+      rec.receivedAt = Date.now();
+      if (opts.receivedLines) rec.receivedLines = opts.receivedLines;
+    }
+    rec.status = next;
+    auditPush(rec, from, next, opts.note || "");
+    store.orders[orderId] = rec;
+    saveOrders(store);
+    if (next === "received" && opts.addToInHand && opts.receivedLines) {
+      opts.receivedLines.forEach(function (rl) {
+        var cur2 = PB.get(rl.itemId).inHand || 0;
+        PB.setInHand(rl.itemId, cur2 + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId));
+      });
+    }
+    return { ok: true, order: shapeDraft(rec) };
+  };
+  PB.markReceived = function (orderId, opts) {
+    return PB.setOrderStatus(orderId, "received", opts || {});
+  };
+
+  /* Settings: per-supplier snapshot freshness (checkedAt / stale per engine rule). */
+  PB.getSupplierFreshness = function () {
+    var agg = {};
+    PB.SUPPLIERS.forEach(function (s) {
+      agg[s.id] = { supplierId: s.id, name: s.name, carried: 0, fresh: 0, stale: 0, newestCheckedAt: null, oldestCheckedAt: null };
+    });
+    var snapshotAt = null;
+    PB.catalog.forEach(function (c) {
+      PB.snapshotFor(c.id).forEach(function (row) {
+        var a = agg[row.supplier.id];
+        if (!a) return;
+        a.carried++;
+        if (row.stale) a.stale++; else a.fresh++;
+        if (row.checkedAt != null) {
+          if (a.newestCheckedAt == null || row.checkedAt > a.newestCheckedAt) a.newestCheckedAt = row.checkedAt;
+          if (a.oldestCheckedAt == null || row.checkedAt < a.oldestCheckedAt) a.oldestCheckedAt = row.checkedAt;
+          if (snapshotAt == null || row.checkedAt > snapshotAt) snapshotAt = row.checkedAt;
+        }
+      });
+    });
+    function dlabel(ts) {
+      if (ts == null) return "—";
+      var d = new Date(ts);
+      var m = String(d.getMonth() + 1); if (m.length < 2) m = "0" + m;
+      var day = String(d.getDate()); if (day.length < 2) day = "0" + day;
+      return d.getFullYear() + "-" + m + "-" + day;
+    }
+    var suppliers = PB.SUPPLIERS.map(function (s) {
+      var a = agg[s.id];
+      a.checkedAt = a.newestCheckedAt;
+      a.checkedAtLabel = dlabel(a.newestCheckedAt);
+      a.isStale = a.stale > 0;
+      a.statusLabel = a.carried === 0 ? "No snapshot data"
+        : (a.stale === 0 ? "Fresh · " + a.checkedAtLabel : "Stale · updated " + a.checkedAtLabel);
+      return a;
+    });
+    return { snapshotAt: snapshotAt, snapshotAtLabel: dlabel(snapshotAt), suppliers: suppliers };
+  };
+
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.1";
+  PB.EXTENSION_VERSION = "1.2";
 })();
