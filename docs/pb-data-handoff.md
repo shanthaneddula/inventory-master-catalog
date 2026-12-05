@@ -12,8 +12,8 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.1, 368 lines, sha256
-  `4125437c64997413b47e836e8f3d9dd79b96e675b2e4b4aedb11a8e3dda645d0`.
+  Version 1.2, 644 lines, sha256
+  `8b4ad4fd32786b0388ebb4ffcc345b626717168966fd89e730082a08def2f1ae`.
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
   `#catalog-data` / `#wholesale-data`). Functions-only: embeds no catalog data.
 
@@ -24,7 +24,7 @@ Verified against `docs/preview-pb-engine.html` on this branch: **611 items**
 **30001–30005 are absent**; true 0% ids **11710–11714 are present**. Neither file embeds
 catalog rows, so neither can reintroduce the removed ids.
 
-## Extension API (v1.1)
+## Extension API (v1.2)
 
 - `PB.getBrandStats()` — per brand + series: `total`, `filled`, `label` ("X of Y filled").
   Filled rule matches engine `brandProgress` (inHand set, boxes set, or hold).
@@ -43,8 +43,30 @@ catalog rows, so neither can reintroduce the removed ids.
   not-carried / priceless rejected.
 - `PB.getBySupplier(supplierId)` — carried-only items with `offer`, boxes/units,
   `isAssignedSupplier`; summary open totals exclude sent lines (`sentBoxes` separate) and
-  include assigned-only cost fields matching engine `verifySummary()`.
+  include assigned-only cost fields matching engine `verifySummary()`. **v1.2 adds
+  `groups`**: Brand → Series tree of carried items with per-group `total`/`boxes`, so the
+  By Supplier UI counts match the selected supplier.
 - `PB.getTotals()`, `PB.formatMoney(v)`, `PB.MATRIX_ORDER`, `PB.EXTENSION_VERSION`.
+
+### P2 additions (v1.2)
+
+- `PB.getOrderHistory(filter?)` — unified order list, newest first: engine sent batches
+  + saved/placed drafts. Each order: `orderId`, `source` ('batch'|'draft'), `status`,
+  `createdAt/placedAt/sentAt/receivedAt`, `lines[]` (itemId, flavorName, subtitle, boxes,
+  units, supplier, price, lineTotal), `suppliers[]` summary, `totals`
+  (totalBoxes/totalUnits/totalCost/needsSupplierBoxes), `audit[]`. Filters: `status`,
+  `supplierId`.
+- Status lifecycle **saved → placed → sent → received** (placed may reopen to saved;
+  received is terminal): `PB.saveOrderDraft(label)` snapshots current order lines;
+  `PB.loadOrderDraft(id)` restores them; `PB.deleteOrderDraft(id)`;
+  `PB.setOrderStatus(id, next, {note, receivedLines, addToInHand})` validates transitions,
+  sends drafts through the engine's `placeOrder` (batch + on-order stay consistent), and
+  appends to the audit log; `PB.markReceived(id, opts)`; `PB.getOrder(id)`;
+  `PB.getOrderAudit(id)`; `PB.ORDER_STATUSES`. Drafts/audit persist in localStorage
+  `puffbuddy.orders.v1` (engine save never drops them).
+- `PB.getSupplierFreshness()` — per supplier: `carried`, `fresh`, `stale`,
+  `checkedAt` + `checkedAtLabel`, `isStale`, `statusLabel` ("Fresh · 2026-12-03" /
+  "Stale · updated …"); plus overall `snapshotAt`. For Settings snapshot-freshness UI.
 - Aliases for the standalone names: `getBrands`, `search`, `getCountItems`,
   `getSupplierOptions`, `selectSupplier`, `adjustIn`, `adjustOrd`, `setIn`, `setOrd`,
   `formatQty`; cards also carry `ord` / `chosenSupplier` fields.
@@ -70,6 +92,12 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
   column order, auto-box assign, OUT rejection, sent-line exclusion, chip states
   (Baja Splash 11709 "No snapshot", LOW/OUT cases), By Supplier carried totals
   (AWS 259 / Xpress 323 / FS 199 / Ludicrous 279).
+- Real-engine integration: **38/38 pass** running the actual preview engine + seed +
+  extension (matrix scope, assign, totals agreement with `verifySummary`, persistence).
+- P2 lifecycle: **31/31 pass** on the real engine — BySupplier groups sum to carried
+  totals, freshness flags (Dec 3 seed correctly stale), draft → placed → sent (engine
+  batch) → received with audit trail, invalid transitions rejected, received units
+  added to in-hand, history filters, draft load/delete.
 - Standalone: **23/23 pass** against the main build's 616-item embedded catalog; the file
   itself is catalog-agnostic (functions only).
 
