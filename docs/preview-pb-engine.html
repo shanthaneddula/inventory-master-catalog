@@ -54,29 +54,44 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 140px}
 #only-order{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-weight:700;white-space:nowrap}
 #only-order[aria-pressed="true"]{background:#000;color:#fff;border-color:#000}
 
-/* ===== grid / list ===== */
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
-.grid.list-mode{display:flex;flex-direction:column;gap:10px}
-@media (max-width:767px){ .grid{grid-template-columns:minmax(0,1fr)} }
+/* ===== count list: dense inventory rows (Medusa-style, single column) =====
+   Variant B (chosen over the right-column variant): two 44px-tap steppers side
+   by side need ~264px, so they live in a full-width controls row beneath the
+   info row. The right-column variant would leave only ~100px for the flavour
+   name at 360px (every name wraps 2-3 lines) and has no clean home for the
+   Hold toggle. Rows are single-column at ALL widths — the old 3-col grid is
+   gone; the list-mode class is still toggled (harness/gate) but has no visual
+   effect on Count now. */
+.grid{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.grid.list-mode{display:flex;flex-direction:column;gap:8px}
 .tile{position:relative;display:flex;flex-direction:column;background:var(--surface);
-  border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0;
+  border:1px solid var(--border);border-radius:12px;padding:10px 12px;min-width:0;gap:8px;
   box-shadow:0 1px 3px rgba(0,0,0,0.04)}
-/* Active tiles: crisp 1.5px black outline (not a thick 2px border), no soft
-   shadow. The black stepper fill stays the primary "has order" signal. */
-.tile.has-order{box-shadow:0 0 0 1.5px #000}
+/* Active row: subtle left-border highlight (not a thick outline). The black
+   stepper fill on the ORD input stays the primary "has order" signal. */
+.tile.has-order{border-left:3px solid #000}
 .tile.on-hold{opacity:.55}
-/* THUMB — hard 64px cap, both modes. The CDN images are 500x500 intrinsic and
-   rendered at full size on the phone (one flavour per screen). This rule wins
-   over every other thumb size via !important; never widen it without a loaded-
-   image render check. */
-.thumb{width:64px!important;height:64px!important;max-width:64px!important;max-height:64px!important;
+/* THUMB — hard 48px cap (dense-row size; was 64px in the hero-card layout).
+   The CDN images are 500x500 intrinsic and rendered at full size on the phone
+   before the cap existed. This rule wins over every other thumb size via
+   !important; never widen it without a loaded-image render check. */
+.thumb{width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;
   object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--border);margin:0;flex-shrink:0}
-/* tshead — WhatsApp contact-list row: thumb left, text column right. Keeps the
-   thumb next to the text in both list and grid mode. */
-.tshead{display:flex;align-items:center;gap:10px;min-width:0}
+/* row-main — info row: 48px thumb left, text column, Hold button right. */
+.row-main{display:flex;align-items:flex-start;gap:10px;min-width:0}
 .tsinfo{flex:1;min-width:0}
 .tsinfo .name{text-align:left}
 .tsinfo .line{text-align:left;margin-top:2px}
+/* row-controls — the two steppers side by side, full width, beneath the info. */
+.row-controls{display:flex;gap:8px}
+/* series header — sticky sub-header inside a brand group, collapsible, default
+   expanded. Sticks below the app header: top comes from --header-h, measured
+   in JS (the app header's height varies with the sent chip / safe area). */
+.series-header{position:sticky;top:var(--header-h,142px);z-index:10;display:flex;align-items:center;gap:8px;
+  width:100%;min-height:44px;padding:6px 4px;background:var(--bg);border:none;text-align:left;cursor:pointer}
+.series-name{font-size:14px;font-weight:800;flex-shrink:0}
+.series-count{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--dim)}
+.series-chev{font-size:12px;color:var(--dim);flex-shrink:0}
 .name{font-size:15px;font-weight:800;line-height:1.25;overflow-wrap:break-word}
 .line{font-size:12px;color:var(--dim);margin-top:2px}
 .empty-note,.empty{padding:24px 12px;text-align:center;color:var(--dim);font-size:14px}
@@ -129,7 +144,10 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 [data-saved-at]{font-size:11px;color:var(--dim)}
 
 /* ===== Count tile (binding CSS) ===== */
-.tsmeta{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:11px;color:var(--dim);min-height:18px}
+/* tsmeta — the chip row inside the info column: spec text + supplier chip +
+   on-order pill, wrapping when the name column is narrow. */
+.tsmeta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:11px;color:var(--dim);align-items:center}
+.tsmeta .spec{font-size:12px;color:var(--dim);align-self:center}
 .tschip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;background:var(--track);color:var(--dim);font-size:11px;font-weight:600;white-space:nowrap}
 .tschip b{font-weight:800;color:var(--text)}
 .tschip.in{background:#000;color:#fff}
@@ -140,45 +158,42 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
    (below even AA); #545454 on #f7f7f8 is 7.07:1 (AAA). */
 .tschip.out{background:var(--track)}
 .tschip.none{background:transparent;border:1px dashed var(--border)}
-.tswarn{font-size:12px;line-height:1}
+/* ⚠ lives INSIDE the chip now (brief): amber #D97706. First chromatic colour
+   in the app (was strictly B&W) — user asked for it explicitly. Contrast:
+   amber on the black IN/LOW chip 6.6:1 (AA); amber on the light OUT chip
+   2.97:1 (below AA — the ⚠ is small there; see the report). Bare ⚠, no
+   "stale" word: the previous round labelled it because a bare ⚠ was misread
+   as attached to OUT; the amber colour is now the differentiator — check the
+   screenshots. */
+.tswarn{color:#d97706;font-size:12px;line-height:1}
 .tsonorder{display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;border:1px solid #000;color:#000;font-size:11px;font-weight:800;white-space:nowrap}
-.tshold-pill{display:block;text-align:center;margin:4px 0;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.tshold-pill{display:block;text-align:left;margin-top:2px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+/* conditional info lines inside the text column (= X units, last ordered) */
+.tsline{font-size:12px;color:var(--dim);margin-top:2px}
+.tsline.units{color:var(--text);font-weight:600}
 
-/* steppers — 44px targets, stacked label above */
-.tsstep{margin-top:8px}
-.tsstep-lbl{display:block;text-align:center;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+/* steppers — 44px targets, compact inline labels (IN / ORD) as prefixes.
+   The label is a small prefix, not a row above — that row cost 13px per
+   stepper and the dense row can't afford it. */
+.tsstep{flex:1;min-width:0;display:flex;align-items:center;gap:4px}
+.tsstep-lbl{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
 .tsstep.primary .tsstep-lbl{color:var(--text)}
-.tsstep-row{display:flex;align-items:center;gap:4px;justify-content:center}
 /* Steppers: soft gray circles, no hard border (native app). The black fill on
    the ORDER value input (.tile.has-order .tsstep.primary .tsval) is untouched
    — it stays the "has order" signal. */
 .tsbtn{width:44px;height:44px;flex:0 0 auto;border-radius:50%;border:none;background:#f2f2f2;color:var(--text);font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
-.tsval{flex:1;min-width:0;height:44px;text-align:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;
+.tsval{flex:1;min-width:0;height:44px;text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;
        background:#f9f9f9;color:var(--text);border:1px solid transparent;border-radius:8px;padding:0 4px;
        -webkit-appearance:none;appearance:none;outline:none}
 .tsval:focus{border-color:#000;box-shadow:0 0 0 2px rgba(0,0,0,.15)}
 .tile.has-order .tsstep.primary .tsval{background:#000;color:#fff;border-color:#000}
-.tsunits{text-align:center;font-size:10px;font-weight:600;color:var(--dim);margin-top:2px}
 
-/* Don't restock: small always-visible text link, right-aligned (never hidden behind long-press) */
-.tshold{margin-top:6px;width:100%;min-height:44px;padding:0;background:transparent;border:none;
-  color:var(--dim);font-size:12px;font-weight:600;text-align:right;text-decoration:underline;
-  text-underline-offset:3px;cursor:pointer}
+/* Hold toggle: compact 44x44 ghost button at the right end of the info row —
+   always visible, never long-press-only. (The old full-width "Don't restock"
+   link cost a 44px row per tile; the dense row can't afford it.) */
+.tshold{flex:0 0 auto;width:44px;height:44px;padding:0;background:transparent;border:none;
+  color:var(--dim);font-size:11px;font-weight:700;cursor:pointer}
 .tshold[aria-pressed="true"]{color:#000;font-weight:800}
-
-.tslast{font-size:10px;color:var(--dim);text-align:center;margin-top:4px}
-
-/* list mode: horizontal, thumb-zone actions. The tshead row (64px thumb + text)
-   takes the full first row; the 48px thumb rule is gone — the 64px !important
-   .thumb rule wins in both modes. */
-.grid.list-mode .tile{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:10px}
-.grid.list-mode .tile .tshead{flex:1 1 100%}
-.grid.list-mode .tshold-pill{flex:1 1 100%}
-.grid.list-mode .tsmeta{flex:1 1 100%;justify-content:flex-start;margin-top:2px}
-.grid.list-mode .tsstep{flex:1 1 calc(50% - 5px);margin-top:4px}
-.grid.list-mode .tsstep-lbl{text-align:left}
-.grid.list-mode .tshold{flex:1 1 100%;margin-top:4px}
-.grid.list-mode .tsunits{text-align:left}
 </style>
 </head>
 <body>
@@ -239,7 +254,7 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 
   /* ---------- state ---------- */
   const blank = () => ({ inHand: null, boxes: null, hold: false, updatedAt: 0 });
-  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false } };
+  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false, countCollapsed: {} } };
   const listeners = new Set();
 
   function emit() {
@@ -610,16 +625,17 @@ function supplierLine(id) {
   if (!b) return `<span class="tschip none">No snapshot</span>`;
   const cls = b.status === 'OUT' ? 'out' : b.status === 'LOW' ? 'low' : 'in';
   const price = b.pricePerBox != null ? '$' + b.pricePerBox.toFixed(2) : '—';
-  // ⚠ means ONLY "snapshot older than 24h" — never a status warning. It is a
-  // separate element outside the chip, labelled in words: the title tooltip
-  // is hover-only and useless on a phone, and a bare ⚠ next to the chip was
-  // misread as attached to the OUT status.
-  const warn = b.stale ? '<span class="tswarn" title="Snapshot older than 24h">⚠ stale</span>' : '';
+  // ⚠ means ONLY "snapshot older than 24h" — never a status warning. It now
+  // lives INSIDE the chip (brief), amber #D97706 — the first chromatic colour
+  // in the app, user-asked. The bare ⚠ was previously labelled "⚠ stale"
+  // because it was misread as attached to OUT; the amber colour is now the
+  // differentiator (check the screenshots — the OUT-chip contrast is weak).
+  const warn = b.stale ? '<span class="tswarn" title="Snapshot older than 24h">⚠</span>' : '';
   const qty = b.status === 'LOW' && b.qty != null ? ` ≤${b.qty}` : '';
   // LOW carries a ● dot so it differs from IN by shape, not just color.
   const label = b.status === 'LOW' ? `● LOW${qty}` : `${b.status}${qty}`;
-  return `${warn}<span class="tschip ${cls}">
-    <b>${esc(b.supplier.name)}</b> ${label} · ${price} · ${ago(b.checkedAt)}
+  return `<span class="tschip ${cls}">
+    ${warn}<b>${esc(b.supplier.name)}</b> ${label} · ${price} · ${ago(b.checkedAt)}
   </span>`;
 }
 
@@ -638,54 +654,47 @@ function tileHTML(c, opts) {
   const onOrderPill = onOrder
     ? `<span class="tsonorder">Sent today · ${onOrder.boxes} box</span>` : '';
 
-  const lastOrdered = e.lastOrderedAt
-    ? `<div class="tsmeta">Last ordered ${ago(e.lastOrderedAt)} ago</div>`
-    : '';
-
   const lineParts = [c.puffCount, c.nicotineLevel].filter(Boolean);
-  const line = lineParts.length
-    ? `<div class="line">${lineParts.map(esc).join(' · ')}</div>`
-    : '';
+  const spec = lineParts.length
+    ? `<span class="spec">${lineParts.map(esc).join(' · ')}</span>` : '';
 
-  // tshead: WhatsApp contact-list row — 64px thumb left, name + spec line
-  // stacked in a text column right of it. The thumb never sits above the
-  // text taking the whole column (that was the phone bug: a 500px image).
+  const unitsLine = units
+    ? `<div class="tsline units">= ${units} unit${units === 1 ? '' : 's'}</div>` : '';
+  const lastLine = e.lastOrderedAt
+    ? `<div class="tsline">Last ordered ${ago(e.lastOrderedAt)} ago</div>` : '';
+
+  // Dense inventory row (Variant B): info row on top (48px thumb, name/spec/
+  // chip, Hold button), the two steppers side by side in a full-width row
+  // beneath. The hero card's stacked full-width steppers are gone.
   return `<div class="tile${boxes > 0 ? ' has-order' : ''}${hold ? ' on-hold' : ''}" data-tile="${c.id}">
-    <div class="tshead">
+    <div class="row-main">
       ${img}
       <div class="tsinfo">
         <div class="name">${esc(c.flavorName)}</div>
-        ${line}
+        <div class="tsmeta">${spec}${supplierLine(c.id)}${onOrderPill}</div>
+        ${unitsLine}${lastLine}
+        ${hold ? '<div class="tshold-pill">Hold · not restocking</div>' : ''}
       </div>
+      <button type="button" class="tshold" data-hold="${c.id}" aria-pressed="${hold}">
+        ${hold ? 'Held' : 'Hold'}
+      </button>
     </div>
-    ${hold ? '<span class="tshold-pill">Hold · not restocking</span>' : ''}
-    <div class="tsmeta">${supplierLine(c.id)}${onOrderPill}</div>
-    ${lastOrdered}
-
-    <div class="tsstep" role="group" aria-label="In hand (units)">
-      <span class="tsstep-lbl">In hand · units</span>
-      <div class="tsstep-row">
+    <div class="row-controls">
+      <div class="tsstep" role="group" aria-label="In hand (units)">
+        <span class="tsstep-lbl" title="Units in hand">IN</span>
         <button type="button" class="tsbtn" data-inhand-step="${c.id}" data-d="-1" aria-label="One unit fewer">−</button>
         <input class="tsval" data-inhand="${c.id}" inputmode="numeric" autocomplete="off"
                value="${e.inHand == null ? '' : e.inHand}" placeholder="0" aria-label="In hand units">
         <button type="button" class="tsbtn" data-inhand-step="${c.id}" data-d="1" aria-label="One unit more">+</button>
       </div>
-    </div>
-
-    <div class="tsstep primary" role="group" aria-label="Order (boxes)">
-      <span class="tsstep-lbl">Order · 1 box = ${bu} units</span>
-      <div class="tsstep-row">
+      <div class="tsstep primary" role="group" aria-label="Order (boxes)">
+        <span class="tsstep-lbl" title="Boxes to order · 1 box = ${bu} units">ORD</span>
         <button type="button" class="tsbtn" data-boxes-step="${c.id}" data-d="-1" aria-label="One box fewer">−</button>
         <input class="tsval" data-boxes="${c.id}" inputmode="numeric" autocomplete="off"
                value="${boxes || ''}" placeholder="0" aria-label="Boxes to order">
         <button type="button" class="tsbtn" data-boxes-step="${c.id}" data-d="1" aria-label="One box more">+</button>
       </div>
-      ${units ? `<div class="tsunits">= ${units} unit${units === 1 ? '' : 's'}</div>` : ''}
     </div>
-
-    <button type="button" class="tshold" data-hold="${c.id}" aria-pressed="${hold}">
-      ${hold ? 'Undo hold' : 'Don\'t restock'}
-    </button>
   </div>`;
 }
 
@@ -715,7 +724,32 @@ function renderCount(root, opts) {
   else if (sort === 'shelf-asc') list.sort((a, b) => (get(a.id).inHand || 0) - (get(b.id).inHand || 0));
   else if (sort === 'shelf-desc') list.sort((a, b) => (get(b.id).inHand || 0) - (get(a.id).inHand || 0));
 
-  root.innerHTML = list.map(c => tileHTML(c, { onOrderIndex: sentMap })).join('');
+  // Brand selected → group by series under sticky collapsible headers
+  // (default expanded; collapse state lives in state.ui.countCollapsed).
+  // "All" stays a flat list — series headers without a brand would be noise.
+  let html;
+  if (brand) {
+    const groups = [];
+    const byKey = new Map();
+    for (const c of list) {
+      const key = brand + '|' + c.seriesLabel;
+      let g = byKey.get(key);
+      if (!g) { g = { key, label: c.seriesLabel, items: [] }; byKey.set(key, g); groups.push(g); }
+      g.items.push(c);
+    }
+    html = groups.map(g => {
+      const collapsed = !!(state.ui.countCollapsed && state.ui.countCollapsed[g.key]);
+      const head = `<button type="button" class="series-header" data-series-toggle="${esc(g.key)}" aria-expanded="${!collapsed}">
+        <span class="series-name">${esc(g.label)}</span>
+        <span class="series-count">${plural(g.items.length, 'item')}</span>
+        <span class="series-chev">${collapsed ? '▸' : '▾'}</span>
+      </button>`;
+      return head + (collapsed ? '' : g.items.map(c => tileHTML(c, { onOrderIndex: sentMap })).join(''));
+    }).join('');
+  } else {
+    html = list.map(c => tileHTML(c, { onOrderIndex: sentMap })).join('');
+  }
+  root.innerHTML = html;
   root.classList.toggle('list-mode', opts.layout === 'list');
 }
 
@@ -750,6 +784,13 @@ document.addEventListener('click', ev => {
   if (bs) { bumpBoxes(bs.getAttribute('data-boxes-step'), Number(bs.getAttribute('data-d'))); return; }
   const hd = ev.target.closest('[data-hold]');
   if (hd) { toggleHold(hd.getAttribute('data-hold')); return; }
+  const st = ev.target.closest('[data-series-toggle]');
+  if (st) {
+    const key = st.getAttribute('data-series-toggle');
+    state.ui.countCollapsed[key] = !state.ui.countCollapsed[key];
+    emit();
+    return;
+  }
 });
 
   /* ---------- public API ---------- */
@@ -763,7 +804,7 @@ document.addEventListener('click', ev => {
     SUPPLIERS, supplierById, setSnapshot, snapshotFor, bestSupplier,
     renderCount, toggleHold,
     _snapshot: () => snapshot,
-    _reset: () => { state.items = {}; state.batches = []; state.ui.openKey = null; save(); emit(); }
+    _reset: () => { state.items = {}; state.batches = []; state.ui.openKey = null; state.ui.countCollapsed = {}; save(); emit(); }
   };
 
   load();
@@ -834,6 +875,13 @@ document.addEventListener('click', ev => {
     };
   }
 
+  /* Series headers stick below the app header: measure the header's real
+     height (it varies with the sent chip / safe area) into --header-h. */
+  function syncHeaderH() {
+    const h = document.querySelector('header');
+    if (h) document.documentElement.style.setProperty('--header-h', h.offsetHeight + 'px');
+  }
+
   /* Focus-preserving re-render: typing a two-digit number must not lose the
      caret when PB.emit() rebuilds the grid/verify lists. */
   function rerenderAll() {
@@ -854,6 +902,7 @@ document.addEventListener('click', ev => {
     if (progressEl) progressEl.textContent = `${p.filled} of ${p.total} filled`;
     updatePlaceButton();
     updateShowEmptyBtn();
+    syncHeaderH();
     if (key) {
       const parts = key.split(':');
       const scope = countVisible ? countRoot : vlist;
@@ -970,10 +1019,12 @@ document.addEventListener('click', ev => {
     resizeTimer = setTimeout(() => {
       const next = window.innerWidth >= 768 ? 'grid' : 'list';
       if (next !== currentLayout) { currentLayout = next; rerenderAll(); }
+      syncHeaderH();
     }, 200);
   });
 
   renderPills();
+  syncHeaderH();
   PB.subscribe(() => rerenderAll());
 })();
 </script>
