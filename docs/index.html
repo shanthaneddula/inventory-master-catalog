@@ -283,6 +283,33 @@ body.pv header,body.pv footer,body.pv #float-pill{display:none}
 .pv-actions{display:flex;gap:8px;margin-top:10px}
 .pv-actions .fbtn{flex:1}
 
+
+button{color:#000}
+a,a:visited{color:#000}
+button:focus-visible{outline:2px solid #000;outline-offset:2px}
+.acc-head{color:#000}
+.acc.done{opacity:.55}
+.done-sec-head{margin:18px 0 4px;font-size:13px;font-weight:700;color:var(--dim)}
+.pv-table{grid-template-columns:212px repeat(4,92px);min-width:580px}
+.pv-table .wch{position:sticky;left:0;background:var(--surface);z-index:3}
+.pv-table .wcname{position:sticky;left:0;background:var(--surface);z-index:2;border-right:1px solid var(--border);padding-right:10px}
+.pv-table .wcn{white-space:normal;overflow:visible;text-overflow:clip}
+.pv-table .wcs2{white-space:normal;overflow:visible;text-overflow:clip}
+.pv-grp,.pv-sub{grid-column:1/-1;display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:8px 4px;background:none;border:none;border-bottom:1px solid var(--border);text-align:left;font:inherit;color:#000}
+.pv-grp-name{font-size:14px;font-weight:800;flex-shrink:0}
+.pv-grp-lines{font-size:12px;font-weight:600;color:var(--dim);flex-shrink:0}
+.pv-grp-tot{flex:0 1 auto;min-width:0;text-align:left;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-grp-chev{font-size:12px;color:var(--dim);flex-shrink:0}
+.pv-sub{background:var(--track)}
+.pv-sub-name{font-size:13px;font-weight:700;flex-shrink:0}
+.pv-sub-lines{font-size:12px;font-weight:600;color:var(--dim);flex-shrink:0}
+.pv-sub-tot{flex:0 1 auto;min-width:0;text-align:left;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-sub-chev{font-size:12px;color:var(--dim);flex-shrink:0}
+.pv-qty{display:flex;align-items:center;gap:6px;margin-top:8px}
+.pv-qty .step-btn{width:40px;height:44px;flex-shrink:0}
+.pv-qty .step-val{width:52px;height:44px;flex:none}
+.pv-bar-lab .ln{display:block;font-size:10px;color:var(--dim);font-weight:600}
+
 </style>
 </head>
 <body>
@@ -501,9 +528,9 @@ function makeStepper(label, field, p){
   var val=document.createElement("input"); val.type="text"; val.className="step-val"; val.value="0"; val.setAttribute("inputmode","numeric"); val.setAttribute("autocomplete","off"); val.setAttribute("aria-label",label+" for "+p.flavorName); val.title="Tap to type";
   var plus=el("button","step-btn","+"); plus.type="button"; plus.setAttribute("aria-label","Increase "+label+" for "+p.flavorName);
   function sync(){ var c=getCount(p.id); if(document.activeElement!==val) val.value=c[field]; val.classList.toggle(field==="shelf"?"shelf-on":"order-on", c[field]>0); }
-  minus.addEventListener("click", function(e){ e.stopPropagation(); setCount(p.id, field, getCount(p.id)[field]-1); sync(); syncTileUI(p.id); });
-  plus.addEventListener("click", function(e){ e.stopPropagation(); setCount(p.id, field, getCount(p.id)[field]+1); sync(); syncTileUI(p.id); });
-  function commitVal(){ var v=parseInt(val.value,10); if(isNaN(v)) v=getCount(p.id)[field]; setCount(p.id, field, v); sync(); syncTileUI(p.id); }
+  minus.addEventListener("click", function(e){ e.stopPropagation(); setCount(p.id, field, getCount(p.id)[field]-1); selectItem(p.id); sync(); syncTileUI(p.id); foldOthers(); scheduleFold(); });
+  plus.addEventListener("click", function(e){ e.stopPropagation(); setCount(p.id, field, getCount(p.id)[field]+1); selectItem(p.id); sync(); syncTileUI(p.id); foldOthers(); scheduleFold(); });
+  function commitVal(){ var v=parseInt(val.value,10); if(isNaN(v)) v=getCount(p.id)[field]; setCount(p.id, field, v); selectItem(p.id); sync(); syncTileUI(p.id); foldOthers(); scheduleFold(); }
   val.addEventListener("click", function(e){ e.stopPropagation(); });
   val.addEventListener("focus", function(e){ e.stopPropagation(); val.select(); });
   val.addEventListener("keydown", function(e){ e.stopPropagation(); if(e.key==="Enter"){ e.preventDefault(); val.blur(); } });
@@ -534,8 +561,7 @@ function buildTile(p){
   var done=el("button","done-btn","Done ✓"); done.type="button";
   done.addEventListener("click", function(e){ e.stopPropagation(); markDone(p.id); });
   tile.appendChild(done);
-  tile.addEventListener("click", function(){ if(doneIds[p.id]){ delete doneIds[p.id]; activeId=p.id; render(); var nt=tileRefs[p.id]; if(nt) nt.tile.focus(); return; } selectItem(p.id); });
-  tile.addEventListener("blur", function(){ var id=p.id; setTimeout(function(){ if(activeId!==id && isFilled(id) && !doneIds[id]) markDone(id); }, 150); });
+  tile.addEventListener("click", function(){ if(doneIds[p.id]){ delete doneIds[p.id]; saveDone(); activeId=p.id; renderActive(); var nt=tileRefs[p.id]; if(nt) nt.tile.focus(); return; } selectItem(p.id); });
   tile.addEventListener("focus", function(){ selectItem(p.id); });
   tile.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); markDone(p.id); } });
   tileRefs[p.id]={tile:tile, sync:function(){ s1.sync(); s2.sync(); tile.classList.toggle("active", activeId===p.id); tile.classList.toggle("counted", !!doneIds[p.id]); tile.classList.toggle("ordered", getCount(p.id).order>0); refreshBadges(p.id); }};
@@ -551,14 +577,16 @@ function selectItem(id){
 function markDone(id){
   markTouched(id);
   doneIds[id]=1;
+  saveDone();
   activeId=null;
   var p=null;
   PRODUCTS.forEach(function(x){ if(x.id===id) p=x; });
-  render();
+  collapseDoneGroups();
+  renderActive();
   var next=null;
-  if(p) next=visibleProducts().filter(function(x){ return !doneIds[x.id] && x.brand===p.brand && x.series===p.series; })[0];
-  if(!next) next=visibleProducts().filter(function(x){ return !doneIds[x.id]; })[0];
-  if (next && tileRefs[next.id] && tileRefs[next.id].tile.scrollIntoView) { tileRefs[next.id].tile.scrollIntoView({block:"nearest"}); }
+  if(p) next=visibleProducts().filter(function(x){ return !doneIds[x.id] && !isCounted(x.id) && x.brand===p.brand && x.series===p.series; })[0];
+  if(!next) next=visibleProducts().filter(function(x){ return !doneIds[x.id] && !isCounted(x.id); })[0];
+  if (tab==="count" && next && tileRefs[next.id] && tileRefs[next.id].tile.scrollIntoView) { tileRefs[next.id].tile.scrollIntoView({block:"nearest"}); }
 }
 function renderBrandPills(){
   brandEl.innerHTML="";
@@ -592,7 +620,7 @@ function accHead(g, sub){
   tt.appendChild(el("div","acc-sub", g.items.length+" flavours · "+sub));
   head.appendChild(tt);
   head.appendChild(el("span","acc-chev", accOpen[g.key]?"▾":"▸"));
-  head.addEventListener("click", function(){ if(accOpen[g.key]) delete accOpen[g.key]; else accOpen[g.key]=1; saveAcc(); renderActive(); });
+  head.addEventListener("click", function(){ if(accOpen[g.key]) delete accOpen[g.key]; else accOpen[g.key]=1; saveAcc(); var folded=foldOthers(); if(!folded) renderActive(); });
   return head;
 }
 function layoutGrid(e){
@@ -604,18 +632,27 @@ function render(){
   grid.className="acc-list";
   var vis=visibleProducts();
   var groups=groupBySeries(vis);
+  var rm=reviewMode();
+  var activeGroups=[], doneGroups=[];
   groups.forEach(function(g){
-    var wrap=el("div","acc");
+    var allDone=g.items.every(function(p){ return isCounted(p.id); });
+    var hasActive=g.items.some(function(p){ return p.id===activeId; });
+    if(!rm && allDone && !hasActive) doneGroups.push(g); else activeGroups.push(g);
+  });
+  function showActive(p){ if(rm) return true; return !doneIds[p.id] && (!isCounted(p.id) || p.id===activeId); }
+  function showCounted(p){ return !rm && (doneIds[p.id] || (isCounted(p.id) && p.id!==activeId)); }
+  function buildGroup(g, isDone){
+    var wrap=el("div","acc"+(isDone?" done":""));
     var counted=g.items.filter(function(p){ return isFilled(p.id); }).length;
     wrap.appendChild(accHead(g, counted+"/"+g.items.length+" counted"));
     if(accOpen[g.key]){
       var body=el("div","acc-body");
       var inner=el("div","grid"); layoutGrid(inner);
-      g.items.filter(function(p){ return !doneIds[p.id]; }).forEach(function(p){
+      g.items.filter(showActive).forEach(function(p){
         var t=buildTile(p); if(layoutCols===1) t.classList.add("list-row"); inner.appendChild(t);
       });
       body.appendChild(inner);
-      var done=g.items.filter(function(p){ return !!doneIds[p.id]; });
+      var done=g.items.filter(showCounted);
       if(done.length){
         var cbtn=el("button","acc-counted","Counted ("+done.length+")"); cbtn.type="button";
         cbtn.appendChild(el("span","chev", accCounted[g.key]?"▾":"▸"));
@@ -629,10 +666,16 @@ function render(){
       }
       wrap.appendChild(body);
     }
-    grid.appendChild(wrap);
-  });
+    return wrap;
+  }
+  activeGroups.forEach(function(g){ grid.appendChild(buildGroup(g,false)); });
+  if(doneGroups.length){
+    grid.appendChild(el("div","done-sec-head","Done · "+doneGroups.length+" series"));
+    doneGroups.forEach(function(g){ grid.appendChild(buildGroup(g,true)); });
+  }
   document.getElementById("empty-count").classList.toggle("hidden", vis.length>0);
   refreshSummary();
+  updateFoldSig();
 }
 function seriesLabelFor(key){
   var found="";
@@ -680,7 +723,7 @@ function renderVerify(){
 }
 function setTab(next){
   if(pvOpen) exitPreviewUI();
-  tab=next;
+  tab=next; activeId=null;
   document.getElementById("tab-count").setAttribute("aria-selected", tab==="count"?"true":"false");
   document.getElementById("tab-verify").setAttribute("aria-selected", tab==="verify"?"true":"false");
   document.getElementById("tab-wholesale").setAttribute("aria-selected", tab==="wholesale"?"true":"false");
@@ -723,7 +766,7 @@ document.getElementById("reset-no").addEventListener("click", function(){
   document.getElementById("reset-wrap").classList.remove("hidden");
 });
 document.getElementById("reset-yes").addEventListener("click", function(){
-  counts={}; touched={}; doneIds={}; activeId=null; saveCounts(); saveTouched(); pvConfirmed=null; pvClearSaved();
+  counts={}; touched={}; doneIds={}; activeId=null; saveCounts(); saveTouched(); saveDone(); pvConfirmed=null; pvClearSaved();
   var c=document.getElementById("reset-confirm"); c.classList.add("hidden"); c.style.display="";
   document.getElementById("reset-wrap").classList.remove("hidden");
   render();
@@ -783,6 +826,7 @@ function makeWsRowSteppers(p, withShelf){
         setCount(p.id, field, v);
       }
       wsChanged(p.id);
+      activeId=p.id; foldOthers(); scheduleFold();
     }
     function sync(){ var c=cur(); if(document.activeElement!==val) val.value=c; val.classList.toggle(field==="shelf"?"shelf-on":"order-on", c>0); }
     minus.addEventListener("click", function(e){ e.stopPropagation(); set(cur()-1); });
@@ -942,41 +986,67 @@ function renderWholesale(){
   if(wsSel>=0) vis=vis.filter(function(p){ return wsInStock(p.id, wsSel); });
   var n=vis.length;
   var groups=groupBySeries(vis);
+  var rm=reviewMode();
+  var activeGroups=[], doneGroups=[];
   groups.forEach(function(g){
-    var wrap=el("div","acc");
+    var allDone=g.items.every(function(p){ return isWsCounted(p.id); });
+    var hasActive=g.items.some(function(p){ return p.id===activeId; });
+    if(!rm && allDone && !hasActive) doneGroups.push(g); else activeGroups.push(g);
+  });
+  function showActive(p){ if(rm) return true; return !doneIds[p.id] && (!isWsCounted(p.id) || p.id===activeId || !!wsOpen[p.id]); }
+  function showCounted(p){ return !rm && (doneIds[p.id] || (isWsCounted(p.id) && p.id!==activeId && !wsOpen[p.id])); }
+  function appendWsRow(container, p){
+    var row=el("div","wrow"); row.dataset.id=p.id; row.tabIndex=0;
+    row.appendChild(thumb(p));
+    var mid=el("div","wmid");
+    mid.appendChild(el("div","wname",p.flavorName));
+    mid.appendChild(el("div","wline",p.brand+" · "+p.seriesLabel));
+    row.appendChild(mid);
+    var right=el("div","wright");
+    var c=wsCheapest(p.id);
+    if(c){ right.appendChild(el("div","wprice",money(c.price))); right.appendChild(el("span","wtag lowest","LOWEST")); }
+    else if(wsHasAny(p.id)){ right.appendChild(el("div","wprice dim","OUT")); }
+    else { right.appendChild(el("div","wprice dim","—")); }
+    row.appendChild(right);
+    row.appendChild(makeWsRowSteppers(p, true));
+    function toggle(){ if(wsOpen[p.id]) delete wsOpen[p.id]; else wsOpen[p.id]=1; activeId=p.id; var folded=foldOthers(); if(!folded) renderWholesale(); }
+    row.addEventListener("click", toggle);
+    row.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); toggle(); } });
+    container.appendChild(row);
+    if(wsOpen[p.id]) container.appendChild(buildWsDetail(p));
+  }
+  function buildGroup(g, isDone){
+    var wrap=el("div","acc"+(isDone?" done":""));
     var toOrder=g.items.filter(function(p){ return getCount(p.id).order>0; }).length;
     wrap.appendChild(accHead(g, toOrder+" to order"));
     if(accOpen[g.key]){
       var body=el("div","acc-body");
-      g.items.forEach(function(p){
-        var row=el("div","wrow"); row.dataset.id=p.id; row.tabIndex=0;
-        row.appendChild(thumb(p));
-        var mid=el("div","wmid");
-        mid.appendChild(el("div","wname",p.flavorName));
-        mid.appendChild(el("div","wline",p.brand+" · "+p.seriesLabel));
-        row.appendChild(mid);
-        var right=el("div","wright");
-        var c=wsCheapest(p.id);
-        if(c){ right.appendChild(el("div","wprice",money(c.price))); right.appendChild(el("span","wtag lowest","LOWEST")); }
-        else if(wsHasAny(p.id)){ right.appendChild(el("div","wprice dim","OUT")); }
-        else { right.appendChild(el("div","wprice dim","—")); }
-        row.appendChild(right);
-        row.appendChild(makeWsRowSteppers(p, true));
-        function toggle(){ if(wsOpen[p.id]) delete wsOpen[p.id]; else wsOpen[p.id]=1; renderWholesale(); }
-        row.addEventListener("click", toggle);
-        row.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); toggle(); } });
-        body.appendChild(row);
-        if(wsOpen[p.id]) body.appendChild(buildWsDetail(p));
-      });
+      g.items.filter(showActive).forEach(function(p){ appendWsRow(body,p); });
+      var done=g.items.filter(showCounted);
+      if(done.length){
+        var cbtn=el("button","acc-counted","Counted ("+done.length+")"); cbtn.type="button";
+        cbtn.appendChild(el("span","chev", accCounted[g.key]?"▾":"▸"));
+        cbtn.addEventListener("click", function(){ if(accCounted[g.key]) delete accCounted[g.key]; else accCounted[g.key]=1; renderWholesale(); });
+        body.appendChild(cbtn);
+        if(accCounted[g.key]){
+          done.forEach(function(p){ appendWsRow(body,p); });
+        }
+      }
       wrap.appendChild(body);
     }
-    list.appendChild(wrap);
-  });
+    return wrap;
+  }
+  activeGroups.forEach(function(g){ list.appendChild(buildGroup(g,false)); });
+  if(doneGroups.length){
+    list.appendChild(el("div","done-sec-head","Done · "+doneGroups.length+" series"));
+    doneGroups.forEach(function(g){ list.appendChild(buildGroup(g,true)); });
+  }
   var ew=document.getElementById("empty-ws");
   ew.classList.toggle("hidden", n>0);
   ew.textContent=(wsSel>=0&&n===0)?"Nothing in stock here for these filters":"No flavors match that search.";
   document.getElementById("ws-count").textContent=wsSel>=0?(WS_NAMES[wsSel]+" — "+n+" in stock"):(n+" flavors");
   refreshWholesaleSummary();
+  updateFoldSig();
 }
 
 function orderList(){
@@ -1145,9 +1215,9 @@ function pvTotals(items){
   });
   return out;
 }
-function pvCheapestOverall(tot){
+function pvCheapestOverall(tot, n){
   var best=-1;
-  tot.forEach(function(t,idx){ if(t.inN>0 && (best<0 || t.total<tot[best].total)) best=idx; });
+  tot.forEach(function(t,idx){ if(t.inN===n && n>0 && (best<0 || t.total<tot[best].total)) best=idx; });
   return best;
 }
 function pvScopeParts(){
@@ -1274,7 +1344,7 @@ function buildPvConfirmedText(){
 function renderPreview(){
   var items=pvItems();
   var tot=pvTotals(items);
-  var cheap=pvCheapestOverall(tot);
+  var cheap=pvCheapestOverall(tot, items.length);
   document.getElementById("pv-scope-text").textContent=pvScopeLabel(items);
   document.getElementById("pv-showall").classList.toggle("hidden", pvScopeParts().length===0);
   var steps=document.querySelectorAll("#pv-steps .pv-step");
@@ -1305,13 +1375,19 @@ function renderPreview(){
     var lab=el("div","pv-bar-lab");
     lab.appendChild(document.createTextNode((idx===pvWs?"\u2713 ":"")+WS_NAMES[idx]));
     lab.appendChild(el("span","tot", t.total>0?money(t.total):"\u2014"));
+    lab.appendChild(el("span","ln", t.inN===items.length ? "all "+items.length+" lines" : t.inN+" of "+items.length+" lines"));
     col.appendChild(lab);
     chart.appendChild(col);
   });
   var note=document.getElementById("pv-chart-note");
-  if(cheap<0) note.textContent="Nothing in stock at any wholesaler for these lines.";
-  else note.textContent=WS_NAMES[cheap]+" cheapest overall \u00b7 cheapest on "+tot[cheap].cheapN+" of "+items.length+" lines \u00b7 "+money(tot[cheap].total);
-  var tbl=document.getElementById("pv-table"); tbl.innerHTML="";
+  if(cheap<0){
+    var low=-1;
+    tot.forEach(function(t,idx){ if(t.inN>0 && (low<0 || t.total<tot[low].total)) low=idx; });
+    if(low<0) note.textContent="Nothing in stock at any wholesaler for these lines.";
+    else note.textContent="No wholesaler carries all "+items.length+" lines. Lowest total for the lines they carry: "+WS_NAMES[low]+" "+money(tot[low].total)+" \u00b7 "+tot[low].inN+" lines"+(tot[low].cheapN>0 ? " \u00b7 cheapest on "+tot[low].cheapN+" of "+items.length+" lines" : "");
+  }
+  else note.textContent=WS_NAMES[cheap]+" cheapest overall \u00b7 "+money(tot[cheap].total)+" for all "+items.length+" lines"+(tot[cheap].cheapN>0 ? " \u00b7 cheapest on "+tot[cheap].cheapN+" of "+items.length+" lines" : "");
+    var tbl=document.getElementById("pv-table"); tbl.innerHTML="";
   tbl.appendChild(el("div","wch",""));
   WS_NAMES.forEach(function(nm,idx){
     var h=el("button","wch pv-ch",nm); h.type="button";
@@ -1320,29 +1396,81 @@ function renderPreview(){
     h.addEventListener("click", function(){ pvSelect(idx); });
     tbl.appendChild(h);
   });
-  items.forEach(function(p){
-    var qty=getCount(p.id).order;
-    var name=el("div","wcname");
-    name.appendChild(el("div","wcn",p.flavorName));
-    name.appendChild(el("span","wcs2",p.seriesLabel+" \u00b7 \u00d7"+qty));
-    tbl.appendChild(name);
-    var ch=wsRowCheapest(p.id);
-    var ws=wsEntry(p.id);
-    WS_KEYS.forEach(function(k,idx){
-      var cell=el("div","wcell");
-      if(idx===pvWs) cell.classList.add("sel");
-      var e=ws?ws[idx]:null;
-      var carried=!!(e&&(e[2]&1)), inStock=!!(e&&(e[2]&2));
-      if(!carried){ cell.classList.add("nc"); cell.appendChild(el("div","wcp","\u2014")); }
-      else if(!inStock){ cell.classList.add("out"); cell.appendChild(el("div","wcp","OUT")); }
-      else {
-        cell.appendChild(el("div","wcp",money(e[0])));
-        if(idx===ch) cell.appendChild(el("span","wtag lowest","LOWEST"));
-      }
-      tbl.appendChild(cell);
+  var byBrand={};
+  items.forEach(function(p){ (byBrand[p.brand]=byBrand[p.brand]||[]).push(p); });
+  var brandNames=["Foger","Lost Mary","Fifty Bar","Geek Bar"].filter(function(b){ return byBrand[b]; });
+  brandNames.forEach(function(br){
+    var bItems=byBrand[br];
+    var bt=pvTotals(bItems);
+    var bKey="b:"+br;
+    var bOpen=pvGroupOpen(bKey, brandNames.length===1);
+    var gbtn=el("button","pv-grp");
+    gbtn.setAttribute("aria-expanded", bOpen?"true":"false");
+    gbtn.appendChild(el("span","pv-grp-name",br));
+    gbtn.appendChild(el("span","pv-grp-lines",bItems.length+" line"+(bItems.length===1?"":"s")));
+    gbtn.appendChild(el("span","pv-grp-tot",pvGroupTotalText(bt,bItems.length)));
+    gbtn.appendChild(el("span","pv-grp-chev",bOpen?"▾":"▸"));
+    gbtn.addEventListener("click", function(){ pvGroups[bKey]=bOpen?0:1; renderPreview(); });
+    tbl.appendChild(gbtn);
+    if(!bOpen) return;
+    var bySeries={};
+    bItems.forEach(function(p){ (bySeries[p.series]=bySeries[p.series]||[]).push(p); });
+    var seriesKeys=Object.keys(bySeries);
+    seriesKeys.forEach(function(sk){
+      var sItems=bySeries[sk];
+      var st=pvTotals(sItems);
+      var sKey="s:"+br+"|"+sk;
+      var sOpen=pvGroupOpen(sKey, seriesKeys.length===1);
+      var slabel=sItems[0].seriesLabel;
+      if(slabel.indexOf(br+" ")===0) slabel=slabel.slice(br.length+1);
+      var sbtn=el("button","pv-sub");
+      sbtn.setAttribute("aria-expanded", sOpen?"true":"false");
+      sbtn.appendChild(el("span","pv-sub-name",slabel));
+      sbtn.appendChild(el("span","pv-sub-lines",sItems.length+" line"+(sItems.length===1?"":"s")));
+      sbtn.appendChild(el("span","pv-sub-tot",pvGroupTotalText(st,sItems.length)));
+      sbtn.appendChild(el("span","pv-sub-chev",sOpen?"▾":"▸"));
+      sbtn.addEventListener("click", function(){ pvGroups[sKey]=sOpen?0:1; renderPreview(); });
+      tbl.appendChild(sbtn);
+      if(!sOpen) return;
+      sItems.forEach(function(p){
+        var qty=getCount(p.id).order;
+        var name=el("div","wcname");
+        name.appendChild(el("div","wcn",p.flavorName));
+        name.appendChild(el("span","wcs2",p.seriesLabel));
+        var qstep=el("div","pv-qty");
+        var qm=el("button","step-btn","\u2212"); qm.type="button"; qm.setAttribute("aria-label","Decrease order quantity for "+p.flavorName);
+        var qv=document.createElement("input"); qv.type="text"; qv.className="step-val"; qv.value=String(qty); qv.setAttribute("inputmode","numeric"); qv.setAttribute("autocomplete","off"); qv.setAttribute("aria-label","Order quantity for "+p.flavorName);
+        var qp=el("button","step-btn","+"); qp.type="button"; qp.setAttribute("aria-label","Increase order quantity for "+p.flavorName);
+        function commitQ(v){ setCount(p.id,"order",v); renderPreview(); }
+        qm.addEventListener("click", function(e){ e.stopPropagation(); commitQ(getCount(p.id).order-1); });
+        qp.addEventListener("click", function(e){ e.stopPropagation(); commitQ(getCount(p.id).order+1); });
+        qv.addEventListener("click", function(e){ e.stopPropagation(); });
+        qv.addEventListener("focus", function(e){ e.stopPropagation(); qv.select(); });
+        qv.addEventListener("keydown", function(e){ e.stopPropagation(); if(e.key==="Enter"){ e.preventDefault(); qv.blur(); } });
+        qv.addEventListener("blur", function(){ var v=parseInt(qv.value,10); if(isNaN(v)) v=getCount(p.id).order; commitQ(v); });
+        qstep.appendChild(qm); qstep.appendChild(qv); qstep.appendChild(qp);
+        name.appendChild(qstep);
+        tbl.appendChild(name);
+        var ch=wsRowCheapest(p.id);
+        var ws=wsEntry(p.id);
+        WS_KEYS.forEach(function(k,idx){
+          var cell=el("div","wcell");
+          if(idx===pvWs) cell.classList.add("sel");
+          var e=ws?ws[idx]:null;
+          var carried=!!(e&&(e[2]&1)), inStock=!!(e&&(e[2]&2));
+          if(!carried){ cell.classList.add("nc"); cell.appendChild(el("div","wcp","\u2014")); }
+          else if(!inStock){ cell.classList.add("out"); cell.appendChild(el("div","wcp","OUT")); }
+          else {
+            cell.appendChild(el("div","wcp",money(e[0])));
+            if(idx===ch) cell.appendChild(el("span","wtag lowest","LOWEST"));
+          }
+          tbl.appendChild(cell);
+        });
+      });
     });
   });
   var sc=document.getElementById("pv-scroll");
+
   sc.classList.toggle("scrollable", sc.scrollWidth > sc.clientWidth + 1);
   conf.innerHTML="";
   if(pvWs<0){ conf.classList.add("hidden"); }
@@ -1421,6 +1549,64 @@ document.getElementById("pv-showall").addEventListener("click", function(){
   document.getElementById("search").value="";
   renderBrandPills(); renderPreview();
 });
+
+
+// ---- Phase 8: counted items fold away; doneIds persists; no blue; grouped preview ----
+var DONE_KEY="foger-shelf-count-static-v1-done";
+try { var _doneIds=JSON.parse(localStorage.getItem(DONE_KEY)||"{}")||{}; Object.keys(_doneIds).forEach(function(k){ doneIds[k]=1; }); } catch(e){}
+function saveDone(){ try{ localStorage.setItem(DONE_KEY, JSON.stringify(doneIds)); }catch(e){} }
+function isCounted(id){ return !!doneIds[id] || isFilled(id); }
+function isWsCounted(id){ return !!doneIds[id] || getCount(id).order>0; }
+function reviewMode(){ if(tab==="count") return !!(onlyOrder || fInStock || fMin!=null || fMax!=null); if(tab==="wholesale") return wsSel>=0; return false; }
+var foldSig="";
+function updateFoldSig(){
+  if(reviewMode()){ foldSig=""; return; }
+  var counted = tab==="wholesale" ? isWsCounted : isCounted;
+  foldSig = visibleProducts().filter(function(p){ return p.id!==activeId && counted(p.id); }).map(function(p){ return p.id; }).join(",");
+}
+function collapseDoneGroups(){
+  var counted = tab==="wholesale" ? isWsCounted : isCounted;
+  var changed=false;
+  groupBySeries(visibleProducts()).forEach(function(g){
+    if(g.items.every(function(p){ return counted(p.id); }) && !g.items.some(function(p){ return p.id===activeId; })){
+      if(accOpen[g.key]){ delete accOpen[g.key]; changed=true; }
+    }
+  });
+  if(changed) saveAcc();
+}
+var pointerIsDown=false;
+document.addEventListener("pointerdown", function(){ pointerIsDown=true; }, true);
+document.addEventListener("pointerup", function(){ pointerIsDown=false; }, true);
+document.addEventListener("pointercancel", function(){ pointerIsDown=false; }, true);
+var foldTimer=null;
+function scheduleFold(){
+  clearTimeout(foldTimer);
+  foldTimer=setTimeout(function(){
+    if(pointerIsDown){ scheduleFold(); return; }
+    var ae=document.activeElement;
+    if(ae && ae.classList && ae.classList.contains("step-val")){ scheduleFold(); return; }
+    activeId=null;
+    foldOthers();
+  }, 900);
+}
+function foldOthers(){
+  if(reviewMode()) return false;
+  var counted = tab==="wholesale" ? isWsCounted : isCounted;
+  var cur = visibleProducts().filter(function(p){ return p.id!==activeId && counted(p.id); }).map(function(p){ return p.id; }).join(",");
+  if(cur===foldSig) return false;
+  collapseDoneGroups();
+  renderActive();
+  return true;
+}
+// preview table groups (in-memory only; no new storage key)
+var pvGroups={};
+function pvGroupOpen(key, defOpen){ if(pvGroups[key]===undefined) pvGroups[key]=defOpen?1:0; return !!pvGroups[key]; }
+function pvGroupTotalText(tot, n){
+  if(pvWs>=0){ var t=tot[pvWs]; return WS_NAMES[pvWs]+" "+money(t.total)+" \u00b7 "+t.inN+" of "+n+" in stock"; }
+  var low=-1; tot.forEach(function(t,idx){ if(t.inN>0 && (low<0 || t.total<tot[low].total)) low=idx; });
+  if(low<0) return "nothing in stock";
+  return "lowest "+WS_NAMES[low]+" "+money(tot[low].total);
+}
 
 renderBrandPills(); setTab("count");
 </script>
