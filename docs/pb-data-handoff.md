@@ -12,8 +12,10 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.2, 644 lines, sha256
-  `8b4ad4fd32786b0388ebb4ffcc345b626717168966fd89e730082a08def2f1ae`.
+  Version 1.3, 703 lines, sha256
+  `138c6de86f2dd01eda43382ae4bd599e9712d53a27c7b5fa822bbdc3166632d1`
+  (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
+  updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
   `#catalog-data` / `#wholesale-data`). Functions-only: embeds no catalog data.
 
@@ -46,6 +48,13 @@ catalog rows, so neither can reintroduce the removed ids.
   include assigned-only cost fields matching engine `verifySummary()`. **v1.2 adds
   `groups`**: Brand → Series tree of carried items with per-group `total`/`boxes`, so the
   By Supplier UI counts match the selected supplier.
+- `PB.getCountCard(itemId)` (v1.3) — one fresh card by id (chip/units/filled
+  recomputed), `null` if unknown. Targeted-tile-update path: tap → setter →
+  patch that tile from `getCountCard` + totals bar from `getTotals()`.
+- `PB.getCountGroups(filter)` (v1.3) — Brand → Series accordion tree of
+  count cards with per-group `total`/`filled`/`label` computed from the same
+  cards; same filter as `getCountCards`. Group filled counts agree with
+  `getBrandStats()`.
 - `PB.getTotals()`, `PB.formatMoney(v)`, `PB.MATRIX_ORDER`, `PB.EXTENSION_VERSION`.
 
 ### P2 additions (v1.2)
@@ -98,6 +107,11 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
   totals, freshness flags (Dec 3 seed correctly stale), draft → placed → sent (engine
   batch) → received with audit trail, invalid transitions rejected, received units
   added to in-hand, history filters, draft load/delete.
+- v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
+  after taps/assigns matches the list card, OUT assign rejected, groups sum
+  to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
+  through. Note: search `berry bliss` correctly returns 3 cards (Foger Kit,
+  Foger Pod, Geek Bar Pulse).
 - Standalone: **23/23 pass** against the main build's 616-item embedded catalog; the file
   itself is catalog-agnostic (functions only).
 
