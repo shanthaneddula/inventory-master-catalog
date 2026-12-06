@@ -12,8 +12,8 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.4, 779 lines, sha256
-  `c38a17bcb18e467e42c155effa843db267bd171b3d09cb0980da9c678835eb5f`
+  Version 1.5, 852 lines, sha256
+  `493f21b6d5fb42f8de168c5b36bf0f6ae6f26aa79d2ae71626e432faae287afe`
   (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
   updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
@@ -93,6 +93,25 @@ catalog rows, so neither can reintroduce the removed ids.
   supplier buckets flag `isUnassigned`. For sent orders, label unassigned
   lines "sent without supplier — cost incomplete" rather than a pending
   "Needs supplier".
+
+### Verify decision fields + Count exception (v1.5)
+
+Design direction (Reddy-approved 2026-12-06): Count = quantities only (no
+full supplier chip; tiny exception status when ORD > 0), Verify = dense
+decision table (ORD once in row header, no cell steppers, price/symbol
+cells, blockers first, expandable rows).
+
+- Matrix items gain `decision`: `priority` (0 blocker / 1 savings available /
+  2 ok / 3 no order), `needsDecision`, `blockerReason`, `bestSupplierId`,
+  `assignedSupplierId`, `savingsPerBox`, `savingsTotal`.
+- Cells gain `state` ('assigned-best' | 'assigned' | 'best' | 'available' |
+  'out' | 'no-data'), `isBest`, `deltaToBest`.
+- Result gains `decisionCounts` {blockers, savings, ok, noOrder} and
+  `decisionList` (all items, priority-sorted: blockers → biggest savings →
+  ok). Items also sort priority-first within each series.
+- Count cards gain `exception`: null (nothing ordered) | 'priced' (assigned,
+  quiet check) | 'no-supplier' (amber send-guard flag). The full `chip` data
+  remains for detail views.
 - Aliases for the standalone names: `getBrands`, `search`, `getCountItems`,
   `getSupplierOptions`, `selectSupplier`, `adjustIn`, `adjustOrd`, `setIn`, `setOrd`,
   `formatQty`; cards also carry `ord` / `chosenSupplier` fields.
@@ -127,6 +146,9 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
 - v1.4 send guard: **23/23 pass** — blocker reasons (no-snapshot/all-out), sent order
   with unassigned lines flagged `pricingComplete: false`, post-send assignment reprices
   + audits + persists, no-price/unknown suppliers rejected, guard clean when priced.
+- v1.5 decision fields: **21/21 pass** — blocker priority 0, savings math
+  ($1.25/box × 4 = $5), cell states + deltaToBest, priority sorting, Count
+  exception states (priced / no-supplier / null).
 - v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
   after taps/assigns matches the list card, OUT assign rejected, groups sum
   to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
