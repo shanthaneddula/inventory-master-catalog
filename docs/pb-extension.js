@@ -1,5 +1,12 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.3 (2026-12-05) — Count-rewiring support for Buddy's P0 targeted tile
+ * updates: PB.getCountCard(itemId) returns one fresh card (chip, units,
+ * filled, onOrder recomputed) so a stepper tap can patch only that tile +
+ * PB.getTotals(), no full-list rebuild; PB.getCountGroups(filter) returns
+ * the Brand -> Series accordion tree (cards + per-group filled counts)
+ * built from getCountCards, so Count accordion counts always match the
+ * cards inside them. Additive only — no v1.2 behavior changed.
  * v1.2 (2026-12-05) — P2 additions over v1.1: getBySupplier brand/series
  * groups, order history + Saved->Placed->Sent->Received lifecycle with audit
  * log (localStorage 'puffbuddy.orders.v1'), supplier snapshot freshness.
@@ -194,6 +201,58 @@
     var cards = sortCatalog(out).map(function (c) { return cardFor(c, oo); });
     if (filter.excludeOnOrder) cards = cards.filter(function (cd) { return !cd.onOrder; });
     return cards;
+  };
+
+  /* v1.3: one fresh card by itemId — the targeted-tile-update path.
+     After a stepper tap (PB.setInHand / PB.bumpBoxes / assignSupplier),
+     call getCountCard(itemId) and patch only that tile's fields, plus
+     PB.getTotals() for the totals bar and PB.getBrandStats() if an
+     accordion header count is on screen. Returns null for unknown ids. */
+  PB.getCountCard = function (itemId) {
+    var id = Number(itemId), found = null;
+    for (var i = 0; i < PB.catalog.length; i++) {
+      if (Number(PB.catalog[i].id) === id) { found = PB.catalog[i]; break; }
+    }
+    if (!found) return null;
+    return cardFor(found, onOrderMap());
+  };
+
+  /* v1.3: Count accordion tree — Brand -> Series -> cards, with per-group
+     total/filled counts computed from the same cards, so exclusive
+     accordion headers can never disagree with the tiles inside them.
+     Accepts the same filter as getCountCards. Cards stay in getCountCards
+     sort order within each series. */
+  PB.getCountGroups = function (filter) {
+    var cards = PB.getCountCards(filter);
+    var brandMap = {}, brandOrder = [], filledItems = 0;
+    cards.forEach(function (card) {
+      var b = brandMap[card.brand];
+      if (!b) { b = brandMap[card.brand] = { brand: card.brand, total: 0, filled: 0, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
+      var s = b.seriesMap[card.series];
+      if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, total: 0, filled: 0, cards: [] }; b.seriesOrder.push(card.series); }
+      b.total++; s.total++;
+      if (card.filled) { b.filled++; s.filled++; filledItems++; }
+      s.cards.push(card);
+    });
+    return {
+      totalItems: cards.length,
+      filledItems: filledItems,
+      label: filledItems + " of " + cards.length + " filled",
+      brands: brandOrder.sort().map(function (k) {
+        var b = brandMap[k];
+        return {
+          brand: b.brand, total: b.total, filled: b.filled,
+          label: b.filled + " of " + b.total + " filled",
+          series: b.seriesOrder.map(function (sk) {
+            var s = b.seriesMap[sk];
+            return {
+              series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled,
+              label: s.filled + " of " + s.total + " filled", cards: s.cards
+            };
+          })
+        };
+      })
+    };
   };
 
   /* Task 3: Verify matrix — Brand -> Series -> Items, tap-to-assign cells.
@@ -640,5 +699,5 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.2";
+  PB.EXTENSION_VERSION = "1.3";
 })();
