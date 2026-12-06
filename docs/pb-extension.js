@@ -1,5 +1,13 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.4 (2026-12-05) — send guard + post-send repair: PB.getSendBlockers()
+ * lists lines that would send with no supplier/price (reason no-snapshot /
+ * all-out / no-price) so the UI can warn before Place Order;
+ * PB.assignBatchLineSupplier(orderId, itemId, supplierId) assigns a supplier
+ * to a sent/received batch line (overlay + audit, totals repriced); history
+ * lines carry needsSupplier / assignedAfterSend, totals carry
+ * pricingComplete + unassignedBoxes/Lines, supplier buckets flag
+ * isUnassigned. Additive over v1.3.
  * v1.3 (2026-12-05) — Count-rewiring support for Buddy's P0 targeted tile
  * updates: PB.getCountCard(itemId) returns one fresh card (chip, units,
  * filled, onOrder recomputed) so a stepper tap can patch only that tile +
@@ -474,7 +482,8 @@
       units: PB.units(c.id),
       supplierId: a ? a.supplier.id : null, supplierName: a ? a.supplier.name : null,
       pricePerBox: a ? a.pricePerBox : null, priceLabel: money(a ? a.pricePerBox : null),
-      lineTotal: a && a.pricePerBox != null ? Math.round(a.pricePerBox * boxes * 100) / 100 : null
+      lineTotal: a && a.pricePerBox != null ? Math.round(a.pricePerBox * boxes * 100) / 100 : null,
+      needsSupplier: !a
     };
   }
   function currentOrderLines() {
@@ -484,11 +493,13 @@
     }).map(lineSnapshot);
   }
   function totalsOf(lines) {
-    var t = { totalBoxes: 0, totalUnits: 0, totalCost: 0, needsSupplierBoxes: 0 };
+    var t = { totalBoxes: 0, totalUnits: 0, totalCost: 0, needsSupplierBoxes: 0, unassignedBoxes: 0, unassignedLines: 0 };
     lines.forEach(function (l) {
       t.totalBoxes += l.boxes; t.totalUnits += l.units;
-      if (l.lineTotal != null) t.totalCost += l.lineTotal; else t.needsSupplierBoxes += l.boxes;
+      if (l.lineTotal != null) t.totalCost += l.lineTotal;
+      else { t.needsSupplierBoxes += l.boxes; t.unassignedBoxes += l.boxes; t.unassignedLines++; }
     });
+    t.pricingComplete = t.unassignedBoxes === 0;
     t.totalCost = Math.round(t.totalCost * 100) / 100;
     t.totalCostLabel = money(t.totalCost);
     return t;
@@ -497,7 +508,7 @@
     var map = {}, order = [];
     lines.forEach(function (l) {
       var k = l.supplierId || "none";
-      if (!map[k]) { map[k] = { supplierId: l.supplierId, name: l.supplierName || "Needs supplier", boxes: 0, units: 0, cost: 0 }; order.push(k); }
+      if (!map[k]) { map[k] = { supplierId: l.supplierId, name: l.supplierName || "Needs supplier", isUnassigned: l.supplierId == null, boxes: 0, units: 0, cost: 0 }; order.push(k); }
       map[k].boxes += l.boxes; map[k].units += l.units;
       if (l.lineTotal != null) map[k].cost += l.lineTotal;
     });
@@ -513,13 +524,20 @@
     };
   }
   function shapeBatch(b, meta) {
+    var assigns = (meta && meta.lineSuppliers) || {};
     var lines = (b.lines || []).map(function (l) {
+      var ov = assigns[l.id];
+      var supId = ov ? ov.supplierId : l.supplierId;
+      var supName = ov ? ov.supplierName : l.supplierName;
+      var price = ov ? ov.pricePerBox : l.pricePerBox;
       return {
         itemId: l.id, flavorName: l.flavorName, brand: l.brand, seriesLabel: l.seriesLabel,
         subtitle: l.brand + " · " + l.seriesLabel, boxes: l.boxes, units: l.units,
-        supplierId: l.supplierId, supplierName: l.supplierName,
-        pricePerBox: l.pricePerBox, priceLabel: money(l.pricePerBox),
-        lineTotal: l.pricePerBox != null ? Math.round(l.pricePerBox * l.boxes * 100) / 100 : null
+        supplierId: supId, supplierName: supName,
+        pricePerBox: price, priceLabel: money(price),
+        lineTotal: price != null ? Math.round(price * l.boxes * 100) / 100 : null,
+        needsSupplier: supId == null,
+        assignedAfterSend: !!ov
       };
     });
     var status = (meta && meta.status) || b.status || "sent";
@@ -658,6 +676,64 @@
     return PB.setOrderStatus(orderId, "received", opts || {});
   };
 
+  /* Send guard: lines that would go out with no supplier/price if sent now.
+     UI should warn (not silently send) when blockers exist. */
+  PB.getSendBlockers = function () {
+    var oo = onOrderMap();
+    var blockers = [], pricedBoxes = 0, pricedCost = 0;
+    sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      var e = PB.get(c.id);
+      if (!e.boxes || e.boxes <= 0 || oo.has(Number(c.id))) return;
+      var a = PB.assignedSupplier(c.id);
+      if (a && a.pricePerBox != null) { pricedBoxes += e.boxes; pricedCost += a.pricePerBox * e.boxes; return; }
+      var rows = PB.snapshotFor(c.id);
+      var reason = rows.length === 0 ? "no-snapshot"
+        : rows.every(function (r) { return r.status === "OUT"; }) ? "all-out"
+        : "no-price";
+      blockers.push({
+        itemId: c.id, flavorName: c.flavorName, subtitle: subtitle(c),
+        boxes: e.boxes, units: PB.units(c.id), reason: reason,
+        offers: allOffers(c)
+      });
+    });
+    return {
+      blockers: blockers, count: blockers.length,
+      blockerBoxes: blockers.reduce(function (s, b) { return s + b.boxes; }, 0),
+      pricedBoxes: pricedBoxes,
+      pricedCost: Math.round(pricedCost * 100) / 100,
+      pricingComplete: blockers.length === 0
+    };
+  };
+
+  /* Post-send repair: assign a supplier to a line of a sent/received batch.
+     Persists via batchMeta overlay + batch line mutation; audit entry added. */
+  PB.assignBatchLineSupplier = function (orderId, itemId, supplierId, opts) {
+    opts = opts || {};
+    var batches = (PB.getState && PB.getState().batches) || [];
+    var batch = null;
+    for (var i = 0; i < batches.length; i++) if (batches[i].id === orderId) batch = batches[i];
+    if (!batch) return { ok: false, error: "batch order not found" };
+    var line = null;
+    (batch.lines || []).forEach(function (l) { if (Number(l.id) === Number(itemId)) line = l; });
+    if (!line) return { ok: false, error: "line not in order" };
+    var sup = supById(supplierId);
+    if (!sup) return { ok: false, error: "unknown supplier" };
+    var row = null;
+    PB.snapshotFor(itemId).forEach(function (r) { if (r.supplier.id === supplierId) row = r; });
+    if (!row || row.pricePerBox == null) return { ok: false, error: "supplier has no price for this item" };
+    var store = loadOrders();
+    var meta = store.batchMeta[orderId] || { status: batch.status || "sent", audit: [] };
+    meta.lineSuppliers = meta.lineSuppliers || {};
+    meta.lineSuppliers[itemId] = { supplierId: supplierId, supplierName: sup.name, pricePerBox: row.pricePerBox, at: Date.now() };
+    var status = meta.status || batch.status || "sent";
+    auditPush(meta, status, status, "Assigned " + sup.name + " to " + line.flavorName + (opts.note ? " · " + opts.note : ""));
+    store.batchMeta[orderId] = meta;
+    saveOrders(store);
+    line.supplierId = supplierId; line.supplierName = sup.name; line.pricePerBox = row.pricePerBox;
+    batch.total = (batch.lines || []).reduce(function (s, l) { return s + (l.pricePerBox ? l.pricePerBox * l.boxes : 0); }, 0);
+    return { ok: true, order: shapeBatch(batch, meta) };
+  };
+
   /* Settings: per-supplier snapshot freshness (checkedAt / stale per engine rule). */
   PB.getSupplierFreshness = function () {
     var agg = {};
@@ -699,5 +775,5 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.3";
+  PB.EXTENSION_VERSION = "1.4";
 })();
