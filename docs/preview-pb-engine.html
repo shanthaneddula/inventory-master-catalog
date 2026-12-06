@@ -308,7 +308,7 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 /* ===== Count tile (binding CSS) ===== */
 /* tsmeta — the chip row inside the info column: spec text + supplier chip +
    on-order pill, wrapping when the name column is narrow. */
-.tsmeta{display:flex;flex-wrap:nowrap;gap:4px;margin-top:4px;font-size:11px;color:var(--dim);align-items:center}
+.tsmeta{display:flex;flex-wrap:nowrap;gap:4px;margin-top:4px;min-height:24px;font-size:11px;color:var(--dim);align-items:center}
 .tsmeta .spec{flex:1 1 auto;min-width:0;font-size:12px;color:var(--dim);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The supplier chip is a BUTTON (opens the Bottom Sheet). Its measured tap
    target is 44px tall, but the visual chip stays compact: the button is
@@ -429,6 +429,30 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
 .mx-cell.nodata{color:var(--dim);cursor:default}
 .mx-fade{position:absolute;top:0;right:0;bottom:0;width:28px;pointer-events:none;z-index:5;
   background:linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,.9))}
+/* Count exception status (v1.5 design pass): quantities only — nothing on
+   ORD = 0 cards. When ORD > 0: a quiet dim ✓ when assigned/priced, an amber
+   "No supplier" flag when the line would send unpriced. Both are buttons
+   that open the Bottom Sheet (the detail view). The ⚠ never appears here. */
+.tsexc{display:inline-flex;align-items:center;font-size:12px;font-weight:700;line-height:1;white-space:nowrap}
+.tsexc.ok{color:var(--dim)}
+.tsexc.nosup{color:#92400e;border:1px solid #92400e;border-radius:999px;padding:3px 7px;font-size:11px}
+/* Verify decision table (v1.5 design pass): ORD once in the row header,
+   compact price + status symbols in cells, tap a row to expand it. */
+.mx-ord{font-size:12px;color:var(--dim);margin-top:2px;line-height:1.35;font-variant-numeric:tabular-nums}
+.mx-ord b{color:var(--text);font-weight:800}
+td.mx-sticky{cursor:pointer}
+.mx-xchev{float:right;font-size:11px;color:var(--dim);margin-top:2px}
+.mx-sym{font-size:11px;font-weight:700;margin-left:3px}
+.mx-cell.sel .mx-sym{color:#fff}
+.mx-detail td{background:#f2f2f2;padding:10px 12px;font-size:12px;line-height:1.5;color:var(--text);white-space:normal}
+.mx-detail .mxd-line{margin:2px 0}
+.mx-detail .mxd-line.needs{color:#92400e;font-weight:700}
+.mx-detail .mxd-line b{font-weight:800}
+.mx-detail .mxd-line .mxd-save{font-weight:800}
+.mx-decision{font-size:12px;color:var(--dim);margin:10px 2px 0;font-variant-numeric:tabular-nums}
+.mx-decision .warn{color:#92400e;font-weight:800}
+.mx-decision b{color:var(--text)}
+.mx-meta .mx-blockers{color:#92400e;font-weight:800}
 
 /* ===== by supplier tab ===== */
 #sup-sel{width:100%;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface);
@@ -525,7 +549,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
 
   /* ---------- state ---------- */
   const blank = () => ({ inHand: null, boxes: null, hold: false, supplier: null, updatedAt: 0 });
-  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false, countCollapsed: {}, verifyGroup: 'brand', showCounted: false, summaryExpanded: false } };
+  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false, countCollapsed: {}, verifyGroup: 'brand', showCounted: false, summaryExpanded: false, mxExpanded: {} } };
   const listeners = new Set();
 
   function emit() {
@@ -852,10 +876,33 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     return best;
   }
 
-  function matrixCell(c, supId, cheapest) {
+  /* Verify decision cell (v1.5 design pass): compact price + status symbol
+     on one line. Kenna's cell.state drives the rendering when the extension
+     supplies it (assigned-best / assigned / best / available / out /
+     no-data); the engine path below is the fallback when it does not.
+     Assigned = black fill + ✓. Best = LOWEST tag. LOW = ● (qty in the
+     expanded row). OUT = ○, greyed, untappable. No data = bare —. */
+  function matrixCell(c, supId, cheapest, kcell) {
     const row = snapshot[supId] && snapshot[supId][Number(c.id)];
     const assigned = assignedSupplier(c.id);
     const sel = assigned && assigned.supplier.id === supId;
+    if (kcell) {
+      if (kcell.state === 'no-data' || kcell.pricePerBox == null) {
+        return `<td class="mx-cell nodata" aria-disabled="true"><span class="mx-price">—</span></td>`;
+      }
+      const price = '$' + kcell.pricePerBox.toFixed(2);
+      const lowest = kcell.isBest ? `<span class="mx-lowest">LOWEST</span>` : '';
+      const sym = (kcell.state === 'assigned-best' || kcell.state === 'assigned') ? '<span class="mx-sym">✓</span>'
+        : kcell.state === 'out' ? '<span class="mx-sym">○</span>'
+        : (kcell.status === 'LOW' ? `<span class="mx-sym">●${kcell.qty != null ? ' ≤' + kcell.qty : ''}</span>` : '');
+      if (kcell.state === 'out') {
+        // P0.6: OUT carries a ○ (hollow) marker so it differs from LOW's ● by
+        // shape, not just shade. Same monochrome palette, no new hue.
+        return `<td class="mx-cell out${sel ? ' sel-out' : ''}" aria-disabled="true"><span class="mx-price">${price}${sym}</span>${lowest}</td>`;
+      }
+      const isSel = kcell.state === 'assigned-best' || kcell.state === 'assigned';
+      return `<td class="mx-cell${isSel ? ' sel' : ''}" data-matrix-sup="${c.id}:${supId}" role="button" tabindex="0" aria-label="${esc(kcell.name)} ${price} for ${esc(c.flavorName)}"><span class="mx-price">${price}${sym}</span>${lowest}</td>`;
+    }
     if (!row || row.pricePerBox == null) {
       return `<td class="mx-cell nodata" aria-disabled="true"><span class="mx-price">—</span></td>`;
     }
@@ -871,7 +918,49 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     return `<td class="mx-cell${sel ? ' sel' : ''}" data-matrix-sup="${c.id}:${supId}" role="button" tabindex="0" aria-label="${esc(supplierById.get(supId).name)} ${price} ${status} for ${esc(c.flavorName)}"><span class="mx-price">${price}</span><span class="mx-status">${status}</span>${lowest}</td>`;
   }
 
-  function matrixTable(items, seriesKey, seriesLabel) {
+  /* Plain-words blocker reason for the expanded row detail. */
+  function blockerText(k) {
+    const r = k && k.decision ? k.decision.blockerReason : null;
+    if (r === 'no-snapshot') return 'no supplier data for this flavour';
+    if (r === 'all-out') return 'out of stock at every supplier';
+    if (r === 'no-price') return 'carried but no price listed';
+    return 'no assignable supplier';
+  }
+
+  /* Expanded row detail (v1.5 design pass): tapping a row header opens the
+     decision detail — assigned supplier + line total, in-hand, and the
+     decision (blocker reason, or the saving + a Use best button). */
+  function mxDetailRow(c, k, boxes, nCols) {
+    const e = get(c.id);
+    const a = assignedSupplier(c.id);
+    const hand = e.inHand == null ? '—' : e.inHand;
+    const lines = [];
+    if (boxes > 0) {
+      lines.push(a && a.pricePerBox != null
+        ? `<div class="mxd-line">Assigned: <b>${esc(a.supplier.name)}</b> · ${boxes} × $${a.pricePerBox.toFixed(2)} = $${(boxes * a.pricePerBox).toFixed(2)} · In hand: ${hand}</div>`
+        : `<div class="mxd-line needs">○ No supplier — ${blockerText(k)}</div>`);
+      if (k && k.decision && k.decision.priority === 1 && k.decision.savingsTotal > 0) {
+        const bk = k.cells && k.cells[k.decision.bestSupplierId];
+        const bestName = bk ? bk.name : 'best supplier';
+        const bestPrice = bk && bk.pricePerBox != null ? '$' + bk.pricePerBox.toFixed(2) : '';
+        lines.push(`<div class="mxd-line"><span class="mxd-save">Save $${k.decision.savingsTotal.toFixed(2)}</span> — switch to ${esc(bestName)}${bestPrice ? ` (${bestPrice}/box)` : ''}</div>`);
+        lines.push(`<button type="button" class="mxd-best" data-mx-best="${c.id}:${k.decision.bestSupplierId}">Use best</button>`);
+      }
+    } else {
+      // Counted-only row (shown only with the Show counted toggle): what is
+      // in hand and what it would cost, since it is not being ordered.
+      lines.push(a && a.pricePerBox != null
+        ? `<div class="mxd-line"><b>${esc(a.supplier.name)}</b> · $${a.pricePerBox.toFixed(2)}/box · In hand: ${hand}</div>`
+        : `<div class="mxd-line needs">○ Needs supplier · In hand: ${hand}</div>`);
+      if (k && k.decision && k.decision.bestSupplierId) {
+        const bk = k.cells && k.cells[k.decision.bestSupplierId];
+        if (bk && bk.pricePerBox != null) lines.push(`<div class="mxd-line">Best: ${esc(bk.name)} $${bk.pricePerBox.toFixed(2)}/box</div>`);
+      }
+    }
+    return `<tr class="mx-detail"><td colspan="${1 + nCols}">${lines.join('')}</td></tr>`;
+  }
+
+  function matrixTable(items, seriesKey, seriesLabel, kennaById) {
     const cols = seriesSuppliers(items);
     const colW = mxColWidth(cols.length);
     const tableW = 148 + cols.length * colW;
@@ -880,28 +969,25 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     const rows = items.map(c => {
       const e = get(c.id);
       const boxes = e.boxes || 0;
-      const a = assignedSupplier(c.id);
+      const k = kennaById ? kennaById.get(Number(c.id)) : null;
       const cheapest = cheapestPriced(c.id);
-      const cells = cols.map(id => matrixCell(c, id, cheapest)).join('');
-      let meta;
-      if (boxes > 0) {
-        meta = a && a.pricePerBox != null
-          ? `<div class="mx-meta"><b>${esc(a.supplier.name)}</b> · ${boxes} × $${a.pricePerBox.toFixed(2)} = $${(boxes * a.pricePerBox).toFixed(2)}</div>`
-          : `<div class="mx-meta needs">○ Needs supplier · ${plural(boxes, 'box', 'boxes')} · no cost yet</div>`;
-      } else {
-        // Counted-only row (shown only with the Show counted toggle): what is
-        // in hand and what it would cost, since it is not being ordered.
-        const hand = e.inHand == null ? '—' : e.inHand;
-        meta = a && a.pricePerBox != null
-          ? `<div class="mx-meta"><b>${esc(a.supplier.name)}</b> · $${a.pricePerBox.toFixed(2)}/box · in hand ${hand}</div>`
-          : `<div class="mx-meta needs">○ Needs supplier · in hand ${hand}</div>`;
-      }
-      return `<tr>
-        <td class="mx-sticky">
+      const cells = cols.map(id => matrixCell(c, id, cheapest, k ? k.cells[id] : null)).join('');
+      // Row header (v1.5): ORD once — name + ORD qty. Supplier, line total,
+      // in-hand and the decision live in the expanded detail below. The
+      // sticky cell is the expand toggle; price cells still assign.
+      const expanded = !!(state.ui.mxExpanded && state.ui.mxExpanded[Number(c.id)]);
+      const ordLine = boxes > 0
+        ? `<div class="mx-ord">ORD <b>${boxes} ${boxes === 1 ? 'box' : 'boxes'}</b></div>`
+        : `<div class="mx-ord">In hand <b>${e.inHand == null ? '—' : e.inHand}</b></div>`;
+      let rowHtml = `<tr>
+        <td class="mx-sticky" data-mx-expand="${c.id}" role="button" tabindex="0" aria-expanded="${expanded}" aria-label="Expand ${esc(c.flavorName)}">
           <div class="mx-name">${esc(c.flavorName)}</div>
-          ${meta}
+          ${ordLine}
+          <span class="mx-xchev">${expanded ? '▾' : '▸'}</span>
         </td>${cells}
       </tr>`;
+      if (expanded) rowHtml += mxDetailRow(c, k, boxes, cols.length);
+      return rowHtml;
     }).join('');
     const missing = MATRIX_SUPPLIERS.filter(id => !cols.includes(id));
     const footnote = missing.length
@@ -1046,8 +1132,15 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
       // sent lines excluded). The engine tree still provides the series
       // scaffolding — including empty series when showEmpty is on — and the
       // per-series counts below, which are unchanged (same item set).
+      // v1.5 decision data: itemId -> Kenna matrix item (decision + cells),
+      // plus the global decision counts + total savings for the summary line.
+      let kennaById = null, decisionCounts = null, decisionSavings = 0;
       if (window.PB && typeof window.PB.getVerifyMatrix === 'function') {
         const kennaMx = window.PB.getVerifyMatrix();
+        kennaById = new Map();
+        (kennaMx.decisionList || []).forEach(it => kennaById.set(Number(it.itemId), it));
+        decisionCounts = kennaMx.decisionCounts || null;
+        decisionSavings = (kennaMx.decisionList || []).reduce((s, it) => s + (it.decision.savingsTotal || 0), 0);
         const kennaItems = new Map();
         kennaMx.brands.forEach(b => b.series.forEach(s => {
           kennaItems.set(b.brand + '|' + s.seriesLabel,
@@ -1083,6 +1176,14 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
       if (countedOnly > 0) {
         html.push(`<button type="button" class="linklike" data-show-counted>${showCounted ? 'Hide counted' : `Show counted (${countedOnly})`}</button>`);
       }
+      // Decision summary (v1.5): blockers + savings from Kenna's decision
+      // fields, one dim line above the brand accordions.
+      if (decisionCounts && (decisionCounts.blockers > 0 || decisionSavings > 0)) {
+        const parts = [];
+        if (decisionCounts.blockers > 0) parts.push(`<span class="warn">⚠ ${decisionCounts.blockers} ${decisionCounts.blockers === 1 ? 'needs' : 'need'} a supplier</span>`);
+        if (decisionSavings > 0) parts.push(`${decisionCounts.savings} can save <b>$${decisionSavings.toFixed(2)}</b>`);
+        html.push(`<div class="mx-decision">${parts.join(' · ')}</div>`);
+      }
       for (const [brand, seriesMap] of tree) {
         // Visible series: rows to show, or a truly empty series when
         // "Show empty series" is on (a counted-only series is not empty —
@@ -1091,11 +1192,13 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
           n.items.length > 0 || (state.ui.showEmpty && !n._countedOnly));
         if (!visible.length) continue;
         renderedBrand = true;
-        let toOrder = 0, boxes = 0;
+        let toOrder = 0, boxes = 0, bBlockers = 0;
         for (const n of visible) {
           for (const c of n.items) {
             const b = get(c.id).boxes || 0;
             if (b > 0) { toOrder++; boxes += b; }
+            const k = kennaById ? kennaById.get(Number(c.id)) : null;
+            if (k && k.decision && k.decision.priority === 0) bBlockers++;
           }
         }
 
@@ -1108,7 +1211,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
         html.push(`<section class="pbv${bOpen ? ' open' : ''}">
           <button class="pbv-head" type="button" data-open="${esc(bKey)}" aria-expanded="${bOpen}">
             <span class="pbv-name">${esc(brand)}</span>
-            <span class="pbv-meta">${toOrder} to order · ${plural(boxes, 'box', 'boxes')}</span>
+            <span class="pbv-meta">${toOrder} to order · ${plural(boxes, 'box', 'boxes')}${bBlockers ? ` <span class="mx-blockers">· ⚠ ${bBlockers}</span>` : ''}</span>
             <span class="pbv-chev">${bOpen ? '▾' : '▸'}</span>
           </button>`);
 
@@ -1116,18 +1219,20 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
           for (const n of visible) {
             const sKey = bKey + '/' + n.seriesLabel;
             const sOpen = state.ui.openKey === sKey;
-            let sToOrder = 0, sBoxes = 0;
+            let sToOrder = 0, sBoxes = 0, sBlockers = 0;
             for (const c of n.items) {
               const b = get(c.id).boxes || 0;
               if (b > 0) { sToOrder++; sBoxes += b; }
+              const k = kennaById ? kennaById.get(Number(c.id)) : null;
+              if (k && k.decision && k.decision.priority === 0) sBlockers++;
             }
             html.push(`<div class="pbs${sOpen ? ' open' : ''}">
               <button class="pbs-head" type="button" data-open="${esc(sKey)}" aria-expanded="${sOpen}">
                 <span class="pbs-name">${esc(n.seriesLabel)}</span>
-                <span class="pbs-meta">${sToOrder} to order · ${plural(sBoxes, 'box', 'boxes')}</span>
+                <span class="pbs-meta">${sToOrder} to order · ${plural(sBoxes, 'box', 'boxes')}${sBlockers ? ` <span class="mx-blockers">· ⚠ ${sBlockers}</span>` : ''}</span>
                 <span class="pbv-chev">${sOpen ? '▾' : '▸'}</span>
               </button>
-              ${sOpen ? (n.items.length ? matrixTable(n.items, sKey, n.seriesLabel) : '<div class="empty-note">Nothing counted yet.</div>') : ''}
+              ${sOpen ? (n.items.length ? matrixTable(n.items, sKey, n.seriesLabel, kennaById) : '<div class="empty-note">Nothing counted yet.</div>') : ''}
             </div>`);
           }
         }
@@ -1193,6 +1298,18 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     if ((get(id).boxes || 0) === 0) setBoxes(id, 1);
   }
 
+  /* "Use best" from an expanded Verify row: assign the cheapest priced
+     IN/LOW supplier. Mirrors pickMatrixCell (assign + auto-add 1 box when
+     ORD is 0 — for a counted-only row this starts the order). */
+  function useBestSupplier(id, supId) {
+    if (window.PB && typeof window.PB.assignSupplier === 'function') {
+      window.PB.assignSupplier(Number(id), supId);
+      return;
+    }
+    setSupplierOverride(Number(id), supId);
+    if ((get(Number(id)).boxes || 0) === 0) setBoxes(Number(id), 1);
+  }
+
   /* Matrix horizontal scroll: keep the separate sticky header row in sync and
      remember the scroll position so a re-render (which rebuilds the DOM)
      restores it. Scroll events don't bubble, so this listens in capture. */
@@ -1210,15 +1327,45 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     const mx = ev.target && ev.target.closest ? ev.target.closest('[data-matrix-sup]') : null;
-    if (!mx) return;
-    ev.preventDefault();
-    pickMatrixCell(mx);
+    if (mx) { ev.preventDefault(); pickMatrixCell(mx); return; }
+    const bt = ev.target && ev.target.closest ? ev.target.closest('[data-mx-best]') : null;
+    if (bt) {
+      ev.preventDefault();
+      const parts = bt.getAttribute('data-mx-best').split(':');
+      useBestSupplier(Number(parts[0]), parts[1]);
+      return;
+    }
+    const xp = ev.target && ev.target.closest ? ev.target.closest('[data-mx-expand]') : null;
+    if (xp) {
+      ev.preventDefault();
+      const id = Number(xp.getAttribute('data-mx-expand'));
+      state.ui.mxExpanded = state.ui.mxExpanded || {};
+      state.ui.mxExpanded[id] = !state.ui.mxExpanded[id];
+      emit();
+    }
   });
 
   /* ---------- delegated events ---------- */
   document.addEventListener('click', ev => {
     const mxEl = ev.target.closest('[data-matrix-sup]');
     if (mxEl) { pickMatrixCell(mxEl); return; }
+
+    const bestEl = ev.target.closest('[data-mx-best]');
+    if (bestEl) {
+      const parts = bestEl.getAttribute('data-mx-best').split(':');
+      useBestSupplier(Number(parts[0]), parts[1]);
+      return;
+    }
+
+    // Tap a Verify row header to expand / collapse its decision detail.
+    const expEl = ev.target.closest('[data-mx-expand]');
+    if (expEl) {
+      const id = Number(expEl.getAttribute('data-mx-expand'));
+      state.ui.mxExpanded = state.ui.mxExpanded || {};
+      state.ui.mxExpanded[id] = !state.ui.mxExpanded[id];
+      emit();
+      return;
+    }
 
     const openEl = ev.target.closest('[data-open]');
     if (openEl) {
@@ -1427,25 +1574,23 @@ function ago(ts) {
   return Math.floor(s / 86400) + 'd';
 }
 
-/* Count supplier affordance (redesign, Dec 6): NO seller detail while
-   counting. The chip is gone. What remains is a quiet 12px dim "Supplier ▾"
-   text link that opens the same Bottom Sheet, plus exception-only markers:
-   "No supplier" when nothing is priced (or the line is forced to none by
-   the consolidate banner), and "● LOW ≤n" when the best supplier is thin.
-   The ⚠ never appears here — freshness lives in Settings, price in Verify. */
+/* Count exception status (v1.5 design pass, Reddy-approved): Count is
+   quantities only. No seller detail while counting — no chip, no link.
+   What remains is a tiny exception status, ONLY when ORD > 0: a quiet dim
+   ✓ when the line is assigned/priced, an amber "No supplier" flag when it
+   would send unpriced (send-guard blocker). Both are buttons that open the
+   Bottom Sheet (the detail view) — the only Count entry point to it; ORD =
+   0 cards have no supplier affordance at all. The ⚠ never appears here.
+   The rule mirrors Kenna's card.exception (v1.5): boxes > 0 ?
+   (assigned-with-price ? 'priced' : 'no-supplier') : null. */
 function supplierLine(id) {
-  if (get(id).supplier === 'none') {
-    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip none">No supplier</span></button>`;
+  const boxes = get(id).boxes || 0;
+  if (boxes <= 0) return '';
+  const a = assignedSupplier(id);
+  if (a && a.pricePerBox != null) {
+    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Supplier assigned — change supplier"><span class="tsexc ok">✓</span></button>`;
   }
-  const b = assignedSupplier(id) || bestSupplier(id);
-  if (!b || b.pricePerBox == null) {
-    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip none">No supplier</span></button>`;
-  }
-  if (b.status === 'LOW') {
-    const qty = b.qty != null ? ` ≤${b.qty}` : '';
-    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip lowmark">● LOW${qty}</span></button>`;
-  }
-  return `<button type="button" class="tssup-link" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tssup-txt">Supplier ▾</span></button>`;
+  return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="No supplier — choose supplier"><span class="tsexc nosup">No supplier</span></button>`;
 }
 
 function tileHTML(c, opts) {
@@ -1616,10 +1761,10 @@ function renderCount(root, opts) {
 /* v1.3 — targeted tile update via Kenna's PB.getCountCard(id): the fresh
    card is the single source of truth for the tile's dynamic fields. The
    tile node itself is patched in place (never replaced), so scroll and
-   focus/caret survive with no restore logic. The supplier chip is the one
-   exception: the card's chip data does not describe the new minimal
-   link/markers, so the affordance button is re-rendered with the
-   engine's own supplierLine(id) — same state the card was computed from.
+   focus/caret survive with no restore logic. The supplier exception status
+   is the one exception: it is re-rendered with the engine's own
+   supplierLine(id) — same state the card was computed from (and the same
+   rule as the card's exception field).
    Falls back to the legacy node-replace path when the extension is absent
    or the card is null. Returns false when the tile is not in the Count
    grid — the caller then falls back to a full re-render. */
@@ -1658,14 +1803,19 @@ function updateTileEl(id) {
     holdBtn.textContent = card.hold ? '⚑ Held' : '⚑ Hold';
     holdBtn.setAttribute('aria-pressed', String(!!card.hold));
   }
-  // supplier affordance (link/marker): re-render from the engine (same state as the card).
+  // supplier exception status: re-render from the engine (same state as the
+  // card). The affordance can appear (ORD 0 → >0), change, or disappear
+  // (ORD >0 → 0), so handle all three transitions — a stale button must
+  // never survive a patch, and a new one must appear without a full render.
   const chipBtn = old.querySelector('[data-supplier-pick="' + id + '"]');
-  if (chipBtn) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = supplierLine(Number(id));
-    const fresh = tmp.firstElementChild;
-    if (fresh) chipBtn.replaceWith(fresh);
-  }
+  const tmp = document.createElement('div');
+  tmp.innerHTML = supplierLine(Number(id));
+  const fresh = tmp.firstElementChild;
+  if (fresh && chipBtn) chipBtn.replaceWith(fresh);
+  else if (fresh && !chipBtn) {
+    const metaEl = old.querySelector('.tsmeta');
+    if (metaEl) metaEl.appendChild(fresh);
+  } else if (!fresh && chipBtn) chipBtn.remove();
   return true;
 }
 
@@ -1797,6 +1947,13 @@ document.addEventListener('click', ev => {
 <script id="pb-extension">
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.5 (2026-12-06) — Verify decision fields for the dense decision table:
+ * each matrix item gains decision {priority 0 blocker / 1 savings available /
+ * 2 ok / 3 no order, needsDecision, blockerReason, bestSupplierId,
+ * savingsPerBox/Total}; cells gain state (assigned-best/assigned/best/
+ * available/out/no-data), isBest, deltaToBest; result gains decisionCounts +
+ * globally priority-sorted decisionList; items sort priority-first within
+ * series. Additive over v1.4.
  * v1.4 (2026-12-05) — send guard + post-send repair: PB.getSendBlockers()
  * lists lines that would send with no supplier/price (reason no-snapshot /
  * all-out / no-price) so the UI can warn before Place Order;
@@ -1935,6 +2092,10 @@ document.addEventListener('click', ev => {
       hold: !!e.hold, filled: filledOf(e), counted: countedOf(e),
       onOrder: oo ? { boxes: oo.boxes || 0, suppliers: oo.suppliers || [], batchIds: oo.batchIds || [] } : null,
       chip: chipFor(c),
+      /* Count exception status (v1.5): quantities-only cards show nothing
+         normally; when ORD > 0 show 'priced' (quiet check) or 'no-supplier'
+         (amber send-guard flag). null when nothing ordered. */
+      exception: boxes > 0 ? (chosenId ? "priced" : "no-supplier") : null,
       chosenSupplierId: chosenId, chosenSupplier: chosenId,
       suppliers: allOffers(c)
     };
@@ -2070,34 +2231,96 @@ document.addEventListener('click', ev => {
     if (!showAll) {
       cards = cards.filter(function (cd) { return cd.counted && !cd.onOrder; });
     }
-    var brandMap = {}, brandOrder = [], totalItems = 0;
+    var brandMap = {}, brandOrder = [], totalItems = 0, decisionList = [];
     cards.forEach(function (card) {
       var b = brandMap[card.brand];
       if (!b) { b = brandMap[card.brand] = { brand: card.brand, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
       var s = b.seriesMap[card.series];
       if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, items: [] }; b.seriesOrder.push(card.series); }
       var cells = {};
+      var best = null;
       card.suppliers.forEach(function (o) {
+        if (o.selectable && o.pricePerBox != null && (best == null || o.pricePerBox < best.pricePerBox)) best = o;
+      });
+      var assignedOffer = null;
+      card.suppliers.forEach(function (o) {
+        if (o.supplierId === card.chosenSupplierId) assignedOffer = o;
+        var isBest = !!(best && o.supplierId === best.supplierId);
+        var isAssigned = o.supplierId === card.chosenSupplierId;
         cells[o.supplierId] = {
           supplierId: o.supplierId, name: o.name, carried: o.carried,
           status: o.status, statusLabel: o.statusLabel, qty: o.qty,
           pricePerBox: o.pricePerBox, priceLabel: o.priceLabel, stale: o.stale,
-          active: o.supplierId === card.chosenSupplierId,
-          disabled: !o.selectable // OUT / not carried / no price: grayed, not tappable
+          active: isAssigned,
+          disabled: !o.selectable, // OUT / not carried / no price: grayed, not tappable
+          isBest: isBest,
+          state: !o.carried ? "no-data" : !o.selectable ? "out"
+            : isAssigned && isBest ? "assigned-best" : isAssigned ? "assigned"
+            : isBest ? "best" : "available",
+          deltaToBest: (best && o.pricePerBox != null) ? Math.round((o.pricePerBox - best.pricePerBox) * 100) / 100 : null
         };
       });
+      /* Decision fields for the dense Verify table (v1.5):
+         priority 0 = blocker (ordered, no assignable supplier),
+         1 = assigned but a cheaper supplier exists, 2 = ok, 3 = no order. */
+      var rows = PB.snapshotFor(card.itemId);
+      var blockerReason = null;
+      if (card.boxes > 0 && !assignedOffer) {
+        blockerReason = rows.length === 0 ? "no-snapshot"
+          : rows.every(function (r) { return r.status === "OUT"; }) ? "all-out" : "no-price";
+      }
+      var savingsPerBox = (assignedOffer && best && assignedOffer.pricePerBox != null)
+        ? Math.round((assignedOffer.pricePerBox - best.pricePerBox) * 100) / 100 : 0;
+      var priority = card.boxes <= 0 ? 3 : blockerReason ? 0 : savingsPerBox > 0 ? 1 : 2;
+      var decision = {
+        priority: priority,
+        needsDecision: priority === 0 || priority === 1,
+        blockerReason: blockerReason,
+        bestSupplierId: best ? best.supplierId : null,
+        assignedSupplierId: card.chosenSupplierId || null,
+        savingsPerBox: savingsPerBox,
+        savingsTotal: Math.round(savingsPerBox * card.boxes * 100) / 100
+      };
       totalItems++;
-      s.items.push({
+      var item = {
         itemId: card.itemId, flavorName: card.flavorName, subtitle: card.subtitle,
         inHand: card.inHand, boxes: card.boxes, ord: card.boxes, units: card.units, filled: card.filled,
         onOrder: card.onOrder,
-        chosenSupplierId: card.chosenSupplierId, chosenSupplier: card.chosenSupplierId, cells: cells
+        chosenSupplierId: card.chosenSupplierId, chosenSupplier: card.chosenSupplierId, cells: cells,
+        decision: decision
+      };
+      s.items.push(item);
+      decisionList.push(item);
+    });
+    decisionList.sort(function (a, b) {
+      return a.decision.priority - b.decision.priority
+        || b.decision.savingsTotal - a.decision.savingsTotal
+        || a.flavorName.localeCompare(b.flavorName);
+    });
+    var decisionCounts = { blockers: 0, savings: 0, ok: 0, noOrder: 0 };
+    decisionList.forEach(function (it) {
+      if (it.decision.priority === 0) decisionCounts.blockers++;
+      else if (it.decision.priority === 1) decisionCounts.savings++;
+      else if (it.decision.priority === 2) decisionCounts.ok++;
+      else decisionCounts.noOrder++;
+    });
+    /* Priority-first within each series too, so accordions surface decisions. */
+    brandOrder.forEach(function (bk) {
+      var b = brandMap[bk];
+      b.seriesOrder.forEach(function (sk) {
+        b.seriesMap[sk].items.sort(function (a, b2) {
+          return a.decision.priority - b2.decision.priority
+            || b2.decision.savingsTotal - a.decision.savingsTotal
+            || a.flavorName.localeCompare(b2.flavorName);
+        });
       });
     });
     return {
       suppliers: MATRIX_ORDER.map(function (id) { return supById(id); }),
       totalItems: totalItems,
       scope: showAll ? "all" : "counted",
+      decisionCounts: decisionCounts,
+      decisionList: decisionList,
       brands: brandOrder.map(function (bk) {
         var b = brandMap[bk];
         return { brand: b.brand, series: b.seriesOrder.map(function (sk) { return b.seriesMap[sk]; }) };
@@ -2572,7 +2795,7 @@ document.addEventListener('click', ev => {
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.4";
+  PB.EXTENSION_VERSION = "1.5";
 })();
 </script>
 <script id="pb-wiring">
