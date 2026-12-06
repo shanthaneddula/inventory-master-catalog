@@ -1,5 +1,12 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.5 (2026-12-06) — Verify decision fields for the dense decision table:
+ * each matrix item gains decision {priority 0 blocker / 1 savings available /
+ * 2 ok / 3 no order, needsDecision, blockerReason, bestSupplierId,
+ * savingsPerBox/Total}; cells gain state (assigned-best/assigned/best/
+ * available/out/no-data), isBest, deltaToBest; result gains decisionCounts +
+ * globally priority-sorted decisionList; items sort priority-first within
+ * series. Additive over v1.4.
  * v1.4 (2026-12-05) — send guard + post-send repair: PB.getSendBlockers()
  * lists lines that would send with no supplier/price (reason no-snapshot /
  * all-out / no-price) so the UI can warn before Place Order;
@@ -138,6 +145,10 @@
       hold: !!e.hold, filled: filledOf(e), counted: countedOf(e),
       onOrder: oo ? { boxes: oo.boxes || 0, suppliers: oo.suppliers || [], batchIds: oo.batchIds || [] } : null,
       chip: chipFor(c),
+      /* Count exception status (v1.5): quantities-only cards show nothing
+         normally; when ORD > 0 show 'priced' (quiet check) or 'no-supplier'
+         (amber send-guard flag). null when nothing ordered. */
+      exception: boxes > 0 ? (chosenId ? "priced" : "no-supplier") : null,
       chosenSupplierId: chosenId, chosenSupplier: chosenId,
       suppliers: allOffers(c)
     };
@@ -273,34 +284,96 @@
     if (!showAll) {
       cards = cards.filter(function (cd) { return cd.counted && !cd.onOrder; });
     }
-    var brandMap = {}, brandOrder = [], totalItems = 0;
+    var brandMap = {}, brandOrder = [], totalItems = 0, decisionList = [];
     cards.forEach(function (card) {
       var b = brandMap[card.brand];
       if (!b) { b = brandMap[card.brand] = { brand: card.brand, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
       var s = b.seriesMap[card.series];
       if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, items: [] }; b.seriesOrder.push(card.series); }
       var cells = {};
+      var best = null;
       card.suppliers.forEach(function (o) {
+        if (o.selectable && o.pricePerBox != null && (best == null || o.pricePerBox < best.pricePerBox)) best = o;
+      });
+      var assignedOffer = null;
+      card.suppliers.forEach(function (o) {
+        if (o.supplierId === card.chosenSupplierId) assignedOffer = o;
+        var isBest = !!(best && o.supplierId === best.supplierId);
+        var isAssigned = o.supplierId === card.chosenSupplierId;
         cells[o.supplierId] = {
           supplierId: o.supplierId, name: o.name, carried: o.carried,
           status: o.status, statusLabel: o.statusLabel, qty: o.qty,
           pricePerBox: o.pricePerBox, priceLabel: o.priceLabel, stale: o.stale,
-          active: o.supplierId === card.chosenSupplierId,
-          disabled: !o.selectable // OUT / not carried / no price: grayed, not tappable
+          active: isAssigned,
+          disabled: !o.selectable, // OUT / not carried / no price: grayed, not tappable
+          isBest: isBest,
+          state: !o.carried ? "no-data" : !o.selectable ? "out"
+            : isAssigned && isBest ? "assigned-best" : isAssigned ? "assigned"
+            : isBest ? "best" : "available",
+          deltaToBest: (best && o.pricePerBox != null) ? Math.round((o.pricePerBox - best.pricePerBox) * 100) / 100 : null
         };
       });
+      /* Decision fields for the dense Verify table (v1.5):
+         priority 0 = blocker (ordered, no assignable supplier),
+         1 = assigned but a cheaper supplier exists, 2 = ok, 3 = no order. */
+      var rows = PB.snapshotFor(card.itemId);
+      var blockerReason = null;
+      if (card.boxes > 0 && !assignedOffer) {
+        blockerReason = rows.length === 0 ? "no-snapshot"
+          : rows.every(function (r) { return r.status === "OUT"; }) ? "all-out" : "no-price";
+      }
+      var savingsPerBox = (assignedOffer && best && assignedOffer.pricePerBox != null)
+        ? Math.round((assignedOffer.pricePerBox - best.pricePerBox) * 100) / 100 : 0;
+      var priority = card.boxes <= 0 ? 3 : blockerReason ? 0 : savingsPerBox > 0 ? 1 : 2;
+      var decision = {
+        priority: priority,
+        needsDecision: priority === 0 || priority === 1,
+        blockerReason: blockerReason,
+        bestSupplierId: best ? best.supplierId : null,
+        assignedSupplierId: card.chosenSupplierId || null,
+        savingsPerBox: savingsPerBox,
+        savingsTotal: Math.round(savingsPerBox * card.boxes * 100) / 100
+      };
       totalItems++;
-      s.items.push({
+      var item = {
         itemId: card.itemId, flavorName: card.flavorName, subtitle: card.subtitle,
         inHand: card.inHand, boxes: card.boxes, ord: card.boxes, units: card.units, filled: card.filled,
         onOrder: card.onOrder,
-        chosenSupplierId: card.chosenSupplierId, chosenSupplier: card.chosenSupplierId, cells: cells
+        chosenSupplierId: card.chosenSupplierId, chosenSupplier: card.chosenSupplierId, cells: cells,
+        decision: decision
+      };
+      s.items.push(item);
+      decisionList.push(item);
+    });
+    decisionList.sort(function (a, b) {
+      return a.decision.priority - b.decision.priority
+        || b.decision.savingsTotal - a.decision.savingsTotal
+        || a.flavorName.localeCompare(b.flavorName);
+    });
+    var decisionCounts = { blockers: 0, savings: 0, ok: 0, noOrder: 0 };
+    decisionList.forEach(function (it) {
+      if (it.decision.priority === 0) decisionCounts.blockers++;
+      else if (it.decision.priority === 1) decisionCounts.savings++;
+      else if (it.decision.priority === 2) decisionCounts.ok++;
+      else decisionCounts.noOrder++;
+    });
+    /* Priority-first within each series too, so accordions surface decisions. */
+    brandOrder.forEach(function (bk) {
+      var b = brandMap[bk];
+      b.seriesOrder.forEach(function (sk) {
+        b.seriesMap[sk].items.sort(function (a, b2) {
+          return a.decision.priority - b2.decision.priority
+            || b2.decision.savingsTotal - a.decision.savingsTotal
+            || a.flavorName.localeCompare(b2.flavorName);
+        });
       });
     });
     return {
       suppliers: MATRIX_ORDER.map(function (id) { return supById(id); }),
       totalItems: totalItems,
       scope: showAll ? "all" : "counted",
+      decisionCounts: decisionCounts,
+      decisionList: decisionList,
       brands: brandOrder.map(function (bk) {
         var b = brandMap[bk];
         return { brand: b.brand, series: b.seriesOrder.map(function (sk) { return b.seriesMap[sk]; }) };
@@ -775,5 +848,5 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.4";
+  PB.EXTENSION_VERSION = "1.5";
 })();
