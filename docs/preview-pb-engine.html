@@ -2647,6 +2647,62 @@ document.addEventListener('click', ev => {
 
   /* ---------- tabs ---------- */
   let currentTab = 'count'; // 'count' | 'verify' | 'supplier'
+
+  /* Open Verify on the table: when entering the Verify tab in Brand mode,
+     make sure a price matrix is visible with no taps. Runs ONLY on tab
+     entry — never on re-render — so a manual close stays closed while the
+     user is on the tab. Cases:
+     - nothing open (openKey null) -> open the first series with items to order
+     - a series is open and still shows a matrix -> leave it exactly as left
+     - a brand is open but no series, or the open key is stale (its series
+       has no items any more) -> open the first series with items under that
+       brand, else the first series with items anywhere
+     Supplier mode is out of scope: its layout is unchanged. Nothing to
+     order -> Verify stays exactly as it is (no auto-open, no empty matrix).
+     NOTE: keys are matched by brand prefix, never split on '/' — series
+     labels can contain '/' (e.g. "Switch Pro Kit/Pod"). */
+  function autoOpenVerifyTable() {
+    const st = PB.getState();
+    if ((st.ui.verifyGroup || 'brand') !== 'brand') return;
+    const tree = PB.report({}); // brand -> series; nodes carry toOrder (boxes > 0)
+    const mx = PB.matrixReport({ showEmpty: st.ui.showEmpty });
+    const firstLabelWithOrder = (brand) => {
+      const seriesMap = tree.get(brand);
+      if (!seriesMap) return null;
+      for (const n of seriesMap.values()) if (n.toOrder > 0) return n.seriesLabel;
+      return null;
+    };
+    const key = st.ui.openKey;
+    if (key) {
+      for (const [brand] of tree) {
+        const bKey = 'b:' + brand;
+        if (key === bKey) {
+          // Brand open, no series: open its first series with items to order.
+          const label = firstLabelWithOrder(brand);
+          if (label) st.ui.openKey = bKey + '/' + label;
+          return;
+        }
+        if (key.startsWith(bKey + '/')) {
+          // A series is open: leave it if it still shows a matrix.
+          const label = key.slice((bKey + '/').length);
+          const seriesMap = mx.get(brand);
+          const node = seriesMap && seriesMap.get(label);
+          if (node && node.items.length > 0) return;
+          // Stale series key: prefer a live series under the same brand.
+          const live = firstLabelWithOrder(brand);
+          if (live) { st.ui.openKey = bKey + '/' + live; return; }
+          break; // this brand has no order left — fall through to global first
+        }
+      }
+      // Key matched no live brand (stale brand key): fall through below.
+    }
+    for (const [brand] of tree) {
+      const label = firstLabelWithOrder(brand);
+      if (label) { st.ui.openKey = 'b:' + brand + '/' + label; return; }
+    }
+    // Nothing to order: leave Verify exactly as it is.
+  }
+
   function showTab(which) {
     currentTab = which;
     const count = which === 'count';
@@ -2662,6 +2718,7 @@ document.addEventListener('click', ev => {
     $('tab-count').setAttribute('aria-selected', String(count));
     $('tab-verify').setAttribute('aria-selected', String(verify));
     $('tab-supplier').setAttribute('aria-selected', String(sup));
+    if (verify) autoOpenVerifyTable();
     rerenderAll();
   }
   $('tab-count').addEventListener('click', () => showTab('count'));
