@@ -27,7 +27,8 @@ input,select{font:inherit;color:inherit}
    P1.7: compact sticky header. The wordmark lost its "pb engine ·
    prototype" tag; the "X of 611 filled" text now sits beside a slim
    progress bar (the number stays — Reddy watches it). Gear + profile
-   icons top-right (P2 entry points; they toast "coming in P2" for now). */
+   icons top-right (P2 entry points: gear opens Settings, profile opens
+   Profile → History). */
 header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--border);
   padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 .head-row{display:flex;align-items:center;gap:10px;justify-content:space-between}
@@ -206,10 +207,55 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 #undo-btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #fff;background:#fff;color:#000;font-weight:800}
 #undo-dismiss{flex:0 0 auto;width:44px;height:44px;border:none;background:transparent;color:#fff;font-size:16px}
 
-/* ===== toast (P1.7: gear/profile are P2 entry points — for now they toast) ===== */
+/* ===== toast (transient status messages) ===== */
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:40;background:#000;color:#fff;
   padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;box-shadow:0 4px 20px rgba(0,0,0,.2);white-space:nowrap}
 
+
+/* ===== P2 pages: Profile → History, Settings =====
+   Pages open from the header icons; they hide the tabs nav + footer (same
+   pattern as the success screen) and return via the ‹ Back button to the
+   tab the user was on. Monochrome only: status states differ by shape +
+   shade, never hue. Amber #92400e is the stale warning on light surfaces
+   (same darker shade as the sheet-row stale ⚠). */
+.page-head{display:flex;align-items:center;gap:8px;margin:4px 0 4px}
+.back-btn{flex:0 0 auto;min-height:44px;padding:0 14px;background:none;border:1px solid var(--border);
+  border-radius:999px;font-size:14px;font-weight:800;cursor:pointer}
+.page-title{flex:1;min-width:0;font-size:17px;font-weight:800;overflow-wrap:break-word}
+.fchip-row{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fchip-row::-webkit-scrollbar{display:none}
+.fchip{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);
+  background:var(--surface);font-weight:700;white-space:nowrap;cursor:pointer}
+.fchip.active{background:#000;color:#fff;border-color:#000}
+/* status chip: shape + shade only. Saved ○ dashed, Placed ◐ bordered,
+   Sent ● solid black, Received ✓ solid black. */
+.st-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-size:11px;font-weight:800;white-space:nowrap;border:1px solid transparent;flex-shrink:0}
+.st-saved{background:transparent;border:1px dashed var(--dim);color:var(--dim)}
+.st-placed{background:var(--surface);border:1px solid #000;color:var(--text)}
+.st-sent{background:#000;border-color:#000;color:#fff}
+.st-received{background:#000;border-color:#000;color:#fff}
+/* history card: header row is a button (toggles detail); detail holds the
+   lines, the status-change audit log, and the advance buttons. */
+.hist-card{display:block;width:100%;text-align:left}
+.hist-head{display:flex;align-items:baseline;gap:10px;width:100%;min-height:44px;padding:0;background:none;
+  border:none;text-align:left;font:inherit;color:var(--text);cursor:pointer}
+.hist-date{font-size:15px;font-weight:800;flex:1;min-width:0;overflow-wrap:break-word}
+.hist-meta{font-size:13px;color:var(--dim);margin-top:4px;overflow-wrap:break-word}
+.hist-lines{font-size:14px;margin-top:8px;line-height:1.7}
+.hist-lines div{overflow-wrap:break-word}
+.audit{margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
+.audit-title{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.audit-row{font-size:13px;margin-top:6px;overflow-wrap:break-word}
+.audit-row .a-note{color:var(--dim)}
+.adv-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.adv-btn{flex:1;min-height:48px;border-radius:999px;border:1px solid #000;background:#000;color:#fff;font-weight:800;cursor:pointer;white-space:nowrap}
+.adv-btn.ghost{background:var(--surface);color:var(--text)}
+.set-row{display:flex;align-items:center;gap:10px}
+.set-name{font-size:15px;font-weight:800;flex-shrink:0}
+.set-meta{flex:1;min-width:0;font-size:13px;color:var(--dim);text-align:right;overflow-wrap:break-word}
+.set-stale{color:#92400e;font-weight:800}
+.set-fresh{font-weight:800}
 /* --- verify summary (engine CSS) --- */
 /* overflow:clip (NOT hidden): clip still rounds the card corners, but unlike
    hidden it does NOT make .pbv a scroll container — a hidden ancestor would
@@ -407,6 +453,12 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     </select>
     <p class="verify-note">Only this supplier's prices and stock. Ordering here updates Count and Verify.</p>
     <div id="suplist"></div>
+  </section>
+  <section id="main-history" class="hidden">
+    <div id="history-root"></div>
+  </section>
+  <section id="main-settings" class="hidden">
+    <div id="settings-root"></div>
   </section>
   <section id="main-success" class="hidden">
     <div id="success-root"></div>
@@ -2987,8 +3039,157 @@ document.addEventListener('click', ev => {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.add('hidden'), 1800);
   }
-  $('btn-settings').addEventListener('click', () => showToast('Settings · coming in P2'));
-  $('btn-profile').addEventListener('click', () => showToast('Profile · coming in P2'));
+  /* ---------- P2 pages: Profile → History, Settings ----------
+     Pages open from the header icons (the P1.7 toasts are gone). They hide
+     the tabs nav + footer — same pattern as the success screen — and the
+     ‹ Back button returns to the tab the user was on. Data comes from the
+     inlined v1.3 extension: PB.getOrderHistory(), PB.setOrderStatus(),
+     PB.getSupplierFreshness(). Dates render in America/Chicago explicitly
+     (a UTC-formatted label reads a day off — v1.3 merge note). */
+  let p2Page = null;      // 'history' | 'settings' | null
+  let prevTab = 'count';
+  let histFilter = 'all'; // 'all' | status
+  let openBatchId = null; // expanded batch on the History page
+  const CST_DATE = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric' });
+  const CST_DATETIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const fmtDate = ts => ts == null ? '—' : CST_DATE.format(new Date(ts));
+  const fmtDateTime = ts => ts == null ? '—' : CST_DATETIME.format(new Date(ts));
+  const STATUS_MARK = { saved: '○', placed: '◐', sent: '●', received: '✓' };
+  const STATUS_LABEL = { saved: 'Saved', placed: 'Placed', sent: 'Sent', received: 'Received' };
+  const stChip = s => `<span class="st-chip st-${s}">${STATUS_MARK[s] || '○'} ${STATUS_LABEL[s] || s}</span>`;
+  // Next steps mirror the extension's ALLOWED map (saved→placed/sent,
+  // placed→sent/saved, sent→received, received→none). The extension still
+  // enforces them — setOrderStatus returns ok:false on a bad transition.
+  const NEXT_STEPS = {
+    saved: [{ to: 'placed', label: 'Mark placed', cls: '' }, { to: 'sent', label: 'Send order', cls: 'ghost' }],
+    placed: [{ to: 'sent', label: 'Send order', cls: '' }, { to: 'saved', label: 'Back to saved', cls: 'ghost' }],
+    sent: [{ to: 'received', label: 'Mark received', cls: '' }],
+    received: []
+  };
+  function orderDate(o) { return o.sentAt || o.placedAt || o.createdAt; }
+  function histCardHTML(o) {
+    const open = openBatchId === o.orderId;
+    const supNames = o.suppliers.map(s => s.name).join(' · ') || '—';
+    const kind = o.source === 'draft' ? (o.label ? `Draft · ${esc(o.label)}` : 'Draft') : 'Order';
+    let html = `<div class="cart-card hist-card"><button type="button" class="hist-head" data-hist-toggle="${o.orderId}" aria-expanded="${open}">`
+      + `<span class="hist-date">${esc(kind)} · ${fmtDateTime(orderDate(o))}</span>${stChip(o.status)}</button>`
+      + `<div class="hist-meta">${o.totals.totalBoxes} box${o.totals.totalBoxes === 1 ? '' : 'es'} · ${esc(o.totals.totalCostLabel)} · ${esc(supNames)}</div>`;
+    if (open) {
+      const lines = o.lines.map(l => `<div>${l.boxes}x ${esc(l.flavorName)} — ${esc(l.supplierName || 'Needs supplier')}${l.priceLabel ? ' · ' + esc(l.priceLabel) + '/box' : ''}${l.lineTotal != null ? ' = $' + l.lineTotal.toFixed(2) : ''}</div>`).join('');
+      const audit = (o.audit || []).map(a => {
+        const from = a.from == null ? '—' : (STATUS_LABEL[a.from] || a.from);
+        const to = STATUS_LABEL[a.to] || a.to;
+        return `<div class="audit-row">${STATUS_MARK[a.to] || ''} ${esc(from)} → ${esc(to)} · ${fmtDateTime(a.at)}${a.note ? ` <span class="a-note">· ${esc(a.note)}</span>` : ''}</div>`;
+      }).join('');
+      const steps = NEXT_STEPS[o.status] || [];
+      const adv = steps.length
+        ? `<div class="adv-row">${steps.map(s => `<button type="button" class="adv-btn${s.cls ? ' ' + s.cls : ''}" data-adv="${o.orderId}:${s.to}">${s.label}</button>`).join('')}</div>`
+        : `<p class="hist-meta">Received — nothing left to do.</p>`;
+      html += `<div class="hist-lines">${lines}</div><div class="audit"><div class="audit-title">Status history</div>${audit || '<div class="audit-row">No status changes yet.</div>'}</div>${adv}`;
+    }
+    return html + `</div>`;
+  }
+  function renderHistory() {
+    const root = $('history-root');
+    const all = (typeof PB.getOrderHistory === 'function') ? PB.getOrderHistory() : [];
+    // A draft that was sent becomes an engine batch too (same batchId) —
+    // show the batch only, so one order never appears twice.
+    const batchIds = new Set(all.filter(o => o.source === 'batch').map(o => o.orderId));
+    const orders = all.filter(o => !(o.source === 'draft' && o.batchId && batchIds.has(o.batchId)));
+    const counts = { all: orders.length };
+    PB.ORDER_STATUSES.forEach(s => { counts[s] = orders.filter(o => o.status === s).length; });
+    const list = histFilter === 'all' ? orders : orders.filter(o => o.status === histFilter);
+    const chips = ['all', ...PB.ORDER_STATUSES].map(s => {
+      const label = s === 'all' ? `All (${counts.all})` : `${STATUS_LABEL[s]} (${counts[s]})`;
+      return `<button type="button" class="fchip${histFilter === s ? ' active' : ''}" data-hist-filter="${s}">${label}</button>`;
+    }).join('');
+    let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">History</span></div>`
+      + `<p class="verify-note">Sent orders and saved drafts, newest first. Tap an order to see its lines and status history.</p>`
+      + `<div class="fchip-row" role="group" aria-label="Filter by status">${chips}</div>`;
+    if (!list.length) {
+      html += `<p class="empty-note">${orders.length ? 'No orders with this status yet.' : 'No orders yet — place an order and it will show up here.'}</p>`;
+    } else {
+      html += list.map(o => histCardHTML(o)).join('');
+    }
+    root.innerHTML = html;
+  }
+  function renderSettings() {
+    const root = $('settings-root');
+    const fresh = (typeof PB.getSupplierFreshness === 'function') ? PB.getSupplierFreshness() : null;
+    let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">Settings</span></div>`;
+    if (!fresh) {
+      html += `<p class="empty-note">Supplier freshness isn't available.</p>`;
+    } else {
+      html += `<p class="verify-note">Price snapshot: ${fmtDate(fresh.snapshotAt)} · checked against the supplier data. Refresh needs the supplier feeds wired — not available yet.</p>`;
+      html += fresh.suppliers.map(s => {
+        const tag = s.carried === 0
+          ? `<span class="set-meta">No snapshot data</span>`
+          : (s.isStale
+            ? `<span class="set-meta"><span class="set-stale">⚠ Stale</span> · checked ${fmtDate(s.checkedAt)}</span>`
+            : `<span class="set-meta"><span class="set-fresh">● Fresh</span> · checked ${fmtDate(s.checkedAt)}</span>`);
+        return `<div class="cart-card"><div class="set-row"><span class="set-name">${esc(s.name)}</span>${tag}</div>`
+          + `<div class="hist-meta">${s.carried} item${s.carried === 1 ? '' : 's'} carried · ${s.fresh} fresh · ${s.stale} stale</div></div>`;
+      }).join('');
+      html += `<button type="button" class="copy-btn" data-refresh-snapshot>Refresh snapshot</button>`
+        + `<p class="cart-note">Refresh needs the supplier feeds wired — it can't update prices yet.</p>`;
+    }
+    root.innerHTML = html;
+  }
+  function openPage(which) {
+    prevTab = currentTab;
+    p2Page = which;
+    $('main-count').classList.add('hidden');
+    $('main-verify').classList.add('hidden');
+    $('main-supplier').classList.add('hidden');
+    $('main-success').classList.add('hidden');
+    document.querySelector('.tabs').classList.add('hidden');
+    $('footer').classList.add('hidden');
+    $('main-history').classList.toggle('hidden', which !== 'history');
+    $('main-settings').classList.toggle('hidden', which !== 'settings');
+    if (which === 'history') { openBatchId = null; renderHistory(); }
+    else renderSettings();
+    window.scrollTo(0, 0);
+    syncHeaderH();
+  }
+  function closePage() {
+    if (!p2Page) return;
+    p2Page = null;
+    $('main-history').classList.add('hidden');
+    $('main-settings').classList.add('hidden');
+    document.querySelector('.tabs').classList.remove('hidden');
+    $('footer').classList.remove('hidden');
+    showTab(prevTab);
+  }
+  $('btn-settings').addEventListener('click', () => openPage('settings'));
+  $('btn-profile').addEventListener('click', () => openPage('history'));
+  $('history-root').addEventListener('click', ev => {
+    const back = ev.target.closest('[data-p2-back]');
+    if (back) { closePage(); return; }
+    const chip = ev.target.closest('[data-hist-filter]');
+    if (chip) { histFilter = chip.getAttribute('data-hist-filter'); openBatchId = null; renderHistory(); return; }
+    const adv = ev.target.closest('[data-adv]');
+    if (adv) {
+      const [id, next] = adv.getAttribute('data-adv').split(':');
+      const res = PB.setOrderStatus(id, next);
+      if (!res || !res.ok) { showToast(`Couldn't update that order`); return; }
+      showToast(`${STATUS_LABEL[res.order.status] || res.order.status} ✓`);
+      renderHistory();
+      return;
+    }
+    const tog = ev.target.closest('[data-hist-toggle]');
+    if (tog) {
+      const id = tog.getAttribute('data-hist-toggle');
+      openBatchId = (openBatchId === id ? null : id);
+      renderHistory();
+    }
+  });
+  $('settings-root').addEventListener('click', ev => {
+    const back = ev.target.closest('[data-p2-back]');
+    if (back) { closePage(); return; }
+    if (ev.target.closest('[data-refresh-snapshot]')) {
+      showToast("Feeds aren't wired yet — no refresh.");
+    }
+  });
 
   renderPills();
   syncHeaderH();
