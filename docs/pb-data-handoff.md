@@ -12,8 +12,8 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.3, 703 lines, sha256
-  `138c6de86f2dd01eda43382ae4bd599e9712d53a27c7b5fa822bbdc3166632d1`
+  Version 1.4, 779 lines, sha256
+  `c38a17bcb18e467e42c155effa843db267bd171b3d09cb0980da9c678835eb5f`
   (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
   updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
@@ -76,6 +76,23 @@ catalog rows, so neither can reintroduce the removed ids.
 - `PB.getSupplierFreshness()` — per supplier: `carried`, `fresh`, `stale`,
   `checkedAt` + `checkedAtLabel`, `isStale`, `statusLabel` ("Fresh · 2026-12-03" /
   "Stale · updated …"); plus overall `snapshotAt`. For Settings snapshot-freshness UI.
+
+### Send guard + post-send repair (v1.4)
+
+- `PB.getSendBlockers()` — lines that would send with no supplier/price:
+  `blockers[]` (itemId, flavorName, subtitle, boxes, units, `reason`:
+  'no-snapshot' | 'all-out' | 'no-price', offers), `count`, `blockerBoxes`,
+  `pricedBoxes`, `pricedCost`, `pricingComplete`. UI should warn before Place
+  Order when `count > 0` ("N lines have no supplier — send anyway?").
+- `PB.assignBatchLineSupplier(orderId, itemId, supplierId, {note})` — assign a
+  supplier to a sent/received batch line (supplier must carry the item with a
+  price; OUT rows with a price are allowed). Persists via batchMeta overlay,
+  reprices the batch total, adds an audit entry. Returns `{ok, order}`.
+- History shaping: lines carry `needsSupplier` and `assignedAfterSend`;
+  totals carry `pricingComplete`, `unassignedBoxes`, `unassignedLines`;
+  supplier buckets flag `isUnassigned`. For sent orders, label unassigned
+  lines "sent without supplier — cost incomplete" rather than a pending
+  "Needs supplier".
 - Aliases for the standalone names: `getBrands`, `search`, `getCountItems`,
   `getSupplierOptions`, `selectSupplier`, `adjustIn`, `adjustOrd`, `setIn`, `setOrd`,
   `formatQty`; cards also carry `ord` / `chosenSupplier` fields.
@@ -107,6 +124,9 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
   totals, freshness flags (Dec 3 seed correctly stale), draft → placed → sent (engine
   batch) → received with audit trail, invalid transitions rejected, received units
   added to in-hand, history filters, draft load/delete.
+- v1.4 send guard: **23/23 pass** — blocker reasons (no-snapshot/all-out), sent order
+  with unassigned lines flagged `pricingComplete: false`, post-send assignment reprices
+  + audits + persists, no-price/unknown suppliers rejected, guard clean when priced.
 - v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
   after taps/assigns matches the list card, OUT assign rejected, groups sum
   to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
