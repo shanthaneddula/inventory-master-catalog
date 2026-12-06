@@ -82,6 +82,32 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
    stepper fill on the ORD input stays the primary "has order" signal. */
 .tile.has-order{border-left:3px solid #000}
 .tile.on-hold{opacity:.55}
+/* Focused tile (YouTube-row focus, Dec 6): one tile at a time, set from
+   state.ui.focusedTile so it survives re-renders. Solid black ring + light
+   fill, monochrome like the rest of the app. */
+.tile.is-focused{box-shadow:0 0 0 2px #000,0 1px 3px rgba(0,0,0,0.04);background:#f2f2f2}
+/* Uniform tile size (Dec 6, YouTube-row behaviour): every Count tile is the
+   same height. The slots that used to vary are reserved at their worst
+   case, so a tile never grows when its content changes:
+   - .badge-slot: the "New — awaiting approval" badge line (22px), always
+     rendered, empty on non-pending tiles;
+   - .name: two lines (37.5px); three lines on very narrow screens, where
+     the longest flavour name wraps to three;
+   - .series-sub: one line; two lines on very narrow screens, where the
+     longest "Brand · Series" labels wrap.
+   All reservations are min-heights, so a longer name can still grow its
+   tile rather than clip — flavour names are never truncated. */
+.badge-slot{display:flex;align-items:center;min-height:22px}
+/* The badge's own 3px top margin would push a filled slot to 24px while an
+   empty slot stays 22px (the last 2px of non-uniformity at 390px); zero it
+   inside the slot and let the flex centring hold the 21px badge. */
+.badge-slot .pending-badge{margin-top:0}
+@media (max-width:375px){
+  /* .tile prefix lifts specificity above the base .tsinfo .name rule later
+     in the stylesheet (same-specificity rules lose to the later one). */
+  .tile .tsinfo .name{min-height:56.25px}
+  .tile .series-sub{min-height:31.2px}
+}
 /* THUMB — 56px (redesign, Dec 6: the freed chip space lets the thumb grow
    from 48px; object-fit:contain keeps the 500x500 CDN images undistorted).
    This rule wins over every other thumb size via !important; the loaded-image
@@ -616,11 +642,84 @@ td.mx-sticky{cursor:pointer}
 
   /* ---------- state ---------- */
   const blank = () => ({ inHand: null, boxes: null, hold: false, supplier: null, updatedAt: 0 });
-  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false, countCollapsed: {}, verifyGroup: 'brand', showCounted: false, summaryExpanded: false, mxExpanded: {} } };
+  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false, countCollapsed: {}, verifyGroup: 'brand', showCounted: false, summaryExpanded: false, mxExpanded: {}, focusedTile: null } };
   const listeners = new Set();
 
   function emit() {
     listeners.forEach(fn => { try { fn(state); } catch (e) { console.error(e); } });
+  }
+
+  /* ---------- focused tile (YouTube-row focus, Dec 6) ----------
+     One tile at a time, held in state.ui.focusedTile (session-only: ui is
+     never persisted, so a reload clears it — counts are untouched). The
+     highlight is rendered from state (tileHTML / updateTileEl), so it
+     survives re-renders. */
+  function reconcileFocus() {
+    const fid = state.ui.focusedTile;
+    if (fid == null) return;
+    const grid = document.getElementById('grid');
+    if (!grid) { state.ui.focusedTile = null; return; }
+    if (grid.querySelector('[data-tile="' + Number(fid) + '"]')) return; // still visible
+    const c = byId.get(Number(fid));
+    if (!c) { state.ui.focusedTile = null; return; }
+    // Focused tile left the visible list: move to the next visible uncounted
+    // tile in the same series (catalog order), else any visible uncounted
+    // tile in the series, else clear.
+    const visible = new Set(Array.from(grid.querySelectorAll('[data-tile]'))
+      .map(el => Number(el.getAttribute('data-tile'))));
+    const seriesItems = catalog.filter(x => x.brand === c.brand && x.seriesLabel === c.seriesLabel);
+    const idx = seriesItems.findIndex(x => x.id === Number(fid));
+    const uncounted = it => { const e = get(it.id); return e.inHand == null && !(e.boxes > 0); };
+    let next = null;
+    for (let i = idx + 1; i < seriesItems.length; i++) {
+      if (visible.has(seriesItems[i].id) && uncounted(seriesItems[i])) { next = seriesItems[i].id; break; }
+    }
+    if (next == null) {
+      for (let i = 0; i < seriesItems.length; i++) {
+        if (seriesItems[i].id !== Number(fid) && visible.has(seriesItems[i].id) && uncounted(seriesItems[i])) { next = seriesItems[i].id; break; }
+      }
+    }
+    state.ui.focusedTile = next;
+    if (next != null) {
+      const el = grid.querySelector('[data-tile="' + next + '"]');
+      if (el) el.classList.add('is-focused');
+    }
+  }
+
+  /* Tap a tile body to focus it (Dec 6): highlight + smooth-scroll it into
+     the focus spot just below the sticky series header. Focus only — no
+     count, hold or supplier change. */
+  function scrollTileIntoFocus(id) {
+    const grid = document.getElementById('grid');
+    const tile = grid && grid.querySelector('[data-tile="' + Number(id) + '"]');
+    if (!tile) return;
+    const headerEl = document.querySelector('header');
+    const headerH = headerEl ? headerEl.offsetHeight : 142;
+    let seriesHeadH = 0;
+    let n = tile.previousElementSibling;
+    while (n) {
+      if (n.classList && n.classList.contains('series-header')) { seriesHeadH = n.offsetHeight; break; }
+      n = n.previousElementSibling;
+    }
+    const footerEl = document.getElementById('footer');
+    const footerH = footerEl ? footerEl.offsetHeight : 0;
+    const gap = 8;
+    const rect = tile.getBoundingClientRect();
+    const spotTop = headerH + seriesHeadH + gap;
+    // Already in the focus spot and fully clear of the footer: no jumpy scroll.
+    if (Math.abs(rect.top - spotTop) <= 2 && rect.bottom <= window.innerHeight - footerH - gap) return;
+    const tileTop = rect.top + window.scrollY;
+    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const y = Math.max(0, Math.min(tileTop - spotTop, maxY));
+    window.scrollTo({ top: y, behavior: 'smooth' });
+  }
+
+  function focusTile(id) {
+    id = Number(id);
+    if (!byId.get(id)) return;
+    state.ui.focusedTile = id;
+    emit(); // re-render applies the highlight from state
+    scrollTileIntoFocus(id);
   }
 
   /* ---------- persistence ---------- */
@@ -1705,7 +1804,7 @@ function tileHTML(c, opts) {
   // line of defence, not the only one.
   const pending = isPending(c.id);
   const dis = pending ? ' disabled aria-disabled="true"' : '';
-  const badge = pending ? `<span class="pending-badge">New — awaiting approval</span>` : '';
+  const badge = `<span class="badge-slot">${pending ? '<span class="pending-badge">New — awaiting approval</span>' : ''}</span>`;
 
   // P0.1: "= N units" lives in the controls row now (see .tsunits below),
   // always rendered — visibility:hidden at 0 units so the row height is
@@ -1714,7 +1813,7 @@ function tileHTML(c, opts) {
   // Dense inventory row (Variant B): info row on top (56px thumb, name/spec/
   // supplier-link, Hold button), the two steppers side by side in a full-width row
   // beneath. The hero card's stacked full-width steppers are gone.
-  return `<div class="tile${boxes > 0 ? ' has-order' : ''}${hold ? ' on-hold' : ''}${pending ? ' is-pending' : ''}" data-tile="${c.id}">
+  return `<div class="tile${boxes > 0 ? ' has-order' : ''}${hold ? ' on-hold' : ''}${pending ? ' is-pending' : ''}${state.ui.focusedTile === c.id ? ' is-focused' : ''}" data-tile="${c.id}">
     <div class="row-main">
       ${img}
       <div class="tsinfo">
@@ -1888,6 +1987,7 @@ function updateTileEl(id) {
   // filled / hold styling + hold button.
   old.classList.toggle('has-order', (card.boxes || 0) > 0);
   old.classList.toggle('on-hold', !!card.hold);
+  old.classList.toggle('is-focused', state.ui.focusedTile === Number(id));
   const holdBtn = old.querySelector('[data-hold="' + id + '"]');
   if (holdBtn) {
     holdBtn.textContent = card.hold ? '⚑ Held' : '⚑ Hold';
@@ -2002,6 +2102,19 @@ document.addEventListener('click', ev => {
     emit();
     return;
   }
+
+  /* Tap a Count tile body to focus it (Dec 6, YouTube-row focus): the
+     steppers, inputs, Hold, supplier chip and series headers are handled
+     above or are controls, so reaching here means a tap on the tile body
+     itself — name, photo, spec text or empty space. Focus only. */
+  const tileEl = ev.target.closest('[data-tile]');
+  if (tileEl) {
+    const grid = document.getElementById('grid');
+    if (grid && grid.contains(tileEl) && !ev.target.closest('button,input,select,textarea,a')) {
+      focusTile(tileEl.getAttribute('data-tile'));
+      return;
+    }
+  }
 });
 
   /* ---------- public API ---------- */
@@ -2015,9 +2128,10 @@ document.addEventListener('click', ev => {
     SUPPLIERS, supplierById, setSnapshot, snapshotFor, bestSupplier,
     assignedSupplier, setSupplierOverride, consolidateSuppliers,
     renderCount, toggleHold, updateTile: updateTileEl, clearOrder: clearOrderBoxes,
+    reconcileFocus,
     isPending, getPendingItems, approveItem, removeItem,
     _snapshot: () => snapshot,
-    _reset: () => { state.items = {}; state.batches = []; state.ui.openKey = null; state.ui.countCollapsed = {}; state.ui.verifyGroup = 'brand'; save(); emit(); }
+    _reset: () => { state.items = {}; state.batches = []; state.ui.openKey = null; state.ui.countCollapsed = {}; state.ui.verifyGroup = 'brand'; state.ui.focusedTile = null; save(); emit(); }
   };
 
   load();
@@ -3088,6 +3202,11 @@ document.addEventListener('click', ev => {
     updatePlaceButton();
     updateShowEmptyBtn();
     syncHeaderH();
+    // Focused tile must never point at a tile that left the visible Count
+    // list (series collapsed, filter/search changed, only-order tile counted
+    // to 0). Moves focus to the next visible uncounted tile in the series,
+    // or clears it.
+    PB.reconcileFocus();
     if (key) {
       const parts = key.split(':');
       const scope = countVisible ? countRoot : vlist;
