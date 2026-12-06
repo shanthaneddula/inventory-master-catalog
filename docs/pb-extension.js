@@ -1,5 +1,9 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.6 (2026-12-06) — PB.loadDemoData(): deterministic example data across
+ * all 4 suppliers for testing in a fresh browser/profile (working counts,
+ * saved + placed drafts, a received order, a sent order with one unassigned
+ * line for the repair flow). Additive over v1.5.
  * v1.5 (2026-12-06) — Verify decision fields for the dense decision table:
  * each matrix item gains decision {priority 0 blocker / 1 savings available /
  * 2 ok / 3 no order, needsDecision, blockerReason, bestSupplierId,
@@ -846,7 +850,76 @@
     return { snapshotAt: snapshotAt, snapshotAtLabel: dlabel(snapshotAt), suppliers: suppliers };
   };
 
+  /* Demo/test seed (v1.6): deterministic example data across all 4 suppliers
+     so a fresh browser/profile shows a populated app for testing. Picks items
+     by supplier state (priced, savings, LOW, all-out, no-snapshot) rather than
+     hard-coded ids. Creates: working counts, a saved draft, a placed draft,
+     a received order, and a sent order containing one unassigned line (for
+     the repair flow). UI: call from a "Load demo data" button. */
+  PB.loadDemoData = function () {
+    function pick(pred, n, used) {
+      var out = [];
+      for (var i = 0; i < PB.catalog.length && out.length < n; i++) {
+        var c = PB.catalog[i];
+        if (used[c.id]) continue;
+        if (pred(c)) { out.push(c); used[c.id] = true; }
+      }
+      return out;
+    }
+    function rowsOf(c) { return PB.snapshotFor(c.id); }
+    var used = {};
+    var priced = pick(function (c) { var a = PB.assignedSupplier(c.id); return a && a.pricePerBox != null; }, 10, used);
+    var savings = pick(function (c) {
+      var rs = rowsOf(c).filter(function (r) { return r.status !== "OUT" && r.pricePerBox != null; });
+      return rs.length >= 2;
+    }, 2, used);
+    var low = pick(function (c) { return rowsOf(c).some(function (r) { return r.status === "LOW"; }); }, 2, used);
+    var allOut = pick(function (c) { var rs = rowsOf(c); return rs.length > 0 && rs.every(function (r) { return r.status === "OUT"; }); }, 2, used);
+    var noSnap = pick(function (c) { return rowsOf(c).length === 0; }, 2, used);
+
+    function sendCurrent(note) {
+      return PB.placeOrder({ type: "all" }, function (c) {
+        var a = PB.assignedSupplier(c.id);
+        return a ? { id: a.supplier.id, name: a.supplier.name, price: a.pricePerBox } : null;
+      });
+    }
+    /* Received order (history example). */
+    priced.slice(0, 3).forEach(function (c, i) { PB.setInHand(c.id, 4 + i); PB.setBoxes(c.id, 2); });
+    var b1 = sendCurrent();
+    if (b1) PB.markReceived(b1.id, { note: "Demo: delivered", receivedLines: b1.lines.map(function (l) { return { itemId: l.id, receivedBoxes: l.boxes }; }), addToInHand: true });
+    /* Sent order with one unassigned line (repair-flow example). */
+    priced.slice(3, 6).forEach(function (c) { PB.setBoxes(c.id, 3); });
+    if (noSnap[0]) PB.setBoxes(noSnap[0].id, 1);
+    var b2 = sendCurrent();
+    /* Saved + placed drafts. */
+    priced.slice(6, 8).forEach(function (c) { PB.setBoxes(c.id, 2); });
+    var dSaved = PB.saveOrderDraft("Demo saved draft");
+    priced.slice(6, 8).forEach(function (c) { PB.setBoxes(c.id, 0); });
+    priced.slice(8, 10).forEach(function (c) { PB.setBoxes(c.id, 1); });
+    var dPlaced = PB.saveOrderDraft("Demo placed draft");
+    if (dPlaced) PB.setOrderStatus(dPlaced.orderId, "placed", { note: "Demo: ready to send" });
+    priced.slice(8, 10).forEach(function (c) { PB.setBoxes(c.id, 0); });
+    /* Working counts for Count/Verify demo: blockers, savings, LOW, priced. */
+    savings.forEach(function (c) {
+      var rs = rowsOf(c).filter(function (r) { return r.status !== "OUT" && r.pricePerBox != null; })
+        .sort(function (a, b) { return b.pricePerBox - a.pricePerBox; });
+      PB.setBoxes(c.id, 2);
+      if (rs[0]) PB.setSupplierOverride(c.id, rs[0].supplier.id); // pricier pick -> savings row
+    });
+    low.forEach(function (c) { PB.setInHand(c.id, 1); PB.setBoxes(c.id, 2); });
+    allOut.forEach(function (c) { PB.setBoxes(c.id, 1); });
+    if (noSnap[1]) PB.setBoxes(noSnap[1].id, 2);
+    priced.slice(0, 4).forEach(function (c, i) { PB.setInHand(c.id, 6 + i); });
+    return {
+      receivedOrderId: b1 ? b1.id : null,
+      sentOrderId: b2 ? b2.id : null,
+      savedDraftId: dSaved ? dSaved.orderId : null,
+      placedDraftId: dPlaced ? dPlaced.orderId : null,
+      blockers: PB.getSendBlockers().count
+    };
+  };
+
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.5";
+  PB.EXTENSION_VERSION = "1.6";
 })();
