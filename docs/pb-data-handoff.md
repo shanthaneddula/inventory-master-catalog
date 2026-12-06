@@ -12,8 +12,8 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.5, 852 lines, sha256
-  `493f21b6d5fb42f8de168c5b36bf0f6ae6f26aa79d2ae71626e432faae287afe`
+  Version 1.6, 925 lines, sha256
+  `45faae5cc3603b1fcb5e487eb5ebb7785fc53c6e7f897a08455e2e165c905aec`
   (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
   updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
@@ -112,6 +112,15 @@ cells, blockers first, expandable rows).
 - Count cards gain `exception`: null (nothing ordered) | 'priced' (assigned,
   quiet check) | 'no-supplier' (amber send-guard flag). The full `chip` data
   remains for detail views.
+
+### Demo seed (v1.6)
+
+- `PB.loadDemoData()` — deterministic example data for testing in a fresh
+  browser/profile (app state is per-browser localStorage, so a new tab/device
+  starts empty). Creates working counts (priced, savings, LOW, all-out,
+  no-snapshot cases), a saved draft, a placed draft, a received order, and a
+  sent order with one unassigned line for the repair flow; returns the ids +
+  blocker count. UI: wire a "Load demo data" button (Settings) to it.
 - Aliases for the standalone names: `getBrands`, `search`, `getCountItems`,
   `getSupplierOptions`, `selectSupplier`, `adjustIn`, `adjustOrd`, `setIn`, `setOrd`,
   `formatQty`; cards also carry `ord` / `chosenSupplier` fields.
@@ -149,6 +158,9 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
 - v1.5 decision fields: **21/21 pass** — blocker priority 0, savings math
   ($1.25/box × 4 = $5), cell states + deltaToBest, priority sorting, Count
   exception states (priced / no-supplier / null).
+- v1.6 demo seed: **12/12 pass** — history covers all four statuses, sent demo
+  order has an unassigned line + priced lines, multiple suppliers used,
+  blockers/savings/exceptions present for UI testing.
 - v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
   after taps/assigns matches the list card, OUT assign rejected, groups sum
   to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
