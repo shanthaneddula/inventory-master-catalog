@@ -82,16 +82,16 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
    stepper fill on the ORD input stays the primary "has order" signal. */
 .tile.has-order{border-left:3px solid #000}
 .tile.on-hold{opacity:.55}
-/* THUMB — hard 48px cap (dense-row size; was 64px in the hero-card layout).
-   The CDN images are 500x500 intrinsic and rendered at full size on the phone
-   before the cap existed. This rule wins over every other thumb size via
-   !important; never widen it without a loaded-image render check. */
-.thumb{width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;
+/* THUMB — 56px (redesign, Dec 6: the freed chip space lets the thumb grow
+   from 48px; object-fit:contain keeps the 500x500 CDN images undistorted).
+   This rule wins over every other thumb size via !important; the loaded-image
+   render check is the phone test (thumbnails don't load headless). */
+.thumb{width:56px!important;height:56px!important;max-width:56px!important;max-height:56px!important;
   object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--border);margin:0;flex-shrink:0}
 /* row-main — info row: 48px thumb left, text column, Hold button right. */
-.row-main{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.row-main{display:flex;align-items:flex-start;gap:10px;min-width:0;min-height:103px}
 .tsinfo{flex:1;min-width:0}
-.tsinfo .name{text-align:left}
+.tsinfo .name{text-align:left;min-height:37.5px}
 .tsinfo .line{text-align:left;margin-top:2px}
 /* row-controls — P0.1: the row wraps. At 360px the "= N units" span drops
    to a second line (two 44px steppers + full units text cannot share one
@@ -136,11 +136,11 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
 /* ===== verify: shipping banner + wholesale summary =====
    The banner is a BANNER (a tappable card), never a modal. Its ⚠ is BLACK —
    amber #D97706 stays exclusive to the stale-snapshot warning. */
-.banner-split{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 14px;
+.banner-split{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 14px;
   margin-top:12px;background:var(--surface);border:1px solid #000;border-radius:12px;text-align:left;cursor:pointer;
   box-shadow:0 1px 3px rgba(0,0,0,0.04)}
 .banner-warn{font-size:16px;flex-shrink:0}
-.banner-text{flex:1;min-width:0;font-size:14px;font-weight:700}
+.banner-text{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .banner-act{font-size:12px;font-weight:800;color:var(--dim);white-space:nowrap;flex-shrink:0}
 .pbsum{background:var(--surface);border:1px solid var(--border);border-radius:12px;
   box-shadow:0 1px 3px rgba(0,0,0,0.04);padding:12px 14px;margin:12px 0 4px}
@@ -148,6 +148,17 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
 .pbsum-lines{font-size:15px;font-weight:700;margin-top:6px;overflow-wrap:break-word}
 .pbsum-needs{font-size:13px;color:var(--dim);margin-top:4px}
 .pbsum-total{font-size:15px;font-weight:800;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);overflow-wrap:break-word}
+/* Folded summary (redesign, Dec 6): two lines + chevron, tap to expand to
+   the full card. Nothing is deleted — the full card is one tap away.
+   Block layout, NOT flex: a <button> is not a reliable flex container in
+   Chrome — the flex item collapsed to 0px wide and the text wrapped into a
+   ~500px column. Each line is one visual line, truncated with an ellipsis. */
+.pbsum-folded{display:block;position:relative;width:100%;text-align:left;cursor:pointer;font:inherit;color:var(--text);padding-right:28px}
+.pbsum-line1,.pbsum-line2{display:block;font-size:15px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbsum-line1{font-weight:700}
+.pbsum-line2{font-weight:800;margin-top:2px}
+.pbsum-chev{position:absolute;right:12px;top:12px;font-size:12px;color:var(--dim)}
+.pbsum-title-btn{display:block;background:none;border:none;padding:0;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);cursor:pointer;text-align:left}
 
 /* ===== supplier bottom sheet (one sheet, Count chips + Verify rows) ===== */
 .sheet-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:30}
@@ -197,7 +208,7 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 .footer-in{background:#FFFFFF;border-radius:999px;padding:6px 6px 6px 18px;
   box-shadow:0 4px 20px rgba(0,0,0,0.12);border:1px solid #E5E5E5;max-width:720px;margin:0 auto}
 .foot-row{display:flex;align-items:center;gap:10px}
-#pb-totals{flex:1;min-width:0;font-size:13px;font-weight:700;overflow-wrap:break-word}
+#pb-totals{flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 #place-order{flex:0 0 auto;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid #000;
   background:#000;color:#fff;font-size:15px;font-weight:800;white-space:nowrap}
 #place-order:disabled{background:#eee;border-color:#eee;color:var(--dim)}
@@ -297,14 +308,21 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 /* ===== Count tile (binding CSS) ===== */
 /* tsmeta — the chip row inside the info column: spec text + supplier chip +
    on-order pill, wrapping when the name column is narrow. */
-.tsmeta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:11px;color:var(--dim);align-items:center}
-.tsmeta .spec{font-size:12px;color:var(--dim);align-self:center}
+.tsmeta{display:flex;flex-wrap:nowrap;gap:4px;margin-top:4px;font-size:11px;color:var(--dim);align-items:center}
+.tsmeta .spec{flex:1 1 auto;min-width:0;font-size:12px;color:var(--dim);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The supplier chip is a BUTTON (opens the Bottom Sheet). Its measured tap
    target is 44px tall, but the visual chip stays compact: the button is
    transparent with -14px/-6px vertical margins, so its flow footprint is
    ~24px while its hit rect is 44px. The extension reaches into the name line
    above (not interactive) and stops 6px short of the controls row below. */
-button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0 -6px;padding:0;background:none;border:none;cursor:pointer}
+button.tschip-btn{display:inline-flex;flex-shrink:0;align-items:center;min-height:44px;margin:-14px 0 -6px;padding:0;background:none;border:none;cursor:pointer}
+/* Count supplier link (redesign, Dec 6): the seller chip is gone from
+   counting cards. A quiet 12px dim "Supplier ▾" text link opens the same
+   Bottom Sheet; same 44px tap target via the negative-margin technique.
+   Exception markers only: No supplier / ● LOW. The ⚠ never appears here. */
+button.tssup-link{display:inline-flex;flex-shrink:0;align-items:center;min-height:44px;margin:-14px 0 -6px;padding:0 2px;background:none;border:none;cursor:pointer;font-size:12px;font-weight:700;color:var(--dim)}
+button.tssup-link .tssup-txt{text-decoration:underline;text-underline-offset:3px}
+.tschip.lowmark{background:var(--surface);border:1px solid var(--dim);color:var(--text)}
 .tschip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;background:var(--track);color:var(--dim);font-size:11px;font-weight:600;white-space:nowrap;border:1px solid transparent}
 .tschip b{font-weight:800;color:var(--text)}
 .tschip.in{background:#000;color:#fff}
@@ -384,7 +402,14 @@ button.tschip-btn{display:inline-flex;align-items:center;min-height:44px;margin:
 .mx-table tr:first-child td{border-top:none}
 .mx-table td + td{border-left:1px solid var(--border)}
 td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -4px rgba(0,0,0,.18)}
-.mx-name{font-size:14px;font-weight:800;line-height:1.25;overflow-wrap:break-word}
+.mx-name{font-size:15px;font-weight:800;line-height:1.25;overflow-wrap:break-word}
+.mx-meta{font-size:12px;color:var(--dim);margin-top:2px;line-height:1.35}
+.mx-meta b{color:var(--text);font-weight:800}
+.mx-meta.needs{color:var(--dim)}
+.mx-lowest{display:inline-block;margin-top:3px;padding:1px 6px;border:1px solid #000;border-radius:999px;font-size:10px;font-weight:800;line-height:1.4}
+.mx-cell.sel .mx-lowest{border-color:#fff;color:#fff}
+.mx-note{font-size:12px;color:var(--dim);margin:6px 2px 0}
+.mx.no-fade .mx-fade{display:none}
 .mx-hand{font-size:12px;color:var(--dim);margin-top:2px}
 .mx-step{display:flex;align-items:center;gap:4px;margin-top:6px}
 .mx-step-lbl{font-size:10px;font-weight:800;letter-spacing:.05em;color:var(--dim);flex:0 0 auto}
@@ -448,7 +473,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     <div class="grid list-mode" id="grid"></div>
   </section>
   <section id="main-verify" class="hidden">
-    <p class="verify-note">Items you've counted or ordered. Tap a supplier cell to assign it — tapping an in-stock cell adds 1 box if the order is 0. Prices are per box.</p>
+    <p class="verify-note">Tap a supplier cell to assign it. Prices are per box.</p>
     <button id="show-empty" type="button" class="linklike" hidden></button>
     <div id="vlist"></div>
   </section>
@@ -500,7 +525,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
 
   /* ---------- state ---------- */
   const blank = () => ({ inHand: null, boxes: null, hold: false, supplier: null, updatedAt: 0 });
-  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false, countCollapsed: {}, verifyGroup: 'brand' } };
+  let state = { version: 1, items: {}, batches: [], ui: { openKey: null, showEmpty: false, countCollapsed: {}, verifyGroup: 'brand', showCounted: false, summaryExpanded: false } };
   const listeners = new Set();
 
   function emit() {
@@ -786,57 +811,122 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     return out;
   }
 
-  function matrixCell(c, supId) {
+  /* Verify matrix, redesigned (Dec 6): columns only for suppliers with data
+     in this series; rows are order lines only (ORD > 0, plus counted-only
+     rows when the Show counted toggle is on). Each row is name + one meta
+     line (assigned supplier · boxes × price = line total). No stepper —
+     quantities are set in Count. "No data" is a bare —. The cheapest priced
+     IN/LOW cell carries a LOWEST tag even when it is not the assigned cell.
+     Column order is fixed (AWS · Xpress · FS · Ludicrous — the order the
+     matrix has always shown), never re-sorted per series. */
+  function mxColWidth(n) {
+    if (n <= 1) return 120;
+    if (n === 2) return Math.min(104, Math.floor((Math.min(window.innerWidth, 720) - 28 - 148) / 2));
+    return 84;
+  }
+
+  /* Suppliers with ≥1 priced snapshot row in this series (any status with a
+     price — an OUT price is still information). Fixed MATRIX_SUPPLIERS order. */
+  function seriesSuppliers(items) {
+    const ids = [];
+    for (const supId of MATRIX_SUPPLIERS) {
+      const rows = snapshot[supId];
+      if (!rows) continue;
+      for (const c of items) {
+        const r = rows[Number(c.id)];
+        if (r && r.pricePerBox != null) { ids.push(supId); break; }
+      }
+    }
+    return ids;
+  }
+
+  /* Cheapest priced IN/LOW cell in the row (OUT prices are not buyable).
+     Ties break in SUPPLIERS order — deterministic. */
+  function cheapestPriced(id) {
+    let best = null;
+    for (const s of SUPPLIERS) {
+      const row = snapshot[s.id] && snapshot[s.id][Number(id)];
+      if (!row || row.pricePerBox == null || row.status === 'OUT') continue;
+      if (!best || row.pricePerBox < best.price) best = { supId: s.id, price: row.pricePerBox };
+    }
+    return best;
+  }
+
+  function matrixCell(c, supId, cheapest) {
     const row = snapshot[supId] && snapshot[supId][Number(c.id)];
     const assigned = assignedSupplier(c.id);
     const sel = assigned && assigned.supplier.id === supId;
     if (!row || row.pricePerBox == null) {
-      return `<td class="mx-cell nodata" aria-disabled="true"><span class="mx-price">—</span><span class="mx-status">No data</span></td>`;
+      return `<td class="mx-cell nodata" aria-disabled="true"><span class="mx-price">—</span></td>`;
     }
     const price = '$' + row.pricePerBox.toFixed(2);
+    const lowest = cheapest && cheapest.supId === supId ? `<span class="mx-lowest">LOWEST</span>` : '';
     if (row.status === 'OUT') {
       // P0.6: OUT carries a ○ (hollow) marker so it differs from LOW's ● by
       // shape, not just shade. Same monochrome palette, no new hue.
-      return `<td class="mx-cell out${sel ? ' sel-out' : ''}" aria-disabled="true"><span class="mx-price">${price}</span><span class="mx-status">○ OUT</span></td>`;
+      return `<td class="mx-cell out${sel ? ' sel-out' : ''}" aria-disabled="true"><span class="mx-price">${price}</span><span class="mx-status">○ OUT</span>${lowest}</td>`;
     }
     const status = row.status === 'LOW'
       ? `● LOW${row.qty != null ? ' ≤' + row.qty : ''}` : 'IN';
-    return `<td class="mx-cell${sel ? ' sel' : ''}" data-matrix-sup="${c.id}:${supId}" role="button" tabindex="0" aria-label="${esc(supplierById.get(supId).name)} ${price} ${status} for ${esc(c.flavorName)}"><span class="mx-price">${price}</span><span class="mx-status">${status}</span></td>`;
+    return `<td class="mx-cell${sel ? ' sel' : ''}" data-matrix-sup="${c.id}:${supId}" role="button" tabindex="0" aria-label="${esc(supplierById.get(supId).name)} ${price} ${status} for ${esc(c.flavorName)}"><span class="mx-price">${price}</span><span class="mx-status">${status}</span>${lowest}</td>`;
   }
 
-  function matrixTable(items, seriesKey) {
-    const headCells = MATRIX_SUPPLIERS.map(id =>
-      `<div class="mx-hcell">${esc(supplierById.get(id).name)}</div>`).join('');
+  function matrixTable(items, seriesKey, seriesLabel) {
+    const cols = seriesSuppliers(items);
+    const colW = mxColWidth(cols.length);
+    const tableW = 148 + cols.length * colW;
+    const headCells = cols.map(id =>
+      `<div class="mx-hcell" style="flex-basis:${colW}px;width:${colW}px">${esc(supplierById.get(id).name)}</div>`).join('');
     const rows = items.map(c => {
       const e = get(c.id);
       const boxes = e.boxes || 0;
-      const hand = e.inHand == null ? 'In hand: —' : `In hand: ${e.inHand}`;
-      const cells = MATRIX_SUPPLIERS.map(id => matrixCell(c, id)).join('');
+      const a = assignedSupplier(c.id);
+      const cheapest = cheapestPriced(c.id);
+      const cells = cols.map(id => matrixCell(c, id, cheapest)).join('');
+      let meta;
+      if (boxes > 0) {
+        meta = a && a.pricePerBox != null
+          ? `<div class="mx-meta"><b>${esc(a.supplier.name)}</b> · ${boxes} × $${a.pricePerBox.toFixed(2)} = $${(boxes * a.pricePerBox).toFixed(2)}</div>`
+          : `<div class="mx-meta needs">○ Needs supplier · ${plural(boxes, 'box', 'boxes')} · no cost yet</div>`;
+      } else {
+        // Counted-only row (shown only with the Show counted toggle): what is
+        // in hand and what it would cost, since it is not being ordered.
+        const hand = e.inHand == null ? '—' : e.inHand;
+        meta = a && a.pricePerBox != null
+          ? `<div class="mx-meta"><b>${esc(a.supplier.name)}</b> · $${a.pricePerBox.toFixed(2)}/box · in hand ${hand}</div>`
+          : `<div class="mx-meta needs">○ Needs supplier · in hand ${hand}</div>`;
+      }
       return `<tr>
         <td class="mx-sticky">
           <div class="mx-name">${esc(c.flavorName)}</div>
-          <div class="series-sub">${esc(c.brand)} · ${esc(c.seriesLabel)}</div>
-          <div class="mx-hand">${hand}</div>
-          <div class="mx-step">
-            <span class="mx-step-lbl">ORD</span>
-            <button type="button" class="mx-btn" data-boxes-step="${c.id}" data-d="-1" aria-label="One box fewer">−</button>
-            <input class="mx-val" data-boxes="${c.id}" inputmode="numeric" autocomplete="off"
-                   value="${boxes || ''}" placeholder="0" aria-label="Boxes to order">
-            <button type="button" class="mx-btn" data-boxes-step="${c.id}" data-d="1" aria-label="One box more">+</button>
-          </div>
+          ${meta}
         </td>${cells}
       </tr>`;
     }).join('');
+    const missing = MATRIX_SUPPLIERS.filter(id => !cols.includes(id));
+    const footnote = missing.length
+      ? `<div class="mx-note">Not carried in ${esc(seriesLabel)}: ${missing.map(id => esc(supplierById.get(id).name)).join(' · ')}</div>`
+      : '';
     return `<div class="mx" data-mx="${esc(seriesKey)}">
       <div class="mx-head">
         <div class="mx-h-sticky">Product</div>
-        <div class="mx-h-scroll"><div class="mx-h-row">${headCells}</div></div>
+        <div class="mx-h-scroll"><div class="mx-h-row" style="width:${cols.length * colW}px">${headCells}</div></div>
       </div>
       <div class="mx-wrap" data-mx-wrap="${esc(seriesKey)}">
-        <table class="mx-table"><tbody>${rows}</tbody></table>
+        <table class="mx-table" style="width:${tableW}px"><tbody>${rows}</tbody></table>
       </div>
       <div class="mx-fade" aria-hidden="true"></div>
+      ${footnote}
     </div>`;
+  }
+
+  /* Fade hint: hide it when the wrap cannot scroll, or at max scroll — it
+     must not claim there is more content when there is none. */
+  function syncMxFade(w) {
+    const mx = w.closest('.mx');
+    if (!mx) return;
+    const max = w.scrollWidth - w.clientWidth;
+    mx.classList.toggle('no-fade', max <= 1 || w.scrollLeft >= max - 1);
   }
 
   /* ---------- verify summary rendering ---------- */
@@ -881,22 +971,32 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     if (hasItems) {
       // Shipping banner (a banner, never a modal): only when the order is
       // split across more than one supplier. Tapping it consolidates.
+      // One line now — the three-line wrapping is gone.
       if (sum.suppliersUsed > 1) {
         html.push(`<button type="button" class="banner-split" data-consolidate>
           <span class="banner-warn">⚠</span>
-          <span class="banner-text">Split across ${sum.suppliersUsed} suppliers. Consider consolidating to 1 to save on shipping.</span>
-          <span class="banner-act">Tap to consolidate ›</span>
+          <span class="banner-text">Split across ${sum.suppliersUsed} suppliers — tap to consolidate ›</span>
         </button>`);
       }
-      // Wholesale Summary card: per-supplier boxes + cost, then the total.
+      // Wholesale Summary card, folded by default (redesign, Dec 6): two
+      // lines + chevron, tap to expand to the full card. Nothing is deleted.
       const lines = sum.groups.map(g =>
         `${esc(g.sup.name)}: ${plural(g.boxes, 'box', 'boxes')} ($${g.cost.toFixed(2)})`).join(' · ');
-      html.push(`<div class="pbsum">
-        <div class="pbsum-title">Wholesale Summary</div>
-        <div class="pbsum-lines">${lines}</div>
-        ${sum.needsBoxes ? `<div class="pbsum-needs">Needs supplier: ${plural(sum.needsBoxes, 'box', 'boxes')} (no cost yet)</div>` : ''}
-        <div class="pbsum-total">Total: ${plural(sum.totalBoxes, 'box', 'boxes')} ($${sum.totalCost.toFixed(2)})${sum.needsBoxes ? ' — excludes unassigned boxes' : ''}</div>
-      </div>`);
+      const totalLine = `Total: ${plural(sum.totalBoxes, 'box', 'boxes')} ($${sum.totalCost.toFixed(2)})${sum.needsBoxes ? ` — ${plural(sum.needsBoxes, 'box', 'boxes')} need a supplier` : ''}`;
+      if (state.ui.summaryExpanded) {
+        html.push(`<div class="pbsum">
+          <button type="button" class="pbsum-title-btn" data-summary-toggle aria-expanded="true">Wholesale Summary ▴</button>
+          <div class="pbsum-lines">${lines}</div>
+          ${sum.needsBoxes ? `<div class="pbsum-needs">Needs supplier: ${plural(sum.needsBoxes, 'box', 'boxes')} (no cost yet)</div>` : ''}
+          <div class="pbsum-total">Total: ${plural(sum.totalBoxes, 'box', 'boxes')} ($${sum.totalCost.toFixed(2)})${sum.needsBoxes ? ' — excludes unassigned boxes' : ''}</div>
+        </div>`);
+      } else {
+        html.push(`<button type="button" class="pbsum pbsum-folded" data-summary-toggle aria-expanded="false">
+          <span class="pbsum-line1">${lines}</span>
+          <span class="pbsum-line2">${totalLine}</span>
+          <span class="pbsum-chev">▾</span>
+        </button>`);
+      }
       html.push(`<button type="button" class="linklike" data-verify-group>${mode === 'brand' ? 'Group by Wholesaler' : 'Group by Brand'}</button>`);
       // P1.9 — Clear/Reset order: two-step inline confirm (no modal). The
       // reset itself is clearOrderBoxes() below: boxes only, everything
@@ -904,6 +1004,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
       html.push(`<button type="button" class="linklike" data-clear-order>Clear order</button>`);
     }
 
+    let renderedBrand = false;
     if (mode === 'supplier') {
       // Group by Wholesaler: one section per assigned supplier (SUPPLIERS
       // order), Needs Supplier last. Always expanded — this is the order.
@@ -959,9 +1060,39 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
           }
         }
       }
-      for (const [brand, seriesMap] of tree) {
-        let toOrder = 0, boxes = 0;
+      // Redesign (Dec 6): Verify shows order lines only (ORD > 0) by
+      // default. Counted-only rows (in hand set, 0 boxes) stay in Count;
+      // the Show counted toggle reveals them in compact form. A series
+      // with no visible rows drops out of Verify entirely.
+      const showCounted = !!state.ui.showCounted;
+      let countedOnly = 0;
+      for (const [, seriesMap] of tree) {
         for (const n of seriesMap.values()) {
+          const before = n.items.length;
+          for (const c of n.items) {
+            const e = get(c.id);
+            if (!(e.boxes > 0) && e.inHand != null) countedOnly++;
+          }
+          n._countedOnly = before > 0 && n.items.every(c => !(get(c.id).boxes > 0));
+          n.items = n.items.filter(c => {
+            const b = get(c.id).boxes || 0;
+            return b > 0 || (showCounted && get(c.id).inHand != null);
+          });
+        }
+      }
+      if (countedOnly > 0) {
+        html.push(`<button type="button" class="linklike" data-show-counted>${showCounted ? 'Hide counted' : `Show counted (${countedOnly})`}</button>`);
+      }
+      for (const [brand, seriesMap] of tree) {
+        // Visible series: rows to show, or a truly empty series when
+        // "Show empty series" is on (a counted-only series is not empty —
+        // it is hidden, not shown with a "Nothing counted yet." lie).
+        const visible = [...seriesMap.values()].filter(n =>
+          n.items.length > 0 || (state.ui.showEmpty && !n._countedOnly));
+        if (!visible.length) continue;
+        renderedBrand = true;
+        let toOrder = 0, boxes = 0;
+        for (const n of visible) {
           for (const c of n.items) {
             const b = get(c.id).boxes || 0;
             if (b > 0) { toOrder++; boxes += b; }
@@ -982,7 +1113,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
           </button>`);
 
         if (bOpen) {
-          for (const n of seriesMap.values()) {
+          for (const n of visible) {
             const sKey = bKey + '/' + n.seriesLabel;
             const sOpen = state.ui.openKey === sKey;
             let sToOrder = 0, sBoxes = 0;
@@ -996,7 +1127,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
                 <span class="pbs-meta">${sToOrder} to order · ${plural(sBoxes, 'box', 'boxes')}</span>
                 <span class="pbv-chev">${sOpen ? '▾' : '▸'}</span>
               </button>
-              ${sOpen ? (n.items.length ? matrixTable(n.items, sKey) : '<div class="empty-note">Nothing counted yet.</div>') : ''}
+              ${sOpen ? (n.items.length ? matrixTable(n.items, sKey, n.seriesLabel) : '<div class="empty-note">Nothing counted yet.</div>') : ''}
             </div>`);
           }
         }
@@ -1004,6 +1135,9 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
       }
     }
 
+    if (!renderedBrand && !hasItems && mode === 'brand') {
+      html.push(`<div class="empty">Nothing to order yet.</div>`);
+    }
     root.innerHTML = html.join('') || `<div class="empty">Nothing to order yet.</div>`;
     // Restore matrix horizontal scroll + header sync after the re-render
     // (a re-render rebuilds the DOM, so scrollLeft would otherwise reset).
@@ -1012,6 +1146,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
       if (mxScroll[key]) w.scrollLeft = mxScroll[key];
       const row = w.closest('.mx') && w.closest('.mx').querySelector('.mx-h-row');
       if (row) row.style.transform = 'translateX(' + (-w.scrollLeft) + 'px)';
+      syncMxFade(w);
     });
   }
 
@@ -1026,8 +1161,11 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     });
     // Footer stays one line on mobile: items + boxes only. Units live in the
     // expanded view (verify rows show "= X units" and the per-line qty).
+    // Footer pill is one line now (redesign, Dec 6): at 360px the full
+    // "72 items · 74 boxes" wraps, so narrow screens show boxes only —
+    // the item count is still in the Verify summary.
     el.textContent = items
-      ? `${plural(items, 'item')} · ${plural(boxes, 'box', 'boxes')}`
+      ? (window.innerWidth < 380 ? `${plural(boxes, 'box', 'boxes')}` : `${plural(items, 'item')} · ${plural(boxes, 'box', 'boxes')}`)
       : 'Nothing to order';
   }
 
@@ -1066,6 +1204,7 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     const mx = w.closest('.mx');
     const row = mx && mx.querySelector('.mx-h-row');
     if (row) row.style.transform = 'translateX(' + (-w.scrollLeft) + 'px)';
+    syncMxFade(w);
   }, true);
 
   document.addEventListener('keydown', ev => {
@@ -1103,6 +1242,20 @@ td.mx-sticky{position:sticky;left:0;z-index:2;width:148px;box-shadow:4px 0 8px -
     const grpEl = ev.target.closest('[data-verify-group]');
     if (grpEl) {
       state.ui.verifyGroup = (state.ui.verifyGroup || 'brand') === 'brand' ? 'supplier' : 'brand';
+      emit();
+      return;
+    }
+
+    const scEl = ev.target.closest('[data-show-counted]');
+    if (scEl) {
+      state.ui.showCounted = !state.ui.showCounted;
+      emit();
+      return;
+    }
+
+    const sumEl = ev.target.closest('[data-summary-toggle]');
+    if (sumEl) {
+      state.ui.summaryExpanded = !state.ui.summaryExpanded;
       emit();
       return;
     }
@@ -1274,33 +1427,25 @@ function ago(ts) {
   return Math.floor(s / 86400) + 'd';
 }
 
+/* Count supplier affordance (redesign, Dec 6): NO seller detail while
+   counting. The chip is gone. What remains is a quiet 12px dim "Supplier ▾"
+   text link that opens the same Bottom Sheet, plus exception-only markers:
+   "No supplier" when nothing is priced (or the line is forced to none by
+   the consolidate banner), and "● LOW ≤n" when the best supplier is thin.
+   The ⚠ never appears here — freshness lives in Settings, price in Verify. */
 function supplierLine(id) {
-  // The chip shows the EFFECTIVE assignment (an override, if one is set);
-  // with no assignment it falls back to the best row for information (e.g.
-  // an OUT row still tells the user the stock state). If nothing exists at
-  // all, "No snapshot".
+  if (get(id).supplier === 'none') {
+    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip none">No supplier</span></button>`;
+  }
   const b = assignedSupplier(id) || bestSupplier(id);
-  // The chip is a BUTTON (▾): tapping it opens the supplier sheet for this
-  // item (same sheet Verify rows use). The button's hit area is 44px tall
-  // (see button.tschip-btn in the shell — negative margins keep the visual
-  // chip compact while the measured tap target stays 44px); the chip itself
-  // is the visual label inside it.
-  if (!b) return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip none">No snapshot ▾</span></button>`;
-  const cls = b.status === 'OUT' ? 'out' : b.status === 'LOW' ? 'low' : 'in';
-  const price = b.pricePerBox != null ? '$' + b.pricePerBox.toFixed(2) : '—';
-  // ⚠ means ONLY "snapshot older than 24h" — never a status warning. It now
-  // lives INSIDE the chip (brief), amber #D97706 — the first chromatic colour
-  // in the app, user-asked. The bare ⚠ was previously labelled "⚠ stale"
-  // because it was misread as attached to OUT; the amber colour is now the
-  // differentiator (check the screenshots — the OUT-chip contrast is weak).
-  const warn = b.stale ? '<span class="tswarn" title="Snapshot older than 24h">⚠</span>' : '';
-  const qty = b.status === 'LOW' && b.qty != null ? ` ≤${b.qty}` : '';
-  // LOW carries a ● dot, OUT a ○ dot, so they differ by shape, not just
-  // color (P0.6). IN has no dot — the solid black chip is its marker.
-  const label = b.status === 'LOW' ? `● LOW${qty}` : b.status === 'OUT' ? `○ OUT${qty}` : `${b.status}${qty}`;
-  return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip ${cls}">
-    ${warn}<b>${esc(b.supplier.name)}</b> ${label} · ${price} · ${ago(b.checkedAt)} ▾
-  </span></button>`;
+  if (!b || b.pricePerBox == null) {
+    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip none">No supplier</span></button>`;
+  }
+  if (b.status === 'LOW') {
+    const qty = b.qty != null ? ` ≤${b.qty}` : '';
+    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tschip lowmark">● LOW${qty}</span></button>`;
+  }
+  return `<button type="button" class="tssup-link" data-supplier-pick="${id}" aria-label="Choose supplier"><span class="tssup-txt">Supplier ▾</span></button>`;
 }
 
 function tileHTML(c, opts) {
@@ -1332,8 +1477,8 @@ function tileHTML(c, opts) {
   // always rendered — visibility:hidden at 0 units so the row height is
   // reserved. Hold is a visual state only: the ⚑ button (black when held)
   // + the tile's on-hold dimming. No more conditional pill lines.
-  // Dense inventory row (Variant B): info row on top (48px thumb, name/spec/
-  // chip, Hold button), the two steppers side by side in a full-width row
+  // Dense inventory row (Variant B): info row on top (56px thumb, name/spec/
+  // supplier-link, Hold button), the two steppers side by side in a full-width row
   // beneath. The hero card's stacked full-width steppers are gone.
   return `<div class="tile${boxes > 0 ? ' has-order' : ''}${hold ? ' on-hold' : ''}" data-tile="${c.id}">
     <div class="row-main">
@@ -1472,10 +1617,9 @@ function renderCount(root, opts) {
    card is the single source of truth for the tile's dynamic fields. The
    tile node itself is patched in place (never replaced), so scroll and
    focus/caret survive with no restore logic. The supplier chip is the one
-   exception: the card's chip.label omits the engine chip's "· {ago} ▾"
-   suffix and stale ⚠ span, so the chip button is re-rendered with the
-   engine's own supplierLine(id) — same state the card was computed from
-   (Kenna's 38/38 integration proves chipFor mirrors supplierLine).
+   exception: the card's chip data does not describe the new minimal
+   link/markers, so the affordance button is re-rendered with the
+   engine's own supplierLine(id) — same state the card was computed from.
    Falls back to the legacy node-replace path when the extension is absent
    or the card is null. Returns false when the tile is not in the Count
    grid — the caller then falls back to a full re-render. */
@@ -1514,7 +1658,7 @@ function updateTileEl(id) {
     holdBtn.textContent = card.hold ? '⚑ Held' : '⚑ Hold';
     holdBtn.setAttribute('aria-pressed', String(!!card.hold));
   }
-  // supplier chip: re-render from the engine (same state as the card).
+  // supplier affordance (link/marker): re-render from the engine (same state as the card).
   const chipBtn = old.querySelector('[data-supplier-pick="' + id + '"]');
   if (chipBtn) {
     const tmp = document.createElement('div');
@@ -2683,11 +2827,24 @@ document.addEventListener('click', ev => {
           return;
         }
         if (key.startsWith(bKey + '/')) {
-          // A series is open: leave it if it still shows a matrix.
+          // A series is open: leave it if it still shows a matrix. "Shows"
+          // means visible rows — order lines, or counted-only rows when
+          // Show counted is on. A series that only has counted rows while
+          // the toggle is off shows nothing, so it does not count.
           const label = key.slice((bKey + '/').length);
           const seriesMap = mx.get(brand);
           const node = seriesMap && seriesMap.get(label);
-          if (node && node.items.length > 0) return;
+          const repMap = tree.get(brand);
+          const repNode = repMap && repMap.get(label);
+          let visible = !!(repNode && repNode.toOrder > 0);
+          if (!visible && st.ui.showCounted && node) {
+            const items = PB.getState().items;
+            visible = node.items.some(c => {
+              const e = items[c.id];
+              return e && e.inHand != null && !(e.boxes > 0);
+            });
+          }
+          if (visible) return;
           // Stale series key: prefer a live series under the same brand.
           const live = firstLabelWithOrder(brand);
           if (live) { st.ui.openKey = bKey + '/' + live; return; }
