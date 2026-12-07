@@ -51,19 +51,31 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px s
 
 /* ===== main ===== */
 main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
-#search{width:100%;min-height:44px;border:1px solid var(--border);border-radius:999px;background:var(--surface);
-  padding:0 16px;font-size:15px;outline:none;-webkit-appearance:none;appearance:none}
-#search::placeholder{color:var(--dim)}
-#search:focus{border-color:#000}
+/* Count top — pinned: brand chips + breadcrumb + Low stock toggle stay put
+   below the app header on every Count view, so switching brands or lines
+   only swaps the list below. (Dec 7 board design: steady top, no jump.) */
+.count-top{position:sticky;top:var(--header-h,142px);z-index:15;background:var(--bg);margin:0 -12px;padding:0 12px}
 .pills{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .pills::-webkit-scrollbar{display:none}
 .pill{flex:0 0 auto;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--border);
   background:var(--surface);font-weight:700;white-space:nowrap;cursor:pointer}
 .pill.active{background:#000;color:#fff;border-color:#000}
 .filter-row{display:flex;gap:8px;margin-top:10px}
-#sort-sel{flex:1;min-width:0;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:0 10px}
-#only-order{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-weight:700;white-space:nowrap}
-#only-order[aria-pressed="true"]{background:#000;color:#fff;border-color:#000}
+.crumb-row{height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.crumbs{display:flex;flex-wrap:nowrap;align-items:center;gap:1px;font-size:12.5px;font-weight:700;color:#6b7280;min-width:0;overflow:hidden;white-space:nowrap}
+.crumbs button{border:0;background:transparent;padding:4px 1px;min-height:32px;font-weight:700;font-size:12.5px;color:#6b7280;white-space:nowrap;cursor:pointer}
+.crumbs .sep{color:#c4c7cc;font-weight:600}
+.crumbs .cur{color:#111;padding:4px 2px;overflow:hidden;text-overflow:ellipsis}
+.low-toggle{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:6px 0;min-height:44px;font-weight:700;font-size:12.5px;color:#111;white-space:nowrap;flex-shrink:0;cursor:pointer}
+.low-toggle .switch{width:42px;height:24px;border-radius:999px;background:#d1d5db;position:relative;flex-shrink:0;transition:background .15s}
+.low-toggle .switch::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .15s}
+.low-toggle[aria-checked="true"] .switch{background:#111}
+.low-toggle[aria-checked="true"] .switch::after{transform:translateX(18px)}
+/* View top (Wholesale / By Supplier / Settings / History): the same black
+   header tile + breadcrumb as Count — no centered logo or description. */
+.view-top{background:#000;color:#fff;border-radius:12px;padding:12px 16px;margin-top:12px}
+.view-top-title{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.view-top-meta{font-size:12.5px;color:#a3a3a3;margin-top:2px;font-weight:600}
 
 /* ===== count list: dense inventory rows (Medusa-style, single column) =====
    Variant B (chosen over the right-column variant): two 44px-tap steppers side
@@ -78,8 +90,44 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
 .tile{position:relative;display:flex;flex-direction:column;background:var(--surface);
   border:1px solid var(--border);border-radius:12px;padding:10px 12px;min-width:0;gap:8px;
   box-shadow:0 1px 3px rgba(0,0,0,0.04)}
-/* Compact tile (Dec 6): Count only — By Supplier rows keep the old tile. */
-#grid .tile{padding:4px 8px;gap:2px}
+/* Medusa-compact Count rows (Dec 7 board design): one fixed 76px row per
+   flavour — small photo left, name, ADD + on the right that swaps in place
+   for HAND and ORDER steppers side by side, inside the same row. The row
+   never grows. No supplier stock line on Count (supplier stock is not
+   shelf stock). Done rows sink greyed below the Done divider, same size.
+   Count only — By Supplier rows keep the old .tile. */
+#grid.count-rows{gap:0}
+#grid .tile.cnt-row{display:flex;flex-direction:row;align-items:center;gap:10px;height:76px;padding:6px 10px;background:#fff;border:none;border-bottom:1px solid #f0f0ee;border-radius:0;box-shadow:none;cursor:pointer;overflow:hidden}
+#grid .tile.cnt-row:first-child{border-top:1px solid #f0f0ee}
+#grid .tile.cnt-row.is-focused{box-shadow:none;background:#f7f7f5}
+#grid .tile.cnt-row.is-focused .thumb{width:42px;height:42px}
+#grid .tile.cnt-row.is-focused .flav-action{width:154px}
+#grid .tile.cnt-row.is-done{background:#f0f0ee}
+#grid .tile.cnt-row.is-done .thumb{filter:grayscale(1);opacity:.55}
+#grid .tile.cnt-row.is-done .name{color:#6b7280}
+#grid .tile.cnt-row .thumb{width:48px;height:48px}
+#grid .tile.cnt-row .tsinfo{flex:1;min-width:0}
+#grid .tile.cnt-row .name{font-size:15px;line-height:1.15;overflow-wrap:break-word}
+.cnt-meta{display:block;margin-top:2px;font-size:12px;line-height:1.3;color:#6b7280}
+.cnt-meta:empty{display:none}
+.cnt-meta.counted{color:#137333;font-weight:700}
+.flav-action{flex-shrink:0;width:104px;display:flex;align-items:center;justify-content:flex-end}
+.add-pill{display:flex;align-items:center;justify-content:space-between;width:100%;height:38px;border:1px solid #d9d9d6;background:#fff;color:#333;border-radius:7px;padding:0 12px;font-weight:700;font-size:13px;letter-spacing:.06em;min-height:38px;white-space:nowrap;cursor:pointer}
+.add-pill .add-plus{font-size:17px;font-weight:600;line-height:1}
+.add-pill.is-edit{justify-content:center;color:#6b7280}
+#grid .tile.cnt-row.is-done .add-pill{background:#f0f0ee;color:#6b7280}
+/* HAND and ORDER side by side in one straight line: HAND in one column,
+   ORDER in the next, label over its own stepper — never stacked. Both
+   columns fit inside the same fixed 76px flavour row. Minus stops at zero,
+   never deletes. */
+.stepper-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.stepper-col{display:grid;gap:3px;min-width:0}
+.stepper-col .step-label{font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;text-align:center}
+.stepper{display:flex;align-items:stretch;height:34px;border:1px solid #111;border-radius:7px;overflow:hidden;background:#fff}
+.stepper button{flex:1;min-width:0;height:34px;min-height:34px;border:0;background:#fff;color:#111;font-size:17px;font-weight:800;line-height:1;padding:0;cursor:pointer}
+.stepper button:disabled{color:#c4c7cc;cursor:default}
+.stepper .step-val{width:22px;flex-shrink:0;display:grid;place-items:center;font-size:14.5px;font-weight:800;color:#111;border-left:1px solid #eee;border-right:1px solid #eee}
+.done-divider{padding:8px 12px 6px;background:#fafafa;border-bottom:1px solid #f0f0ee;font-size:11px;letter-spacing:.08em;font-weight:800;color:#9aa0a6;text-transform:uppercase}
 /* Active row: subtle left-border highlight (not a thick outline). The black
    stepper fill on the ORD input stays the primary "has order" signal. */
 .tile.has-order{border-left:3px solid #000}
@@ -93,10 +141,6 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
    tile the controls go white with a border. The black ORD value box is
    untouched — the has-order rule outranks this one — and a held Hold
    button stays black (see the aria-pressed rule below). */
-.tile.is-focused .tsbtn{background:#fff;border:1px solid var(--border)}
-.tile.is-focused .tsval{background:#fff;border:1px solid var(--border)}
-.tile.is-focused .tshold{background:#fff;border:1px solid var(--border)}
-.tile.is-focused .tshold[aria-pressed="true"]{background:#000;color:#fff;border-color:#000}
 /* Compact tile (Dec 6): ~110px at 390px. Uniformity comes from the fixed
    heights, not from reserved slots — nothing reserves space for content
    that is not there:
@@ -123,7 +167,6 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
   object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--border);margin:0;flex-shrink:0}
 /* row-main — info row: 48px thumb left, text column, Hold button right. */
 .row-main{display:flex;align-items:flex-start;gap:10px;min-width:0;min-height:103px}
-#grid .row-main{align-items:center;gap:8px;min-height:56px}
 /* min-height:56px (not 0): if a thumbnail fails to load its <img> hides
    itself (onerror), and without this the row would collapse to the 44px
    Hold button — the tile would shrink mid-scroll and the focus-scroll
@@ -138,14 +181,10 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
    display:none at 0 units, so it reserves no space. At <=375px it wraps
    to a second line on counted tiles only (see the note above). */
 .row-controls{display:flex;flex-wrap:wrap;gap:8px}
-#grid .row-controls{gap:4px}
-.tsunits{flex:0 0 auto;align-self:center;font-size:12px;font-weight:600;color:var(--text);white-space:nowrap}
-.tsunits.zero{visibility:hidden}
-#grid .tsunits.zero{display:none}
 /* series header — sticky sub-header inside a brand group, collapsible, default
    expanded. Sticks below the app header: top comes from --header-h, measured
    in JS (the app header's height varies with the sent chip / safe area). */
-.series-header{position:sticky;top:var(--header-h,142px);z-index:10;display:flex;align-items:center;gap:8px;
+.series-header{position:sticky;top:var(--count-top-h,190px);z-index:10;display:flex;align-items:center;gap:8px;
   width:100%;min-height:44px;padding:6px 4px;background:var(--bg);border:none;text-align:left;cursor:pointer}
 .series-name{font-size:14px;font-weight:800;flex-shrink:0}
 .series-count{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--dim)}
@@ -170,6 +209,18 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
 .brand-card-name{display:block;font-size:16px;font-weight:800}
 .brand-card-meta{display:block;font-size:13px;color:var(--dim);margin-top:2px}
 .brand-card-chev{font-size:18px;color:var(--dim);flex-shrink:0}
+/* Continue / Start fresh (Dec 7 board design): resume where the count
+   stopped, or start over. Continue is the black tile; Start fresh is a
+   quiet row beneath it, with an in-page confirm before clearing. */
+.continue-card{background:#000;color:#fff;border-color:#000}
+.continue-card .brand-card-meta{color:#a3a3a3}
+.continue-card .brand-card-chev{color:#fff}
+.start-fresh-row{display:flex;justify-content:center;margin-top:4px}
+.start-fresh-btn{min-height:44px;padding:0 16px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-weight:700;color:var(--dim);cursor:pointer}
+.fresh-confirm{background:var(--surface);border:1px solid #000;border-radius:12px;padding:14px 16px;margin-top:4px}
+.fresh-confirm-title{font-size:15px;font-weight:800}
+.fresh-confirm-text{font-size:13px;color:var(--dim);margin-top:4px}
+.fresh-confirm-row{display:flex;gap:8px;margin-top:12px}
 
 /* ===== verify: shipping banner + wholesale summary =====
    The banner is a BANNER (a tappable card), never a modal. Its ⚠ is BLACK —
@@ -245,6 +296,16 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
   padding:0 16px calc(12px + env(safe-area-inset-bottom))}
 .footer-in{background:#FFFFFF;border-radius:999px;padding:6px 6px 6px 18px;
   box-shadow:0 4px 20px rgba(0,0,0,0.12);border:1px solid #E5E5E5;max-width:720px;margin:0 auto}
+.footer-in.count-mode{border-radius:18px;padding:12px 16px}
+/* Count cost bar (Dec 7 board design): flavours to order + estimated cost
+   at best prices, counted/in-hand below, Wholesale on the right. Two full
+   lines, wraps if needed — never truncated behind a button. Place order
+   lives in Verify, not on Count. */
+.foot-count{display:block;width:100%;background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;color:var(--text)}
+.foot-count .fc-main{display:block;font-size:14px;font-weight:800;line-height:1.3;overflow-wrap:break-word}
+.foot-count .fc-sub{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--dim)}
+.foot-count .fc-go{color:#000;white-space:nowrap}
+.foot-count-empty{font-size:13px;font-weight:700;color:var(--dim);padding:6px 0}
 .foot-row{display:flex;align-items:center;gap:10px}
 #pb-totals{flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 #place-order{flex:0 0 auto;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid #000;
@@ -267,10 +328,10 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
    tab the user was on. Monochrome only: status states differ by shape +
    shade, never hue. Amber #92400e is the stale warning on light surfaces
    (same darker shade as the sheet-row stale ⚠). */
-.page-head{display:flex;align-items:center;gap:8px;margin:4px 0 4px}
-.back-btn{flex:0 0 auto;min-height:44px;padding:0 14px;background:none;border:1px solid var(--border);
+.page-head{display:flex;align-items:center;gap:8px;margin:12px 0 4px;background:#000;color:#fff;border-radius:12px;padding:12px 16px}
+.back-btn{flex:0 0 auto;min-height:44px;padding:0 14px;background:#fff;color:#000;border:1px solid #fff;
   border-radius:999px;font-size:14px;font-weight:800;cursor:pointer}
-.page-title{flex:1;min-width:0;font-size:17px;font-weight:800;overflow-wrap:break-word}
+.page-title{flex:1;min-width:0;font-size:17px;font-weight:800;overflow-wrap:break-word;color:#fff}
 .fchip-row{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .fchip-row::-webkit-scrollbar{display:none}
 .fchip{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);
@@ -395,7 +456,6 @@ button.tssup-link .tssup-txt{text-decoration:underline;text-underline-offset:3px
    The label is a small prefix, not a row above — that row cost 13px per
    stepper and the dense row can't afford it. */
 .tsstep{flex:1 1 140px;min-width:0;display:flex;align-items:center;gap:4px}
-#grid .tsstep{flex:1 1 0;gap:2px}
 .tsstep-lbl{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
 .tsstep.primary .tsstep-lbl{color:var(--text)}
 /* Steppers: soft gray circles, no hard border (native app). The black fill on
@@ -405,7 +465,6 @@ button.tssup-link .tssup-txt{text-decoration:underline;text-underline-offset:3px
 .tsval{flex:1;min-width:0;height:44px;text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;
        background:#f9f9f9;color:var(--text);border:1px solid transparent;border-radius:8px;padding:0 4px;
        -webkit-appearance:none;appearance:none;outline:none}
-#grid .tsval{flex:1 1 30px;min-width:26px}
 .tsval:focus{border-color:#000;box-shadow:0 0 0 2px rgba(0,0,0,.15)}
 .tile.has-order .tsstep.primary .tsval{background:#000;color:#fff;border-color:#000}
 
@@ -569,16 +628,12 @@ td.mx-sticky{cursor:pointer}
 </header>
 <main>
   <section id="main-count">
-    <input id="search" type="search" placeholder="Search flavour, brand, series" aria-label="Search" autocomplete="off">
-    <div class="pills" id="brand-pills" role="group" aria-label="Brand filter"></div>
-    <div class="filter-row" id="filter-row">
-      <select id="sort-sel" aria-label="Sort">
-        <option value="default">Default order</option>
-        <option value="name">Name A–Z</option>
-        <option value="shelf-asc">In hand · low first</option>
-        <option value="shelf-desc">In hand · high first</option>
-      </select>
-      <button id="only-order" type="button" aria-pressed="false">To order only</button>
+    <div class="count-top" id="count-top">
+      <div class="pills" id="brand-pills" role="group" aria-label="Brand filter"></div>
+      <div class="crumb-row" id="count-crumb">
+        <nav class="crumbs" id="count-crumbs" aria-label="Breadcrumb"></nav>
+        <button type="button" class="low-toggle" id="low-only" role="switch" aria-checked="false"><span>Low stock only</span><span class="switch" aria-hidden="true"></span></button>
+      </div>
     </div>
     <div class="grid list-mode" id="grid"></div>
   </section>
@@ -588,6 +643,8 @@ td.mx-sticky{cursor:pointer}
     <div id="vlist"></div>
   </section>
   <section id="main-supplier" class="hidden">
+    <div class="view-top"><div class="view-top-title">By Supplier</div><div class="view-top-meta">One wholesaler at a time · prices and stock from the Dec 3 snapshot</div></div>
+    <div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">By Supplier</span></nav></div>
     <select id="sup-sel" aria-label="Choose wholesaler">
       <option value="aws" selected>AWS</option>
       <option value="xpress">Xpress</option>
@@ -598,6 +655,8 @@ td.mx-sticky{cursor:pointer}
     <div id="suplist"></div>
   </section>
   <section id="main-wholesale" class="hidden">
+    <div class="view-top"><div class="view-top-title">Wholesale</div><div class="view-top-meta">Prices from the Dec 3 snapshot · nothing moves on its own</div></div>
+    <div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">Wholesale</span></nav></div>
     <div id="ws-root"></div>
   </section>
   <section id="main-history" class="hidden">
@@ -612,11 +671,16 @@ td.mx-sticky{cursor:pointer}
 </main>
 <footer id="footer">
   <div id="undo-banner" class="hidden"><span id="undo-text"></span><button id="undo-btn" type="button">Undo</button><button id="undo-dismiss" type="button" aria-label="Dismiss">✕</button></div>
-  <div class="footer-in">
-    <div class="foot-row">
+  <div class="footer-in" id="footer-in">
+    <div class="foot-row" id="foot-verify">
       <span id="pb-totals">Nothing to order</span>
       <button id="place-order" type="button" disabled>Place order</button>
     </div>
+    <button type="button" class="foot-count hidden" id="foot-count">
+      <span class="fc-main"><span id="cs-order"></span> · <span id="cs-estimate"></span></span>
+      <span class="fc-sub"><span id="cs-counted"></span><span class="fc-go">Wholesale →</span></span>
+    </button>
+    <div class="foot-count-empty" id="foot-count-empty">Nothing to order</div>
   </div>
 </footer>
 <div id="supplier-sheet" class="hidden"></div>
@@ -750,40 +814,16 @@ td.mx-sticky{cursor:pointer}
     }
   }
 
-  /* Tap a tile body to focus it (Dec 6): highlight + smooth-scroll it into
-     the focus spot just below the sticky series header. Focus only — no
-     count, hold or supplier change. */
-  function scrollTileIntoFocus(id) {
-    const grid = document.getElementById('grid');
-    const tile = grid && grid.querySelector('[data-tile="' + Number(id) + '"]');
-    if (!tile) return;
-    const headerEl = document.querySelector('header');
-    const headerH = headerEl ? headerEl.offsetHeight : 142;
-    let seriesHeadH = 0;
-    let n = tile.previousElementSibling;
-    while (n) {
-      if (n.classList && n.classList.contains('series-header')) { seriesHeadH = n.offsetHeight; break; }
-      n = n.previousElementSibling;
-    }
-    const footerEl = document.getElementById('footer');
-    const footerH = footerEl ? footerEl.offsetHeight : 0;
-    const gap = 8;
-    const rect = tile.getBoundingClientRect();
-    const spotTop = headerH + seriesHeadH + gap;
-    // Already in the focus spot and fully clear of the footer: no jumpy scroll.
-    if (Math.abs(rect.top - spotTop) <= 2 && rect.bottom <= window.innerHeight - footerH - gap) return;
-    const tileTop = rect.top + window.scrollY;
-    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const y = Math.max(0, Math.min(tileTop - spotTop, maxY));
-    window.scrollTo({ top: y, behavior: 'smooth' });
-  }
-
+  /* Tap a Count row to focus it (Dec 7 board design): tapping the focused
+     row again deactivates it — a counted row then sinks as done. Tapping
+     another row moves focus. No scrolling: the top (header, brand chips,
+     breadcrumb) is pinned and the list below swaps in place, so the view
+     never jumps. */
   function focusTile(id) {
     id = Number(id);
     if (!byId.get(id)) return;
-    state.ui.focusedTile = id;
-    emit(); // re-render applies the highlight from state
-    scrollTileIntoFocus(id);
+    state.ui.focusedTile = (state.ui.focusedTile === id) ? null : id;
+    emit(); // re-render applies the focus + done sinking from state
   }
 
   /* ---------- persistence ---------- */
@@ -961,6 +1001,23 @@ td.mx-sticky{cursor:pointer}
     });
     scheduleSave(); emit();
     return n;
+  }
+
+  /* Start fresh (Dec 7 board design): clears the live shelf count —
+     in-hand, to-order boxes, holds and supplier overrides — in one pass,
+     one emit. Batches (sent-order history), flavour approvals and the
+     countedAt stamps are untouched; the History timeline drops the cleared
+     counts on its own (it only lists entries with a live count). */
+  function clearCounts() {
+    catalog.forEach(c => {
+      const e = state.items[c.id];
+      if (!e) return;
+      e.inHand = null; e.boxes = null; e.hold = false; e.supplier = null;
+      e.updatedAt = Date.now();
+    });
+    state.ui.focusedTile = null;
+    scheduleSave(); emit();
+    return true;
   }
 
   /* ---------- reporting ---------- */
@@ -1861,93 +1918,131 @@ function ago(ts) {
    0 cards have no supplier affordance at all. The ⚠ never appears here.
    The rule mirrors Kenna's card.exception (v1.5): boxes > 0 ?
    (assigned-with-price ? 'priced' : 'no-supplier') : null. */
-function supplierLine(id) {
-  const boxes = get(id).boxes || 0;
-  if (boxes <= 0) return '';
+/* Count row stock status (Dec 7 board design): the Low-stock-only toggle
+   filters on this. The effective supplier is the override, else the best
+   available (cheapest IN, else cheapest LOW). 'LOW' means the best source
+   is low. The row itself shows NO supplier stock line — supplier stock is
+   not shelf stock and does not belong on Count. */
+function stockStatus(id) {
   const a = assignedSupplier(id);
-  if (a && a.pricePerBox != null) {
-    return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="Supplier assigned — change supplier"><span class="tsexc ok">✓</span></button>`;
+  return a ? a.status : null;
+}
+function isLowStock(id) { return stockStatus(id) === 'LOW'; }
+
+/* "Counted" is the existing filled rule (inHand set — including an
+   explicit 0 — boxes set, or hold). A counted flavour that is not the
+   active row is done: it sinks greyed below the Done divider, same size,
+   in the order it was finished (countedAt). The active row always stays
+   in the top section with its steppers. */
+function rowFilled(c) {
+  const e = get(c.id);
+  return e.inHand != null || e.boxes != null || e.hold;
+}
+function isDoneRow(c) {
+  return rowFilled(c) && state.ui.focusedTile !== c.id;
+}
+function partitionDone(items) {
+  const active = [], done = [];
+  for (const c of items) (isDoneRow(c) ? done : active).push(c);
+  done.sort((a, b) => {
+    const at = id => (get(id).countedAt || get(id).updatedAt || 0);
+    return at(a.id) - at(b.id);
+  });
+  return { active, done };
+}
+function rowsHTML(items, sentMap) {
+  const { active, done } = partitionDone(items);
+  let html = active.map(c => tileHTML(c, { onOrderIndex: sentMap })).join('');
+  if (done.length) {
+    html += '<div class="done-divider">Done</div>'
+      + done.map(c => tileHTML(c, { onOrderIndex: sentMap })).join('');
   }
-  return `<button type="button" class="tschip-btn" data-supplier-pick="${id}" aria-label="No supplier — choose supplier"><span class="tsexc nosup">No supplier</span></button>`;
+  return html;
+}
+
+/* Count row action zone (Dec 7 board design): one action per row, swapping
+   in place inside the same fixed 76px row — ADD + when uncounted, the HAND
+   and ORDER steppers side by side in one straight line when active, EDIT
+   when counted (done). Pending flavours are locked: no action until an
+   admin approves them in Settings. Minus stops at zero, never deletes. */
+function actionKind(c) {
+  if (isPending(c.id)) return 'locked';
+  if (state.ui.focusedTile === c.id) return 'steppers';
+  if (rowFilled(c)) return 'edit';
+  return 'add';
+}
+function actionHTML(c) {
+  const kind = actionKind(c);
+  if (kind === 'locked') return '';
+  if (kind === 'steppers') {
+    const e = get(c.id);
+    const inn = e.inHand == null ? 0 : e.inHand;
+    const ord = e.boxes || 0;
+    return `<div class="stepper-pair">
+      <div class="stepper-col"><span class="step-label">Hand</span><div class="stepper">
+        <button type="button" data-inhand-step="${c.id}" data-d="-1" aria-label="One unit fewer — ${esc(c.flavorName)}"${inn <= 0 ? ' disabled' : ''}>−</button><span class="step-val" data-inhand-val="${c.id}">${inn}</span><button type="button" data-inhand-step="${c.id}" data-d="1" aria-label="One unit more — ${esc(c.flavorName)}">+</button>
+      </div></div>
+      <div class="stepper-col"><span class="step-label">Order</span><div class="stepper">
+        <button type="button" data-boxes-step="${c.id}" data-d="-1" aria-label="One box fewer — ${esc(c.flavorName)}"${ord <= 0 ? ' disabled' : ''}>−</button><span class="step-val" data-boxes-val="${c.id}">${ord}</span><button type="button" data-boxes-step="${c.id}" data-d="1" aria-label="One box more — ${esc(c.flavorName)}">+</button>
+      </div></div>
+    </div>`;
+  }
+  if (kind === 'edit') {
+    return `<button type="button" class="add-pill is-edit" data-count-add="${c.id}" aria-label="Edit count for ${esc(c.flavorName)}">EDIT</button>`;
+  }
+  return `<button type="button" class="add-pill" data-count-add="${c.id}" aria-label="Count ${esc(c.flavorName)}"><span>ADD</span><span class="add-plus" aria-hidden="true">+</span></button>`;
+}
+
+/* Count row meta line (Dec 7 board design): only two things ever show —
+   the done summary ("✓ Done · Hand N · Order M") and the pending badge.
+   No stock line, no per-item price. Sent-today wins over the done summary
+   when the row is shown with sent items visible. */
+function metaHTML(c, onOrder) {
+  if (isPending(c.id)) {
+    return { html: '<span class="pending-badge">New — awaiting approval</span>', cls: 'cnt-meta' };
+  }
+  if (onOrder) {
+    return { html: 'Sent today · ' + onOrder.boxes + ' box' + (onOrder.boxes === 1 ? '' : 'es'), cls: 'cnt-meta' };
+  }
+  if (rowFilled(c) && state.ui.focusedTile !== c.id) {
+    const e = get(c.id);
+    const inn = e.inHand == null ? 0 : e.inHand;
+    const ord = e.boxes || 0;
+    const held = (!e.inHand && !ord && e.hold) ? ' · Held' : '';
+    return { html: '✓ Done · Hand ' + inn + ' · Order ' + ord + held, cls: 'cnt-meta counted' };
+  }
+  return { html: '', cls: 'cnt-meta' };
 }
 
 function tileHTML(c, opts) {
   const e = get(c.id);
-  const bu = boxUnits(c.id);
   const boxes = e.boxes || 0;
-  const units = boxes * bu;
   const onOrder = opts.onOrderIndex.get(c.id);
   const hold = e.hold;
-
+  const pending = isPending(c.id);
+  const focused = state.ui.focusedTile === c.id;
+  const done = isDoneRow(c);
   const img = c.img
     ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" onerror="this.style.display='none'">`
     : `<div class="thumb" aria-hidden="true"></div>`;
-
-  const onOrderPill = onOrder
-    ? `Sent today · ${onOrder.boxes} box${onOrder.boxes === 1 ? '' : 'es'}` : '';
-  const lastText = e.lastOrderedAt
-    ? `Last ordered ${ago(e.lastOrderedAt)} ago` : '';
-  // Compact tile (Dec 6): the meta line renders ONLY when it has content
-  // (Sent-today wins, else Last-ordered) — no reserved empty line. It is
-  // appended to the sub line, so a tile with meta text may wrap its sub
-  // line; the tile only grows if the name is also two lines.
-  const metaLine = onOrderPill || lastText;
-
-  // Compact tile (Dec 6): the sub line carries brand · series only, plus a
-  // nicotine marker ONLY when it is not the standard 5% (639 of 699 are
-  // 5% — showing it on every tile is noise, but the 0% / Not-nicotine
-  // items must stay distinguishable). Puff count is dropped from the tile
-  // — it is already in the series label for every line except Fifty Bar,
-  // where it is uniformly 20,000. The "= N units" total shows beside the
-  // ORD stepper when boxes > 0 (it wraps to a second controls line on
-  // counted tiles at <=375px, where the row is too narrow — see above).
+  // Non-5% nicotine must stay distinguishable on the row (the 0% pods sit
+  // in the same series as the 5% ones): it rides on the name line now that
+  // the old brand · series sub line is gone.
   const nicRaw = (c.nicotineLevel || '').trim();
   const nic = nicRaw && nicRaw !== '5% (50mg)'
     ? ' · ' + esc(nicRaw.replace(' (0mg)', '')) : '';
-
-  // Pending approval (Dec 6 additions): visible in the list with a badge,
-  // but the count steppers, inputs and Hold are disabled — the item cannot
-  // be counted into an order until an admin approves it in Settings. The
-  // engine setters guard the same rule, so this is display + the first
-  // line of defence, not the only one.
-  const pending = isPending(c.id);
-  const dis = pending ? ' disabled aria-disabled="true"' : '';
-
-  // Compact tile (Dec 6, ~110px): info row on top (56px thumb, name,
-  // brand · series sub line, icon Hold button), the two steppers side by
-  // side in a full-width row beneath with "= N units" beside the ORD
-  // stepper when boxes > 0. Nothing reserves height for things that are
-  // not there: the pending badge, the meta line and the supplier chip only
-  // render when they apply, so the tile height is driven by the 56px thumb
-  // + the 44px controls row. Hold is a visual state only: the ⚑ button
-  // (black when held) + the tile's on-hold dimming.
-  return `<div class="tile${boxes > 0 ? ' has-order' : ''}${hold ? ' on-hold' : ''}${pending ? ' is-pending' : ''}${state.ui.focusedTile === c.id ? ' is-focused' : ''}" data-tile="${c.id}">
-    <div class="row-main">
-      ${img}
-      <div class="tsinfo">
-        <div class="name">${esc(c.flavorName)}</div>
-        <div class="series-sub">${esc(c.brand)} · ${esc(c.seriesLabel)}${nic}<span class="tsmeta">${supplierLine(c.id)}</span>${metaLine ? ' · ' + esc(metaLine) : ''}</div>
-        ${pending ? '<div class="pending-line"><span class="pending-badge">New — awaiting approval</span></div>' : ''}
-      </div>
-      <button type="button" class="tshold" data-hold="${c.id}" aria-pressed="${hold}" aria-label="${hold ? 'Held — tap to unhold' : 'Hold — tap to park this flavour'}"${dis}>⚑</button>
+  const meta = metaHTML(c, onOrder);
+  // Medusa-compact row (Dec 7 board design): one fixed 76px row — photo,
+  // name, action on the right. No supplier stock line (supplier stock is
+  // not shelf stock), no per-item price, no Hold button. The action swaps
+  // in place (ADD + ↔ HAND/ORDER steppers ↔ EDIT) so the row never grows.
+  return `<div class="tile cnt-row${boxes > 0 ? ' has-order' : ''}${hold ? ' on-hold' : ''}${pending ? ' is-pending' : ''}${focused ? ' is-focused' : ''}${done ? ' is-done' : ''}" data-tile="${c.id}">
+    ${img}
+    <div class="tsinfo">
+      <div class="name">${esc(c.flavorName)}${nic}</div>
+      <span class="${meta.cls}">${meta.html}</span>
     </div>
-    <div class="row-controls">
-      <div class="tsstep" role="group" aria-label="In hand (units)">
-        <span class="tsstep-lbl" title="Units in hand">IN</span>
-        <button type="button" class="tsbtn" data-inhand-step="${c.id}" data-d="-1" aria-label="One unit fewer"${dis}>−</button>
-        <input class="tsval" data-inhand="${c.id}" inputmode="numeric" autocomplete="off"
-               value="${e.inHand == null ? '' : e.inHand}" placeholder="0" aria-label="In hand units"${dis}>
-        <button type="button" class="tsbtn" data-inhand-step="${c.id}" data-d="1" aria-label="One unit more"${dis}>+</button>
-      </div>
-      <div class="tsstep primary" role="group" aria-label="Order (boxes)">
-        <span class="tsstep-lbl" title="Boxes to order · 1 box = ${bu} units">ORD</span>
-        <button type="button" class="tsbtn" data-boxes-step="${c.id}" data-d="-1" aria-label="One box fewer"${dis}>−</button>
-        <input class="tsval" data-boxes="${c.id}" inputmode="numeric" autocomplete="off"
-               value="${boxes || ''}" placeholder="0" aria-label="Boxes to order"${dis}>
-        <button type="button" class="tsbtn" data-boxes-step="${c.id}" data-d="1" aria-label="One box more"${dis}>+</button>
-      </div>
-      <span class="tsunits${units ? '' : ' zero'}" aria-hidden="${units ? 'false' : 'true'}">= ${units} unit${units === 1 ? '' : 's'}</span>
-    </div>
+    <div class="flav-action" data-kind="${actionKind(c)}">${actionHTML(c)}</div>
   </div>`;
 }
 
@@ -1996,6 +2091,11 @@ function renderCount(root, opts) {
   else if (sort === 'shelf-asc') list.sort((a, b) => (get(a.id).inHand || 0) - (get(b.id).inHand || 0));
   else if (sort === 'shelf-desc') list.sort((a, b) => (get(b.id).inHand || 0) - (get(a.id).inHand || 0));
 
+  // Low-stock-only (Dec 7 board design): one toggle on Count. A flavour is
+  // low when its effective supplier (override, else best available) is LOW.
+  const lowOnly = !!opts.lowOnly;
+  if (lowOnly) list = list.filter(c => isLowStock(c.id));
+
   // Brand selected → group by series under sticky collapsible headers
   // (default expanded; collapse state lives in state.ui.countCollapsed).
   // "All" stays a flat list — series headers without a brand would be noise.
@@ -2015,6 +2115,7 @@ function renderCount(root, opts) {
       groups = b ? b.series.map(s => ({
         key: brand + '|' + s.seriesLabel, label: s.seriesLabel,
         items: s.cards.map(cd => byId.get(cd.itemId)).filter(Boolean)
+          .filter(c => !lowOnly || isLowStock(c.id))
       })) : [];
     }
     if (!groups) {
@@ -2027,6 +2128,9 @@ function renderCount(root, opts) {
         g.items.push(c);
       }
     }
+    // A series with nothing visible (e.g. Low-stock-only filtered it all
+    // out) renders no header — an empty header with 0 items is noise.
+    groups = groups.filter(g => g.items.length > 0);
     html = groups.map(g => {
       const collapsed = !!(state.ui.countCollapsed && state.ui.countCollapsed[g.key]);
       const head = `<button type="button" class="series-header" data-series-toggle="${esc(g.key)}" aria-expanded="${!collapsed}">
@@ -2034,30 +2138,23 @@ function renderCount(root, opts) {
         <span class="series-count">${plural(g.items.length, 'item')}</span>
         <span class="series-chev">${collapsed ? '▸' : '▾'}</span>
       </button>`;
-      return head + (collapsed ? '' : g.items.map(c => tileHTML(c, { onOrderIndex: sentMap })).join(''));
+      return head + (collapsed ? '' : rowsHTML(g.items, sentMap));
     }).join('');
   } else {
-    html = list.map(c => tileHTML(c, { onOrderIndex: sentMap })).join('');
+    html = rowsHTML(list, sentMap);
   }
   root.innerHTML = html;
+  root.classList.toggle('count-rows', true);
   root.classList.toggle('list-mode', opts.layout === 'list');
 }
 
-/* P0.2 — targeted tile update: re-render ONE Count tile in place instead of
+/* P0.2 — targeted tile update: patch ONE Count row in place instead of
    rebuilding the whole list. The caller (wiring subscriber) decides when a
-   tap is tile-local; this only swaps the tile's own DOM node, so the page
-   scroll position never moves. Focus inside the tile is restored to the
-   matching control in the fresh tile (with caret for text inputs), so typing
-   a two-digit number keeps working. Returns false when the tile is not in
-   the Count grid (dashboard / filtered out) — the caller then falls back to
-   a full re-render. */
-/* v1.3 — targeted tile update via Kenna's PB.getCountCard(id): the fresh
-   card is the single source of truth for the tile's dynamic fields. The
-   tile node itself is patched in place (never replaced), so scroll and
-   focus/caret survive with no restore logic. The supplier exception status
-   is the one exception: it is re-rendered with the engine's own
-   supplierLine(id) — same state the card was computed from (and the same
-   rule as the card's exception field).
+   tap is tile-local; this only touches the row's own DOM nodes, so the page
+   scroll position never moves. The action zone is rebuilt only when its
+   kind changes (ADD + ↔ steppers ↔ EDIT) — a stepper tap never changes it
+   (the row stays active), so rapid taps keep hitting the same live
+   buttons; values and minus states are patched in place.
    Falls back to the legacy node-replace path when the extension is absent
    or the card is null. Returns false when the tile is not in the Count
    grid — the caller then falls back to a full re-render. */
@@ -2071,46 +2168,33 @@ function updateTileEl(id) {
   const card = (window.PB && typeof window.PB.getCountCard === 'function')
     ? window.PB.getCountCard(Number(id)) : null;
   if (!card) return updateTileElLegacy(id);
-  // IN / ORD inputs: assign only when the value actually differs, so a
-  // caret inside a focused input is never disturbed while typing.
-  const inInput = old.querySelector('[data-inhand="' + id + '"]');
-  const inVal = card.inHand == null ? '' : String(card.inHand);
-  if (inInput && inInput.value !== inVal) inInput.value = inVal;
-  const ordInput = old.querySelector('[data-boxes="' + id + '"]');
-  const ordVal = card.boxes ? String(card.boxes) : '';
-  if (ordInput && ordInput.value !== ordVal) ordInput.value = ordVal;
-  // "= N units" line (always rendered; .zero hides it at 0 units).
-  const unitsEl = old.querySelector('.tsunits');
-  if (unitsEl) {
-    const u = card.units || 0;
-    const txt = '= ' + u + ' unit' + (u === 1 ? '' : 's');
-    if (unitsEl.textContent !== txt) unitsEl.textContent = txt;
-    unitsEl.classList.toggle('zero', !u);
-    unitsEl.setAttribute('aria-hidden', String(!u));
+  // Action zone kind follows focus + counted state.
+  const zone = old.querySelector('.flav-action');
+  const wantKind = actionKind(c);
+  if (zone && zone.dataset.kind !== wantKind) {
+    zone.dataset.kind = wantKind;
+    zone.innerHTML = actionHTML(c);
   }
-  // filled / hold styling + hold button.
+  // Stepper values + minus states (only present on the active row).
+  const inVal = old.querySelector('[data-inhand-val="' + id + '"]');
+  if (inVal) inVal.textContent = String(card.inHand == null ? 0 : card.inHand);
+  const ordVal = old.querySelector('[data-boxes-val="' + id + '"]');
+  if (ordVal) ordVal.textContent = String(card.boxes || 0);
+  const inMinus = old.querySelector('[data-inhand-step="' + id + '"][data-d="-1"]');
+  if (inMinus) inMinus.disabled = (card.inHand || 0) <= 0;
+  const ordMinus = old.querySelector('[data-boxes-step="' + id + '"][data-d="-1"]');
+  if (ordMinus) ordMinus.disabled = (card.boxes || 0) <= 0;
+  // Meta line + row state.
+  const meta = old.querySelector('.cnt-meta');
+  if (meta) {
+    const m = metaHTML(c, onOrderIndex().get(Number(id)));
+    meta.innerHTML = m.html;
+    meta.className = m.cls;
+  }
   old.classList.toggle('has-order', (card.boxes || 0) > 0);
   old.classList.toggle('on-hold', !!card.hold);
   old.classList.toggle('is-focused', state.ui.focusedTile === Number(id));
-  const holdBtn = old.querySelector('[data-hold="' + id + '"]');
-  if (holdBtn) {
-    holdBtn.textContent = '⚑';
-    holdBtn.setAttribute('aria-pressed', String(!!card.hold));
-    holdBtn.setAttribute('aria-label', card.hold ? 'Held — tap to unhold' : 'Hold — tap to park this flavour');
-  }
-  // supplier exception status: re-render from the engine (same state as the
-  // card). The affordance can appear (ORD 0 → >0), change, or disappear
-  // (ORD >0 → 0), so handle all three transitions — a stale button must
-  // never survive a patch, and a new one must appear without a full render.
-  const chipBtn = old.querySelector('[data-supplier-pick="' + id + '"]');
-  const tmp = document.createElement('div');
-  tmp.innerHTML = supplierLine(Number(id));
-  const fresh = tmp.firstElementChild;
-  if (fresh && chipBtn) chipBtn.replaceWith(fresh);
-  else if (fresh && !chipBtn) {
-    const metaEl = old.querySelector('.tsmeta');
-    if (metaEl) metaEl.appendChild(fresh);
-  } else if (!fresh && chipBtn) chipBtn.remove();
+  old.classList.toggle('is-done', isDoneRow(c));
   return true;
 }
 
@@ -2209,10 +2293,16 @@ document.addEventListener('click', ev => {
     return;
   }
 
+  /* ADD + / EDIT pill on a Count row: focus that row (its steppers swap in
+     place). The pill is a button, so the tile-body check below would skip
+     it — it needs its own handler. */
+  const ca = ev.target.closest('[data-count-add]');
+  if (ca) { focusTile(Number(ca.getAttribute('data-count-add'))); return; }
+
   /* Tap a Count tile body to focus it (Dec 6, YouTube-row focus): the
-     steppers, inputs, Hold, supplier chip and series headers are handled
-     above or are controls, so reaching here means a tap on the tile body
-     itself — name, photo, spec text or empty space. Focus only. */
+     steppers and series headers are handled above or are controls, so
+     reaching here means a tap on the tile body itself — name, photo or
+     empty space. Focus only (tap again to deactivate). */
   const tileEl = ev.target.closest('[data-tile]');
   if (tileEl) {
     const grid = document.getElementById('grid');
@@ -2233,7 +2323,7 @@ document.addEventListener('click', ev => {
     getState: () => state,
     SUPPLIERS, supplierById, setSnapshot, snapshotFor, bestSupplier,
     assignedSupplier, setSupplierOverride, consolidateSuppliers,
-    renderCount, toggleHold, updateTile: updateTileEl, clearOrder: clearOrderBoxes,
+    renderCount, toggleHold, updateTile: updateTileEl, clearOrder: clearOrderBoxes, clearCounts,
     reconcileFocus,
     isPending, getPendingItems, approveItem, removeItem, isUncountable, isArchived, getCountEvents,
     _snapshot: () => snapshot,
@@ -2347,7 +2437,7 @@ document.addEventListener('click', ev => {
  *     supplier cell assigns it AND auto-adds 1 box when ORD is 0, so the
  *     line appears in Verify totals. Pass { autoBox: false } (or use
  *     selectSupplier) to assign without touching qty.
- *  3. chipFor() now mirrors engine supplierLine(): the chip shows the
+ *  3. chipFor() now mirrors the former engine supplierLine() logic: the chip shows the
  *     effective supplier (assigned, else best row — an OUT row still
  *     informs), "No snapshot" when no supplier row exists, LOW shown as
  *     "● LOW ≤qty", plus assigned/needsSupplier/stale/checkedAt fields.
@@ -2458,7 +2548,7 @@ document.addEventListener('click', ev => {
   }
   function allOffers(c) { return PB.SUPPLIERS.map(function (s) { return offerRow(c, s); }); }
 
-  /* Mirrors engine supplierLine(): effective = assigned, else best row. */
+  /* Mirrors the former engine supplierLine() logic: effective = assigned, else best row. */
   function chipFor(c) {
     var assigned = PB.assignedSupplier(c.id);
     var best = typeof PB.bestSupplier === "function" ? PB.bestSupplier(c.id) : null;
@@ -3864,7 +3954,18 @@ document.addEventListener('click', ev => {
   // brand's list, series headers) | 'all' (flat 611 list). The dashboard is
   // the first screen; the pills and the ← Brands back bar move between views.
   let countView = 'dashboard';
-  let viewBeforeSearch = null;
+  /* Low-stock-only toggle (Dec 7 board design): one toggle on Count, reset
+     when the view changes (the board resets it per line). */
+  let lowOnly = false;
+  function resetLowOnly() {
+    if (!lowOnly) return;
+    lowOnly = false;
+    const b = $('low-only');
+    if (b) b.setAttribute('aria-checked', 'false');
+  }
+  /* Start-fresh confirm state (Dec 7 board design): the dashboard shows an
+     in-page confirm before clearing the count. */
+  let confirmingFresh = false;
   const DASHBOARD_ORDER = ['Foger', 'Geek Bar', 'Lost Mary', 'Fifty Bar'];
   const esc = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -3902,7 +4003,8 @@ document.addEventListener('click', ev => {
   pillsEl.addEventListener('click', ev => {
     const back = ev.target.closest('[data-back-brands]');
     if (back) {
-      countView = 'dashboard'; currentBrand = null; viewBeforeSearch = null;
+      countView = 'dashboard'; currentBrand = null;
+      resetLowOnly();
       renderPills();
       rerenderAll();
       window.scrollTo(0, 0);
@@ -3911,14 +4013,46 @@ document.addEventListener('click', ev => {
     const pill = ev.target.closest('[data-brand]');
     if (!pill) return;
     const v = pill.getAttribute('data-brand');
-    viewBeforeSearch = null;
+    resetLowOnly();
     if (v === '') { countView = 'all'; currentBrand = null; }
     else { countView = 'brand'; currentBrand = v; }
     renderPills();
     rerenderAll();
+    window.scrollTo(0, 0);
   });
 
   /* ---------- brand dashboard (Count first screen) ---------- */
+  /* Where he left off: the most recently counted line (newest count
+     event), with how many flavours are counted in it. */
+  function continueTarget() {
+    if (typeof PB.getCountEvents !== 'function') return null;
+    const evs = PB.getCountEvents();
+    if (!evs.length) return null;
+    const first = evs[0];
+    const n = evs.filter(e => e.brand === first.brand && e.seriesLabel === first.seriesLabel).length;
+    return { brand: first.brand, seriesLabel: first.seriesLabel, n };
+  }
+  function continueCardHTML() {
+    const t = continueTarget();
+    if (!t) return '';
+    return `<button type="button" class="brand-card continue-card" data-continue="${esc(t.brand)}" data-continue-series="${esc(t.seriesLabel)}">
+      <span class="brand-card-text">
+        <span class="brand-card-name">Continue — ${esc(t.seriesLabel)}</span>
+        <span class="brand-card-meta">${t.n} flavour${t.n === 1 ? '' : 's'} counted in ${esc(t.brand)}</span>
+      </span>
+      <span class="brand-card-chev">›</span>
+    </button>`;
+  }
+  function freshConfirmHTML() {
+    return `<div class="fresh-confirm" role="group" aria-label="Start fresh count">
+      <div class="fresh-confirm-title">Start fresh?</div>
+      <div class="fresh-confirm-text">Clears in-hand, to-order and holds. History and approvals stay.</div>
+      <div class="fresh-confirm-row">
+        <button type="button" class="adv-btn" data-fresh-confirm>Clear my count</button>
+        <button type="button" class="adv-btn ghost" data-fresh-cancel>Keep counting</button>
+      </div>
+    </div>`;
+  }
   function renderDashboard() {
     // Kenna extension: brand stats (same filled rule as brandProgress).
     const prog = (typeof PB.getBrandStats === 'function') ? PB.getBrandStats() : PB.brandProgress();
@@ -3942,14 +4076,52 @@ document.addEventListener('click', ev => {
       </span>
       <span class="brand-card-chev">›</span>
     </button>`;
-    countRoot.innerHTML = cards + allCard;
+    const freshHTML = confirmingFresh ? freshConfirmHTML()
+      : `<div class="start-fresh-row"><button type="button" class="start-fresh-btn" data-start-fresh>Start fresh</button></div>`;
+    countRoot.innerHTML = continueCardHTML() + cards + allCard + freshHTML;
+    countRoot.classList.remove('count-rows');
     countRoot.classList.toggle('list-mode', currentLayout === 'list');
   }
   countRoot.addEventListener('click', ev => {
+    const cont = ev.target.closest('[data-continue]');
+    if (cont) {
+      const brand = cont.getAttribute('data-continue');
+      const series = cont.getAttribute('data-continue-series');
+      // Drop straight into the line he left: open the brand with the
+      // sibling series collapsed, so his line is the one expanded.
+      const st = PB.getState();
+      st.ui.countCollapsed = st.ui.countCollapsed || {};
+      const stats = (typeof PB.getBrandStats === 'function') ? PB.getBrandStats() : [];
+      const b = stats.find(x => x.brand === brand);
+      if (b) {
+        b.series.forEach(sr => {
+          const key = brand + '|' + sr.seriesLabel;
+          if (sr.seriesLabel === series) delete st.ui.countCollapsed[key];
+          else st.ui.countCollapsed[key] = true;
+        });
+      }
+      countView = 'brand'; currentBrand = brand;
+      resetLowOnly();
+      renderPills();
+      rerenderAll();
+      window.scrollTo(0, 0);
+      return;
+    }
+    const fresh = ev.target.closest('[data-start-fresh]');
+    if (fresh) { confirmingFresh = true; renderDashboard(); return; }
+    const freshYes = ev.target.closest('[data-fresh-confirm]');
+    if (freshYes) {
+      confirmingFresh = false;
+      if (typeof PB.clearCounts === 'function') PB.clearCounts();
+      showToast('Fresh count started — history and approvals kept.');
+      return;
+    }
+    const freshNo = ev.target.closest('[data-fresh-cancel]');
+    if (freshNo) { confirmingFresh = false; renderDashboard(); return; }
     const card = ev.target.closest('[data-brand-card]');
     if (!card) return;
     const v = card.getAttribute('data-brand-card');
-    viewBeforeSearch = null;
+    resetLowOnly();
     if (v === '__all__') { countView = 'all'; currentBrand = null; }
     else { countView = 'brand'; currentBrand = v; }
     renderPills();
@@ -3957,23 +4129,35 @@ document.addEventListener('click', ev => {
     window.scrollTo(0, 0);
   });
   function updateFilterRow() {
-    // Sort + To-order-only apply to lists, not to the dashboard.
-    $('filter-row').classList.toggle('hidden', countView === 'dashboard');
+    // Breadcrumb + Low stock toggle (Dec 7 board design): the crumb row is
+    // the pinned top of every Count view. The toggle only applies to lists.
+    updateCrumbs();
+  }
+  function updateCrumbs() {
+    const crumbs = $('count-crumbs');
+    if (!crumbs) return;
+    const lowBtn = $('low-only');
+    if (countView === 'dashboard') {
+      crumbs.innerHTML = '<span class="cur">Count</span>';
+      if (lowBtn) lowBtn.classList.add('hidden');
+    } else if (countView === 'brand') {
+      crumbs.innerHTML = '<button type="button" data-crumb="home">Count</button><span class="sep">›</span><span class="cur">' + esc(currentBrand || '') + '</span>';
+      if (lowBtn) lowBtn.classList.remove('hidden');
+    } else {
+      crumbs.innerHTML = '<button type="button" data-crumb="home">Count</button><span class="sep">›</span><span class="cur">All items</span>';
+      if (lowBtn) lowBtn.classList.remove('hidden');
+    }
   }
 
   function readFilters() {
-    // Kenna extension: dashboard search bypass via PB.searchCatalog()
-    // (tokenised match, Brand -> Series -> Flavour order). ids drives
-    // renderCount's list; empty query -> no ids (normal list path).
-    const q = $('search') ? $('search').value.trim() : '';
-    const ids = (q && typeof PB.searchCatalog === 'function')
-      ? PB.searchCatalog(q).map(cd => cd.itemId) : null;
+    // No search on Count (Dec 7 board design): category-only navigation.
+    // No sort, no to-order-only — the single Low stock toggle is the only
+    // Count filter, and it lives in the crumb row.
     return {
-      search: q,
-      ids,
       brand: countView === 'brand' ? currentBrand : null,
-      sort: $('sort-sel') ? $('sort-sel').value : 'default',
-      onlyOrder: $('only-order') ? $('only-order').getAttribute('aria-pressed') === 'true' : false,
+      sort: 'default',
+      onlyOrder: false,
+      lowOnly,
       layout: currentLayout,
       showSent
     };
@@ -3983,7 +4167,14 @@ document.addEventListener('click', ev => {
      height (it varies with the sent chip / safe area) into --header-h. */
   function syncHeaderH() {
     const h = document.querySelector('header');
-    if (h) document.documentElement.style.setProperty('--header-h', h.offsetHeight + 'px');
+    const hH = h ? h.offsetHeight : 0;
+    if (h) document.documentElement.style.setProperty('--header-h', hH + 'px');
+    // Series headers stick below the pinned Count top (header + brand chips
+    // + breadcrumb), so measure that too — it grows when the pills row
+    // appears in list views and shrinks back on the dashboard.
+    const ct = document.getElementById('count-top');
+    const ctH = ct ? ct.offsetHeight : 0;
+    document.documentElement.style.setProperty('--count-top-h', (hH + ctH) + 'px');
   }
 
   /* Focus-preserving re-render: typing a two-digit number must not lose the
@@ -4057,16 +4248,53 @@ document.addEventListener('click', ev => {
      Totals measures the ticked Wholesale selection, empty until he ticks
      there, so it cannot price a fresh count.) Count rows stay
      quantities-only; no per-item price appears anywhere here. */
+  /* Units in hand across the catalogue (for the Count cost bar's second
+     line). In-hand is shelf stock, so on-order lines count too. */
+  function inHandTotal() {
+    let n = 0;
+    PB.catalog.forEach(c => { const e = PB.get(c.id); if (e.inHand) n += e.inHand; });
+    return n;
+  }
+
+  /* ---------- Count cost bar ----------
+     Bottom summary on Count: flavours to order + estimated cost, tap to
+     decide suppliers in Wholesale. The figure comes from PB.getTotals():
+     orderItems (countable flavours with boxes, on-order excluded) and
+     estCost — the per-line best (assigned) price, Dec 3 snapshot — so it
+     works on partial counts: whatever is counted so far. (getWholesale-
+     Totals measures the ticked Wholesale selection, empty until he ticks
+     there, so it cannot price a fresh count.) Count rows stay
+     quantities-only; no per-item price appears anywhere here.
+     The bar is two full lines in its own footer row — never truncated.
+     Place order lives in Verify; it is not shown on Count. */
   function updateCountSummary() {
-    if (currentTab !== 'count') { totalsEl.classList.remove('tappable'); totalsEl.removeAttribute('role'); totalsEl.removeAttribute('aria-label'); return; }
+    const footVerify = $('foot-verify');
+    const footCount = $('foot-count');
+    const footEmpty = $('foot-count-empty');
+    const footerIn = $('footer-in');
+    if (!footVerify || !footCount) return;
+    if (currentTab !== 'count') {
+      footVerify.classList.remove('hidden');
+      footCount.classList.add('hidden');
+      if (footEmpty) footEmpty.classList.add('hidden');
+      if (footerIn) footerIn.classList.remove('count-mode');
+      return;
+    }
+    footVerify.classList.add('hidden');
+    if (footerIn) footerIn.classList.add('count-mode');
     const t = (typeof PB.getTotals === 'function') ? PB.getTotals() : null;
-    if (!t || !t.orderItems) { totalsEl.classList.remove('tappable'); totalsEl.removeAttribute('role'); totalsEl.removeAttribute('aria-label'); return; }
-    const costPart = t.estCost > 0 ? `~${t.estCostLabel} estimated` : 'no prices yet';
+    if (!t || !t.orderItems) {
+      footCount.classList.add('hidden');
+      if (footEmpty) footEmpty.classList.remove('hidden');
+      return;
+    }
+    if (footEmpty) footEmpty.classList.add('hidden');
+    footCount.classList.remove('hidden');
+    const costPart = t.estCost > 0 ? `Estimated ${t.estCostLabel} · best prices` : 'no prices yet';
     const noPrice = (t.needsSupplierItems && t.needsSupplierItems < t.orderItems) ? ` · ${t.needsSupplierItems} no price yet` : '';
-    totalsEl.textContent = `${t.orderItems} flavour${t.orderItems === 1 ? '' : 's'} to order · ${costPart}${noPrice} ›`;
-    totalsEl.classList.add('tappable');
-    totalsEl.setAttribute('role', 'button');
-    totalsEl.setAttribute('aria-label', 'Decide suppliers in Wholesale');
+    $('cs-order').textContent = `${t.orderItems} flavour${t.orderItems === 1 ? '' : 's'} to order`;
+    $('cs-estimate').textContent = costPart + noPrice;
+    $('cs-counted').textContent = `${t.filledItems} counted · ${inHandTotal()} in hand`;
   }
 
   function updateShowEmptyBtn() {
@@ -4182,32 +4410,29 @@ document.addEventListener('click', ev => {
   $('tab-verify').addEventListener('click', () => showTab('verify'));
   $('tab-supplier').addEventListener('click', () => showTab('supplier'));
   $('tab-wholesale').addEventListener('click', () => showTab('wholesale'));
-  // Count cost handoff: tap the footer summary to decide suppliers in Wholesale.
-  totalsEl.addEventListener('click', () => {
+  // Count cost bar: tap the footer summary to decide suppliers in Wholesale.
+  $('foot-count').addEventListener('click', () => {
     if (currentTab !== 'count') return;
     const t = (typeof PB.getTotals === 'function') ? PB.getTotals() : null;
     if (t && t.orderItems > 0) showTab('wholesale');
   });
 
-  /* ---------- filters ----------
-     Searching from the dashboard opens the flat list (a query has nothing to
-     filter on a card screen); clearing the query returns to the view the
-     search started from. Searching inside a brand stays in that brand. */
-  $('search').addEventListener('input', () => {
-    const q = $('search').value.trim();
-    if (q && countView === 'dashboard' && viewBeforeSearch === null) {
-      viewBeforeSearch = 'dashboard'; countView = 'all';
-    } else if (!q && viewBeforeSearch !== null) {
-      countView = viewBeforeSearch; viewBeforeSearch = null;
-    }
+  // Low-stock-only toggle (Dec 7 board design): the single Count filter.
+  $('low-only').addEventListener('click', () => {
+    lowOnly = !lowOnly;
+    $('low-only').setAttribute('aria-checked', String(lowOnly));
+    PB.renderCount(countRoot, readFilters());
+  });
+
+  // Breadcrumb: "Count" goes back to the brand dashboard.
+  $('count-crumbs').addEventListener('click', ev => {
+    const home = ev.target.closest('[data-crumb="home"]');
+    if (!home) return;
+    countView = 'dashboard'; currentBrand = null;
+    resetLowOnly();
     renderPills();
     rerenderAll();
-  });
-  $('sort-sel').addEventListener('change', () => PB.renderCount(countRoot, readFilters()));
-  $('only-order').addEventListener('click', () => {
-    const b = $('only-order');
-    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
-    PB.renderCount(countRoot, readFilters());
+    window.scrollTo(0, 0);
   });
 
   /* ---------- sent chip: toggles showing sent items in the Count list ---------- */
@@ -5252,7 +5477,7 @@ document.addEventListener('click', ev => {
       const label = s === 'all' ? `All (${counts.all})` : `${STATUS_LABEL[s]} (${counts[s]})`;
       return `<button type="button" class="fchip${histFilter === s ? ' active' : ''}" data-hist-filter="${s}">${label}</button>`;
     }).join('');
-    let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">History</span></div>`
+    let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">History</span></div><div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">History</span></nav></div>`
       + `<div class="rev-title">Timeline</div>`
       + `<p class="verify-note">Counts, flavour approvals, wholesale saves and sends — newest first, with who and when.</p>`
       + renderTimelineHTML()
@@ -5329,7 +5554,7 @@ document.addEventListener('click', ev => {
   function renderSettings() {
     const root = $('settings-root');
     const fresh = (typeof PB.getSupplierFreshness === 'function') ? PB.getSupplierFreshness() : null;
-    let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">Settings</span></div>`;
+    let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">Settings</span></div><div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">Settings</span></nav></div>`;
     html += renderReviewSection();
     html += renderDemoSection();
     if (!fresh) {
