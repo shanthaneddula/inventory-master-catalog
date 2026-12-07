@@ -1,5 +1,29 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.10 (2026-12-07) — Count finish-line: checked-zero + cost-bar data.
+ * Folds in Buddy's preview-only changes (quiet:true batching in bulk
+ * setters + wholesale audit overlay, PB.getWholesaleAudit) so the
+ * committed extension is the single source of truth.
+ * A flavour is "done" when both counts are decided (inHand and boxes
+ * both set, 0 counts); "checkedZero" is done at 0 in hand + 0 to order
+ * (shelf checked, need none) so Buddy can grey it out as finished with
+ * EDIT to reopen. PB.markChecked(id) finishes a flavour by writing
+ * explicit 0 for any undecided count; PB.clearCount(id) reopens it
+ * (both back to null). Cards/groups/stats/totals gain done +
+ * checkedZero + needsCheck/partial fields; PB.getCountProgress() and
+ * PB.getNextToCount() back Buddy's Continue button (partial first).
+ * PB.getCostBarData() prices every ordered flavour at its OWN best
+ * selectable price (never a per-line sample), labels unpriced flavours
+ * ("Estimated $X · best prices · N unpriced"), and speaks boxes, not
+ * units — the three data fixes from Kenna's cost-bar review. Verify
+ * items gain done/checkedZero so checked-zero rows can collapse.
+ * Snapshot honesty for mixed check dates: snapshotInfo gains
+ * oldestSnapshotAt/rangeLabel/supplierDates, the banner reads
+ * "checked Dec 3–6 · oldest N days old", and not-found cells label
+ * their own supplier's date. Verify decisions gain assignedByReddy
+ * / suggestedSupplierId / assignmentState so a best-price
+ * suggestion is never rendered as Reddy's assignment.
+ * Additive over v1.9; filled/progress semantics unchanged.
  * v1.9 (2026-12-07) — Wholesale manual selection per Reddy's rule: NO
  * automatic split. Reddy ticks lines into each supplier's order
  * (PB.setWholesaleTick / tickWholesaleGroup), sees per-supplier
@@ -102,6 +126,13 @@
   function subtitle(c) { return c.brand + " · " + (c.seriesLabel || c.series || ""); }
   function filledOf(e) { return e.inHand != null || e.boxes != null || !!e.hold; }
   function countedOf(e) { return e.inHand != null || (e.boxes || 0) > 0; } // engine matrixReport row rule
+  /* v1.10 finish-line semantics: "done" = both counts decided (explicit
+     0 counts as decided; null = undecided). "checkedZero" = done at
+     0 in hand + 0 to order — the shelf was checked and nothing is
+     needed, so the row can finish/grey out instead of looking
+     untouched forever. filled (progress) is unchanged. */
+  function doneOf(e) { return e.inHand != null && e.boxes != null; }
+  function checkedZeroOf(e) { return e.inHand === 0 && e.boxes === 0; }
   function statusDisplay(status, qty) {
     if (status === "LOW") return "● LOW" + (qty != null ? " ≤" + qty : "");
     return status;
@@ -129,12 +160,46 @@
     }
     var checkedLabel = at == null ? "Not checked yet" : "Checked " + shortDate(at);
     var isStale = fr.suppliers.some(function (s) { return s.isStale; });
+    /* v1.10 mixed-date honesty: suppliers are not always checked on
+       the same day (live Dec 7 build: Ludicrous Dec 6, others Dec 3).
+       A single "checked Dec 6" banner overstates the Dec 3 data, so
+       the banner carries the range and the OLDEST age, and cells can
+       label "Not found" with their own supplier's date. */
+    var oldestAt = null, supplierDates = {};
+    fr.suppliers.forEach(function (s) {
+      if (s.checkedAt != null) {
+        supplierDates[s.supplierId] = shortDate(s.checkedAt);
+        if (oldestAt == null || s.checkedAt < oldestAt) oldestAt = s.checkedAt;
+      }
+    });
+    var oldestAgeDays = null;
+    if (oldestAt != null) {
+      var oa = new Date(oldestAt), ob = new Date();
+      oldestAgeDays = Math.max(0, Math.round(
+        (new Date(ob.getFullYear(), ob.getMonth(), ob.getDate())
+        - new Date(oa.getFullYear(), oa.getMonth(), oa.getDate())) / 86400000));
+    }
+    var mixedDates = oldestAt != null && at != null && shortDate(oldestAt) !== shortDate(at);
+    var rangeEnd = "";
+    if (mixedDates) {
+      var dOld = new Date(oldestAt), dNew = new Date(at);
+      rangeEnd = (dOld.getMonth() === dNew.getMonth() && dOld.getFullYear() === dNew.getFullYear())
+        ? String(dNew.getDate()) : shortDate(at);
+    }
+    var rangeLabel = at == null ? "Not checked yet"
+      : mixedDates ? "Checked " + shortDate(oldestAt) + "–" + rangeEnd
+      : checkedLabel;
     var banner = at == null ? "No supplier check on file yet"
-      : "Supplier data checked " + shortDate(at) + (ageDays > 0
-        ? " · " + ageDays + (ageDays === 1 ? " day" : " days") + " old — prices and stock may have changed"
-        : " · today");
+      : "Supplier data " + (mixedDates
+          ? "checked " + shortDate(oldestAt) + "–" + rangeEnd
+            + " · oldest " + oldestAgeDays + (oldestAgeDays === 1 ? " day" : " days") + " old — prices and stock may have changed"
+          : "checked " + shortDate(at) + (ageDays > 0
+            ? " · " + ageDays + (ageDays === 1 ? " day" : " days") + " old — prices and stock may have changed"
+            : " · today"));
     return {
       snapshotAt: at, snapshotAtLabel: fr.snapshotAtLabel,
+      oldestSnapshotAt: oldestAt, oldestAgeDays: oldestAgeDays,
+      mixedDates: mixedDates, rangeLabel: rangeLabel, supplierDates: supplierDates,
       checkedLabel: checkedLabel, shortDate: shortDate(at),
       ageDays: ageDays, isStale: isStale, banner: banner
     };
@@ -294,8 +359,8 @@
                        frozenInHand: e.inHand, frozenBoxes: e.boxes || 0 };
     approvalAudit(o, id, "archived", opts.by, opts.reason);
     saveApprovals(o);
-    if (typeof PB.setBoxes === "function") PB.setBoxes(id, 0);
-    if (typeof PB.setInHand === "function") PB.setInHand(id, null);
+    if (typeof PB.setBoxes === "function") PB.setBoxes(id, 0, { quiet: true });
+    if (typeof PB.setInHand === "function") PB.setInHand(id, null, { quiet: true });
     return { ok: true, state: "archived" };
   };
   PB.restoreItem = function (itemId, opts) {
@@ -307,8 +372,8 @@
       delete o.archived[id];
       approvalAudit(o, id, "restored", opts.by, opts.note);
       saveApprovals(o);
-      if (typeof PB.setInHand === "function" && rec.frozenInHand != null) PB.setInHand(id, rec.frozenInHand);
-      if (typeof PB.setBoxes === "function" && rec.frozenBoxes) PB.setBoxes(id, rec.frozenBoxes);
+      if (typeof PB.setInHand === "function" && rec.frozenInHand != null) PB.setInHand(id, rec.frozenInHand, { quiet: true });
+      if (typeof PB.setBoxes === "function" && rec.frozenBoxes) PB.setBoxes(id, rec.frozenBoxes, { quiet: true });
       return { ok: true, state: "approved" };
     }
     if (o.rejected[id]) return { ok: false, error: "rejected flavours need engine restore support (removedIds) — ask Buddy to add un-remove" };
@@ -326,6 +391,11 @@
       series: c.series, seriesLabel: c.seriesLabel, subtitle: subtitle(c),
       img: c.img || "", inHand: e.inHand, boxes: boxes, ord: boxes, units: PB.units(c.id),
       hold: !!e.hold, filled: filledOf(e), counted: countedOf(e),
+      /* v1.10: done = both counts decided; checkedZero = finished at
+         0/0; needsCheck = untouched; partial = started, not finished.
+         Buddy greys done rows (EDIT reopens via PB.clearCount). */
+      done: doneOf(e), checkedZero: checkedZeroOf(e),
+      needsCheck: !filledOf(e), partial: filledOf(e) && !doneOf(e),
       /* v1.8 approval gating: pending flavours stay visible but locked
          (countable:false); archived/rejected are excluded upstream. */
       approvalState: approvalStateOf(c.id), countable: isCountable(c.id),
@@ -360,24 +430,27 @@
     var map = {}, order = [];
     PB.catalog.forEach(function (c) {
       var b = map[c.brand];
-      if (!b) { b = map[c.brand] = { brand: c.brand, total: 0, filled: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; order.push(c.brand); }
+      if (!b) { b = map[c.brand] = { brand: c.brand, total: 0, filled: 0, done: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; order.push(c.brand); }
       var s = b.seriesMap[c.series];
-      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, total: 0, filled: 0, pending: 0 }; b.seriesOrder.push(c.series); }
+      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, total: 0, filled: 0, done: 0, pending: 0 }; b.seriesOrder.push(c.series); }
       if (!isCountable(c.id)) { b.pending++; s.pending++; return; }
       b.total++;
-      var f = filledOf(PB.get(c.id));
+      var e0 = PB.get(c.id);
+      var f = filledOf(e0);
       if (f) b.filled++;
+      if (doneOf(e0)) b.done++;
       s.total++;
       if (f) s.filled++;
+      if (doneOf(e0)) s.done++;
     });
     return order.sort().map(function (k) {
       var b = map[k];
-      return { brand: b.brand, total: b.total, filled: b.filled, pending: b.pending,
+      return { brand: b.brand, total: b.total, filled: b.filled, done: b.done, pending: b.pending,
                catalogTotal: b.total + b.pending,
                label: b.filled + " of " + b.total + " filled",
                series: b.seriesOrder.map(function (sk) {
                  var s = b.seriesMap[sk];
-                 return { series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, pending: s.pending,
+                 return { series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, done: s.done, pending: s.pending,
                           label: s.filled + " of " + s.total + " filled" };
                }) };
     });
@@ -408,6 +481,9 @@
       if (filter.query && !matches(c, filter.query)) return;
       if (filter.onlyOrder && !(PB.get(c.id).boxes > 0)) return;
       if (filter.onlyFilled && !filledOf(PB.get(c.id))) return;
+      if (filter.onlyDone && !doneOf(PB.get(c.id))) return;
+      if (filter.onlyUnchecked && filledOf(PB.get(c.id))) return;
+      if (filter.onlyRemaining && doneOf(PB.get(c.id))) return;
       out.push(c);
     });
     var oo = onOrderMap();
@@ -437,31 +513,36 @@
      sort order within each series. */
   PB.getCountGroups = function (filter) {
     var cards = PB.getCountCards(filter);
-    var brandMap = {}, brandOrder = [], filledItems = 0, countableItems = 0, pendingItems = 0;
+    var brandMap = {}, brandOrder = [], filledItems = 0, doneItems = 0, checkedZeroItems = 0, countableItems = 0, pendingItems = 0;
     cards.forEach(function (card) {
       var b = brandMap[card.brand];
-      if (!b) { b = brandMap[card.brand] = { brand: card.brand, total: 0, filled: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
+      if (!b) { b = brandMap[card.brand] = { brand: card.brand, total: 0, filled: 0, done: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
       var s = b.seriesMap[card.series];
-      if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, total: 0, filled: 0, pending: 0, cards: [] }; b.seriesOrder.push(card.series); }
+      if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, total: 0, filled: 0, done: 0, pending: 0, cards: [] }; b.seriesOrder.push(card.series); }
       if (card.countable) { b.total++; s.total++; countableItems++; }
       else { b.pending++; s.pending++; pendingItems++; }
       if (card.filled) { b.filled++; s.filled++; filledItems++; }
+      if (card.done) { b.done++; s.done++; doneItems++; }
+      if (card.checkedZero) checkedZeroItems++;
       s.cards.push(card);
     });
     return {
       totalItems: countableItems,
       pendingItems: pendingItems,
       filledItems: filledItems,
+      doneItems: doneItems,
+      checkedZeroItems: checkedZeroItems,
       label: filledItems + " of " + countableItems + " filled",
+      doneLabel: doneItems + " of " + countableItems + " finished",
       brands: brandOrder.sort().map(function (k) {
         var b = brandMap[k];
         return {
-          brand: b.brand, total: b.total, filled: b.filled, pending: b.pending,
+          brand: b.brand, total: b.total, filled: b.filled, done: b.done, pending: b.pending,
           label: b.filled + " of " + b.total + " filled",
           series: b.seriesOrder.map(function (sk) {
             var s = b.seriesMap[sk];
             return {
-              series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, pending: s.pending,
+              series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, done: s.done, pending: s.pending,
               label: s.filled + " of " + s.total + " filled", cards: s.cards
             };
           })
@@ -508,7 +589,9 @@
           checkedAt: o.checkedAt != null ? o.checkedAt : null,
           snapshotState: o.carried ? "found" : "not-found",
           snapshotLabel: o.carried ? snap.checkedLabel
-            : (snap.snapshotAt != null ? "Not found " + snap.shortDate : "Not checked yet"),
+            : (snap.snapshotAt != null
+              ? "Not found " + ((snap.supplierDates && snap.supplierDates[o.supplierId]) || snap.shortDate)
+              : "Not checked yet"),
           active: isAssigned,
           disabled: !o.selectable, // OUT / not carried / no price: grayed, not tappable
           isBest: isBest,
@@ -530,6 +613,14 @@
       var savingsPerBox = (assignedOffer && best && assignedOffer.pricePerBox != null)
         ? Math.round((assignedOffer.pricePerBox - best.pricePerBox) * 100) / 100 : 0;
       var priority = card.boxes <= 0 ? 3 : blockerReason ? 0 : savingsPerBox > 0 ? 1 : 2;
+      /* v1.10: distinguish Reddy's assignment from the engine's
+         best-price suggestion. assignedSupplier falls back to best
+         (override:false), so a Verify header that totals
+         assignedSupplierId silently auto-assigns — Reddy's rule is
+         that he decides. UI must render suggested-best as a
+         suggestion, never as his assignment or an order. */
+      var assignedNow = PB.assignedSupplier(card.itemId);
+      var assignedByReddy = !!(assignedNow && assignedNow.override);
       var decision = {
         priority: priority,
         needsDecision: priority === 0 || priority === 1,
@@ -537,6 +628,10 @@
         blockerLabel: blockerLabelFor(blockerReason, snap),
         bestSupplierId: best ? best.supplierId : null,
         assignedSupplierId: card.chosenSupplierId || null,
+        assignedByReddy: assignedByReddy,
+        suggestedSupplierId: assignedByReddy ? null : (best ? best.supplierId : null),
+        assignmentState: assignedByReddy ? "reddy-assigned"
+          : best ? "suggested-best" : "none",
         savingsPerBox: savingsPerBox,
         savingsTotal: Math.round(savingsPerBox * card.boxes * 100) / 100
       };
@@ -544,6 +639,7 @@
       var item = {
         itemId: card.itemId, flavorName: card.flavorName, subtitle: card.subtitle,
         inHand: card.inHand, boxes: card.boxes, ord: card.boxes, units: card.units, filled: card.filled,
+        done: card.done, checkedZero: card.checkedZero,
         onOrder: card.onOrder,
         chosenSupplierId: card.chosenSupplierId, chosenSupplier: card.chosenSupplierId, cells: cells,
         decision: decision
@@ -698,13 +794,15 @@
     var summary = PB.getApprovalSummary();
     var t = { totalItems: summary.countable, catalogTotal: summary.catalogTotal,
               pendingItems: summary.pending, archivedItems: summary.archived,
-              filledItems: 0, orderItems: 0, orderUnits: 0,
+              filledItems: 0, doneItems: 0, checkedZeroItems: 0, orderItems: 0, orderUnits: 0,
               estCost: 0, needsSupplierItems: 0, bySupplier: {} };
     PB.SUPPLIERS.forEach(function (s) { t.bySupplier[s.id] = { items: 0, boxes: 0, units: 0, estCost: 0, estCostLabel: "$0" }; });
     PB.catalog.forEach(function (c) {
       if (!isCountable(c.id)) return; /* v1.8: pending/archived never totalled */
       var e = PB.get(c.id);
       if (filledOf(e)) t.filledItems++;
+      if (doneOf(e)) t.doneItems++;
+      if (checkedZeroOf(e)) t.checkedZeroItems++;
       var boxes = e.boxes || 0;
       if (boxes <= 0 || oo.has(Number(c.id))) return;
       t.orderItems++;
@@ -726,6 +824,112 @@
     t.estCost = Math.round(t.estCost * 100) / 100;
     t.estCostLabel = money(t.estCost);
     return t;
+  };
+
+  /* ============ v1.10: Count finish-line (checked-zero + cost bar) ============
+     Reddy's shelf flow needs a flavour at 0 in hand + 0 to order to be
+     finishable ("checked, need none") instead of looking untouched.
+     The engine already stores explicit 0 (setInHand(0)/setBoxes(0) are
+     non-null, so filled/progress count them); what was missing is a
+     finish gesture + done semantics for the UI. markChecked writes
+     explicit 0 for any undecided count (a flavour with inHand 5 and
+     undecided ORD finishes at 5/0, not checked-zero); clearCount is
+     the EDIT/reopen path back to undecided. Both refuse non-countable
+     (pending/archived/rejected) flavours. */
+  PB.markChecked = function (itemId) {
+    var id = Number(itemId);
+    if (!isCountable(id)) return { ok: false, error: "flavour not countable (pending/archived)" };
+    var e = PB.get(id);
+    if (e.inHand == null) PB.setInHand(id, 0);
+    if (PB.get(id).boxes == null) PB.setBoxes(id, 0, { quiet: true });
+    return { ok: true, card: PB.getCountCard(id) };
+  };
+  PB.clearCount = function (itemId) {
+    var id = Number(itemId);
+    if (!isCountable(id)) return { ok: false, error: "flavour not countable (pending/archived)" };
+    PB.setInHand(id, null, { quiet: true });
+    PB.setBoxes(id, null);
+    return { ok: true, card: PB.getCountCard(id) };
+  };
+  /* Progress for headers + Buddy's Continue button: done counts both
+     decisions; next is the first partial flavour (started, unfinished)
+     in catalog order, else the first untouched one. Optional filter
+     {brand, series} scopes the walk. */
+  PB.getCountProgress = function (filter) {
+    filter = filter || {};
+    var cards = PB.getCountCards(filter).filter(function (cd) { return cd.countable; });
+    var p = { total: cards.length, filled: 0, done: 0, checkedZero: 0, partial: 0,
+              remaining: 0, nextItemId: null };
+    var firstPartial = null, firstUntouched = null;
+    cards.forEach(function (cd) {
+      if (cd.filled) p.filled++;
+      if (cd.done) p.done++;
+      if (cd.checkedZero) p.checkedZero++;
+      if (cd.partial) { p.partial++; if (firstPartial == null) firstPartial = cd.itemId; }
+      if (cd.needsCheck && firstUntouched == null) firstUntouched = cd.itemId;
+    });
+    p.remaining = p.total - p.done;
+    p.nextItemId = firstPartial != null ? firstPartial : firstUntouched;
+    p.label = p.filled + " of " + p.total + " filled";
+    p.doneLabel = p.done + " of " + p.total + " finished";
+    return p;
+  };
+  PB.getNextToCount = function (filter) {
+    var p = PB.getCountProgress(filter);
+    return p.nextItemId == null ? null : PB.getCountCard(p.nextItemId);
+  };
+  /* Cost-bar data (Buddy's sticky Count bar): every ordered flavour is
+     priced at its OWN best selectable price — never a per-line sample
+     price — and flavours with no priced in-stock offer are counted as
+     unpriced so the estimate never reads complete when it is not.
+     Quantities are boxes (PB boxes), never units. visible mirrors
+     Buddy's rule: the bar appears once anything is counted. */
+  function bestOfferFor(c) {
+    var best = null;
+    allOffers(c).forEach(function (o) {
+      if (o.selectable && o.pricePerBox != null && (best == null || o.pricePerBox < best.pricePerBox)) best = o;
+    });
+    return best;
+  }
+  PB.getCostBarData = function () {
+    var oo = onOrderMap();
+    var d = { visible: false, countedItems: 0, doneItems: 0, checkedZeroItems: 0,
+              inHandUnits: 0, orderFlavors: 0, orderBoxes: 0, orderUnits: 0,
+              estCostBest: 0, estCostAssigned: 0, unpricedFlavors: 0, unpricedBoxes: 0,
+              lines: [] };
+    PB.catalog.forEach(function (c) {
+      if (!isCountable(c.id)) return;
+      var e = PB.get(c.id);
+      if (filledOf(e)) d.countedItems++;
+      if (doneOf(e)) d.doneItems++;
+      if (checkedZeroOf(e)) d.checkedZeroItems++;
+      d.inHandUnits += e.inHand || 0;
+      var boxes = e.boxes || 0;
+      if (boxes <= 0 || oo.has(Number(c.id))) return;
+      var best = bestOfferFor(c);
+      var assigned = PB.assignedSupplier(c.id);
+      var assignedPrice = assigned && assigned.pricePerBox != null ? assigned.pricePerBox : null;
+      d.orderFlavors++;
+      d.orderBoxes += boxes;
+      d.orderUnits += PB.units(c.id);
+      if (best) d.estCostBest += best.pricePerBox * boxes;
+      else { d.unpricedFlavors++; d.unpricedBoxes += boxes; }
+      if (assignedPrice != null) d.estCostAssigned += assignedPrice * boxes;
+      d.lines.push({ itemId: c.id, flavorName: c.flavorName, boxes: boxes,
+                     bestSupplierId: best ? best.supplierId : null,
+                     bestPricePerBox: best ? best.pricePerBox : null,
+                     assignedSupplierId: assigned ? assigned.supplier.id : null,
+                     assignedPricePerBox: assignedPrice,
+                     unpriced: !best });
+    });
+    d.estCostBest = Math.round(d.estCostBest * 100) / 100;
+    d.estCostAssigned = Math.round(d.estCostAssigned * 100) / 100;
+    d.visible = d.countedItems > 0;
+    d.orderBoxesLabel = d.orderBoxes + (d.orderBoxes === 1 ? " box" : " boxes");
+    d.estCostBestLabel = "Estimated " + money(d.estCostBest) + " · best prices"
+      + (d.unpricedFlavors > 0 ? " · " + d.unpricedFlavors + " unpriced" : "");
+    d.estCostAssignedLabel = money(d.estCostAssigned);
+    return d;
   };
 
   /* Compatibility aliases for the pb-data.js handoff names. */
@@ -902,7 +1106,7 @@
     var rec = store.orders[orderId];
     if (!rec || (rec.status !== "saved" && rec.status !== "placed")) return false;
     rec.lines.forEach(function (l) {
-      PB.setBoxes(l.itemId, l.boxes);
+      PB.setBoxes(l.itemId, l.boxes, { quiet: true });
       if (l.supplierId) PB.setSupplierOverride(l.itemId, l.supplierId);
     });
     return true;
@@ -938,7 +1142,7 @@
       if (next === "received" && opts.addToInHand && opts.receivedLines) {
         opts.receivedLines.forEach(function (rl) {
           var cur = PB.get(rl.itemId).inHand || 0;
-          PB.setInHand(rl.itemId, cur + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId));
+          PB.setInHand(rl.itemId, cur + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId), { quiet: true });
         });
       }
       return { ok: true, order: shapeBatch(batch, meta) };
@@ -957,11 +1161,11 @@
         scopedBefore = {};
         PB.catalog.forEach(function (c) { var b = PB.get(c.id).boxes || 0; if (b > 0) scopedBefore[c.id] = b; });
         rec.lines.forEach(function (l) { scopedSent[l.itemId] = l.boxes; });
-        PB.catalog.forEach(function (c) { if (scopedBefore[c.id]) PB.setBoxes(c.id, 0); });
+        PB.catalog.forEach(function (c) { if (scopedBefore[c.id]) PB.setBoxes(c.id, 0, { quiet: true }); });
       }
       /* Apply draft lines, then send through the engine so batches/on-order stay consistent. */
       rec.lines.forEach(function (l) {
-        PB.setBoxes(l.itemId, l.boxes);
+        PB.setBoxes(l.itemId, l.boxes, { quiet: true });
         if (l.supplierId) PB.setSupplierOverride(l.itemId, l.supplierId);
       });
       var newBatch = PB.placeOrder({ type: "all" }, function (c) {
@@ -971,12 +1175,12 @@
       if (scopedBefore) {
         Object.keys(scopedBefore).forEach(function (id) {
           var remain = scopedBefore[id] - (scopedSent[id] || 0);
-          if (remain > 0) PB.setBoxes(Number(id), remain);
+          if (remain > 0) PB.setBoxes(Number(id), remain, { quiet: true });
         });
       }
       if (!newBatch) return { ok: false, error: "nothing to send" };
       rec.batchId = newBatch.id;
-      rec.sentAt = newBatch.placedAt;
+      rec.sentAt = newBatch.placedAt; /* A saved Wholesale draft sent later is still a wholesale send (Buddy). */ if (rec.supplierScoped) wholesaleAudit("wholesale-send", rec.supplierId, rec.lines, { by: "Reddy", approver: "Reddy", orderId: newBatch.id, draftId: rec.id, note: "Wholesale draft sent · " + supById(rec.supplierId).name });
     }
     if (next === "placed") rec.placedAt = Date.now();
     if (next === "received") {
@@ -990,7 +1194,7 @@
     if (next === "received" && opts.addToInHand && opts.receivedLines) {
       opts.receivedLines.forEach(function (rl) {
         var cur2 = PB.get(rl.itemId).inHand || 0;
-        PB.setInHand(rl.itemId, cur2 + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId));
+        PB.setInHand(rl.itemId, cur2 + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId), { quiet: true });
       });
     }
     return { ok: true, order: shapeDraft(rec) };
@@ -1174,6 +1378,45 @@
      opts: {brand, onlyInStock (default true), onlyNeeded} — onlyNeeded
      keeps rows with ORD > 0 (his counted needs) for a needs-first pass;
      default browse shows all in-stock so he can add on sight. */
+/* ---------- Wholesale audit ----------
+     Same storage pattern as the approval audit: a localStorage overlay
+     holding entries, each with who/when. Every wholesale draft save and
+     every wholesale send writes one entry per supplier — maker + approver
+     (both Reddy: only Reddy approves), supplier, lines, boxes, units,
+     cost. Survives reload; read via PB.getWholesaleAudit(). */
+  var WHOLESALE_AUDIT_KEY = "puffbuddy.wholesale.audit.v1";
+  function loadWholesaleAudit() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(WHOLESALE_AUDIT_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.entries) return o;
+    } catch (e) {}
+    return { entries: [] };
+  }
+  function saveWholesaleAudit(o) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(WHOLESALE_AUDIT_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function wholesaleAudit(action, supplierId, lines, opts) {
+    opts = opts || {};
+    var t = totalsOf(lines || []);
+    var o = loadWholesaleAudit();
+    o.entries.push({
+      action: action, supplierId: supplierId, supplierName: supById(supplierId).name,
+      lines: (lines || []).length, boxes: t.totalBoxes, units: t.totalUnits,
+      cost: t.totalCost, costLabel: t.totalCostLabel,
+      by: opts.by || "Reddy", approver: opts.approver || "Reddy",
+      at: Date.now(), orderId: opts.orderId || null, draftId: opts.draftId || null,
+      note: opts.note || ""
+    });
+    if (o.entries.length > 200) o.entries = o.entries.slice(o.entries.length - 200);
+    saveWholesaleAudit(o);
+  }
+  PB.getWholesaleAudit = function (supplierId) {
+    var a = loadWholesaleAudit().entries.slice();
+    if (supplierId != null) a = a.filter(function (e) { return e.supplierId === supplierId; });
+    return a.sort(function (x, y) { return y.at - x.at; });
+  };
+
   PB.getWholesaleSupplierView = function (supplierId, opts) {
     opts = opts || {};
     var sup = supById(supplierId);
@@ -1331,7 +1574,7 @@
                   createdAt: Date.now(), lines: lines, audit: [],
                   supplierScoped: true, supplierId: sid };
       auditPush(rec, null, "saved", "Wholesale selection saved for " + supById(sid).name);
-      store.orders[id] = rec;
+      store.orders[id] = rec; /* Wholesale audit: maker + approver Reddy (Buddy). */ wholesaleAudit("wholesale-save", sid, lines, { by: "Reddy", approver: "Reddy", draftId: id, note: rec.label });
       made.push(shapeDraft(rec));
     });
     saveOrders(store);
@@ -1352,9 +1595,9 @@
     }
     var before = {};
     PB.catalog.forEach(function (c) { var b = PB.get(c.id).boxes || 0; if (b > 0) before[c.id] = b; });
-    PB.catalog.forEach(function (c) { if (before[c.id]) PB.setBoxes(c.id, 0); });
+    PB.catalog.forEach(function (c) { if (before[c.id]) PB.setBoxes(c.id, 0, { quiet: true }); });
     lines.forEach(function (l) {
-      PB.setBoxes(l.itemId, l.boxes);
+      PB.setBoxes(l.itemId, l.boxes, { quiet: true });
       PB.setSupplierOverride(l.itemId, supplierId);
     });
     var batch = PB.placeOrder({ type: "all" }, function (c) {
@@ -1367,7 +1610,7 @@
     lines.forEach(function (l) { sent[l.itemId] = l.boxes; });
     Object.keys(before).forEach(function (id) {
       var remain = before[id] - (sent[id] || 0);
-      if (remain > 0) PB.setBoxes(Number(id), remain);
+      if (remain > 0) PB.setBoxes(Number(id), remain, { quiet: true });
     });
     if (!batch) return { ok: false, error: "nothing to send" };
     var store = loadOrders();
@@ -1375,7 +1618,7 @@
     auditPush(meta, "sent", "sent", "Wholesale order placed by Reddy · " + sup.name);
     store.batchMeta[batch.id] = meta;
     saveOrders(store);
-    PB.clearWholesaleSelection(supplierId);
+    /* Wholesale audit: maker + approver Reddy (Buddy). */ wholesaleAudit("wholesale-send", supplierId, lines, { by: "Reddy", approver: "Reddy", orderId: batch.id, note: "Wholesale order sent · " + sup.name }); PB.clearWholesaleSelection(supplierId);
     return { ok: true, order: shapeBatch(batch, meta) };
   };
 
@@ -1485,11 +1728,11 @@
     /* Saved + placed drafts. */
     priced.slice(6, 8).forEach(function (c) { PB.setBoxes(c.id, 2); });
     var dSaved = PB.saveOrderDraft("Demo saved draft");
-    priced.slice(6, 8).forEach(function (c) { PB.setBoxes(c.id, 0); });
+    priced.slice(6, 8).forEach(function (c) { PB.setBoxes(c.id, 0, { quiet: true }); });
     priced.slice(8, 10).forEach(function (c) { PB.setBoxes(c.id, 1); });
     var dPlaced = PB.saveOrderDraft("Demo placed draft");
     if (dPlaced) PB.setOrderStatus(dPlaced.orderId, "placed", { note: "Demo: ready to send" });
-    priced.slice(8, 10).forEach(function (c) { PB.setBoxes(c.id, 0); });
+    priced.slice(8, 10).forEach(function (c) { PB.setBoxes(c.id, 0, { quiet: true }); });
     /* Working counts for Count/Verify demo: blockers, savings, LOW, priced. */
     savings.forEach(function (c) {
       var rs = rowsOf(c).filter(function (r) { return r.status !== "OUT" && r.pricePerBox != null; })
@@ -1514,5 +1757,5 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.9";
+  PB.EXTENSION_VERSION = "1.10";
 })();
