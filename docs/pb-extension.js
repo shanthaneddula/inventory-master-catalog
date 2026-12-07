@@ -1,5 +1,11 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.8 (2026-12-07) — approval lifecycle per Reddy's rules: only Reddy
+ * approves; Remove = reject pending (excluded, catalog data kept);
+ * approved flavours with counts are archived (frozen, history intact),
+ * never silently deleted; every action audited (who/when). Pending /
+ * archived / rejected flavours are locked out of counts, orders,
+ * matrix, totals and blockers. Additive over v1.7.
  * v1.7 (2026-12-06) — snapshot honesty + demo-data guard. Verify matrix and
  * send blockers gain a snapshot block {snapshotAt, checkedLabel "Checked
  * Dec 3", ageDays, isStale, banner}; cells gain checkedAt, snapshotState
@@ -188,6 +194,120 @@
     };
   }
 
+  /* ============ v1.8: approval lifecycle (Reddy's rules) ============
+     Only Reddy approves. Remove = reject a pending flavour (excluded
+     from the app; catalog data is never deleted). An approved flavour
+     with counts/orders is archived — counts frozen out of totals,
+     history intact — never silently deleted. Every approve / reject /
+     archive / restore writes an audit entry (who/when). Approval state
+     syncs with the engine (approveItem / removeItem / isPending) when
+     present; the overlay (puffbuddy.approvals.v1) holds audit +
+     archived/rejected records + a fallback approved set. */
+  var APPROVALS_KEY = "puffbuddy.approvals.v1";
+  /* Capture engine approval functions before the extension wraps them. */
+  PB._engineApproveItem = (typeof PB.approveItem === "function") ? PB.approveItem : null;
+  PB._engineRemoveItem = (typeof PB.removeItem === "function") ? PB.removeItem : null;
+  PB._engineIsPending = (typeof PB.isPending === "function") ? PB.isPending : null;
+  function loadApprovals() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(APPROVALS_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.audit && o.archived && o.rejected) return o;
+    } catch (e) {}
+    return { audit: [], archived: {}, rejected: {}, approvedFallback: {} };
+  }
+  function saveApprovals(o) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(APPROVALS_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function approvalAudit(o, itemId, action, by, note) {
+    o.audit.push({ itemId: Number(itemId), action: action, by: by || "Reddy", at: Date.now(), note: note || "" });
+  }
+  function enginePending(id) {
+    if (PB._engineIsPending) return !!PB._engineIsPending(id);
+    var c = PB.byId.get(Number(id));
+    return !!(c && c.pendingApproval);
+  }
+  function approvalStateOf(id) {
+    var o = loadApprovals();
+    if (o.archived[id]) return "archived";
+    if (o.rejected[id]) return "rejected";
+    if (o.approvedFallback[id]) return "approved";
+    return enginePending(id) ? "pending" : "approved";
+  }
+  function isCountable(id) { return approvalStateOf(id) === "approved"; }
+
+  PB.getApprovalState = function (itemId) { return approvalStateOf(Number(itemId)); };
+  PB.isCountable = function (itemId) { return isCountable(Number(itemId)); };
+  PB.getApprovalSummary = function () {
+    var s = { countable: 0, pending: 0, rejected: 0, archived: 0, catalogTotal: PB.catalog.length };
+    var o = loadApprovals();
+    PB.catalog.forEach(function (c) {
+      var st = o.archived[c.id] ? "archived" : o.rejected[c.id] ? "rejected"
+        : o.approvedFallback[c.id] ? "approved" : (enginePending(c.id) ? "pending" : "approved");
+      if (st === "approved") s.countable++; else s[st]++;
+    });
+    s.rejected += Object.keys(o.rejected).filter(function (id) { return !PB.byId.get(Number(id)); }).length;
+    return s;
+  };
+  PB.getApprovalAudit = function (itemId) {
+    var a = loadApprovals().audit;
+    if (itemId == null) return a.slice();
+    return a.filter(function (e) { return e.itemId === Number(itemId); });
+  };
+  PB.approveItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    if (approvalStateOf(id) !== "pending") return { ok: false, error: "item is not pending approval" };
+    var o = loadApprovals();
+    var synced = false;
+    if (PB._engineApproveItem) synced = !!PB._engineApproveItem(id);
+    if (!synced) o.approvedFallback[id] = { by: opts.by || "Reddy", at: Date.now() };
+    approvalAudit(o, id, "approved", opts.by, opts.note);
+    saveApprovals(o);
+    return { ok: true, state: "approved" };
+  };
+  PB.rejectItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    if (approvalStateOf(id) !== "pending") return { ok: false, error: "only pending flavours can be rejected" };
+    var o = loadApprovals();
+    o.rejected[id] = { by: opts.by || "Reddy", at: Date.now(), reason: opts.reason || "" };
+    approvalAudit(o, id, "rejected", opts.by, opts.reason);
+    saveApprovals(o);
+    if (PB._engineRemoveItem) PB._engineRemoveItem(id);
+    return { ok: true, state: "rejected" };
+  };
+  PB.archiveItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    if (approvalStateOf(id) !== "approved") return { ok: false, error: "only approved flavours can be archived" };
+    var e = PB.get(id);
+    var o = loadApprovals();
+    o.archived[id] = { by: opts.by || "Reddy", at: Date.now(), reason: opts.reason || "",
+                       frozenInHand: e.inHand, frozenBoxes: e.boxes || 0 };
+    approvalAudit(o, id, "archived", opts.by, opts.reason);
+    saveApprovals(o);
+    if (typeof PB.setBoxes === "function") PB.setBoxes(id, 0);
+    if (typeof PB.setInHand === "function") PB.setInHand(id, null);
+    return { ok: true, state: "archived" };
+  };
+  PB.restoreItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    var o = loadApprovals();
+    if (o.archived[id]) {
+      var rec = o.archived[id];
+      delete o.archived[id];
+      approvalAudit(o, id, "restored", opts.by, opts.note);
+      saveApprovals(o);
+      if (typeof PB.setInHand === "function" && rec.frozenInHand != null) PB.setInHand(id, rec.frozenInHand);
+      if (typeof PB.setBoxes === "function" && rec.frozenBoxes) PB.setBoxes(id, rec.frozenBoxes);
+      return { ok: true, state: "approved" };
+    }
+    if (o.rejected[id]) return { ok: false, error: "rejected flavours need engine restore support (removedIds) — ask Buddy to add un-remove" };
+    return { ok: false, error: "item is not archived" };
+  };
+
   function cardFor(c, ooMap) {
     var e = PB.get(c.id);
     var assigned = PB.assignedSupplier(c.id);
@@ -199,6 +319,9 @@
       series: c.series, seriesLabel: c.seriesLabel, subtitle: subtitle(c),
       img: c.img || "", inHand: e.inHand, boxes: boxes, ord: boxes, units: PB.units(c.id),
       hold: !!e.hold, filled: filledOf(e), counted: countedOf(e),
+      /* v1.8 approval gating: pending flavours stay visible but locked
+         (countable:false); archived/rejected are excluded upstream. */
+      approvalState: approvalStateOf(c.id), countable: isCountable(c.id),
       onOrder: oo ? { boxes: oo.boxes || 0, suppliers: oo.suppliers || [], batchIds: oo.batchIds || [] } : null,
       chip: chipFor(c),
       /* Count exception status (v1.5): quantities-only cards show nothing
@@ -223,27 +346,31 @@
     return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (t) { return hay.indexOf(t) >= 0; });
   }
 
-  /* Task 1: brand stats with series breakdown (same filled rule as brandProgress) */
+  /* Task 1: brand stats with series breakdown (same filled rule as brandProgress).
+     v1.8: total = countable flavours only; pending counted separately so
+     headers read "n of 611" with "88 pending" alongside, never folded in. */
   PB.getBrandStats = function () {
     var map = {}, order = [];
     PB.catalog.forEach(function (c) {
       var b = map[c.brand];
-      if (!b) { b = map[c.brand] = { brand: c.brand, total: 0, filled: 0, seriesMap: {}, seriesOrder: [] }; order.push(c.brand); }
+      if (!b) { b = map[c.brand] = { brand: c.brand, total: 0, filled: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; order.push(c.brand); }
+      var s = b.seriesMap[c.series];
+      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, total: 0, filled: 0, pending: 0 }; b.seriesOrder.push(c.series); }
+      if (!isCountable(c.id)) { b.pending++; s.pending++; return; }
       b.total++;
       var f = filledOf(PB.get(c.id));
       if (f) b.filled++;
-      var s = b.seriesMap[c.series];
-      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, total: 0, filled: 0 }; b.seriesOrder.push(c.series); }
       s.total++;
       if (f) s.filled++;
     });
     return order.sort().map(function (k) {
       var b = map[k];
-      return { brand: b.brand, total: b.total, filled: b.filled,
+      return { brand: b.brand, total: b.total, filled: b.filled, pending: b.pending,
+               catalogTotal: b.total + b.pending,
                label: b.filled + " of " + b.total + " filled",
                series: b.seriesOrder.map(function (sk) {
                  var s = b.seriesMap[sk];
-                 return { series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled,
+                 return { series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, pending: s.pending,
                           label: s.filled + " of " + s.total + " filled" };
                }) };
     });
@@ -265,6 +392,10 @@
     PB.catalog.forEach(function (c) {
       if (seen[c.id]) return;
       seen[c.id] = 1;
+      /* v1.8: archived/rejected flavours leave Count; pending stay visible
+         but locked (card.countable === false). */
+      var st = approvalStateOf(c.id);
+      if (!filter.includeUncountable && (st === "archived" || st === "rejected")) return;
       if (filter.brand && filter.brand !== "all" && c.brand !== filter.brand) return;
       if (filter.series && filter.series !== "all" && c.series !== filter.series) return;
       if (filter.query && !matches(c, filter.query)) return;
@@ -299,29 +430,31 @@
      sort order within each series. */
   PB.getCountGroups = function (filter) {
     var cards = PB.getCountCards(filter);
-    var brandMap = {}, brandOrder = [], filledItems = 0;
+    var brandMap = {}, brandOrder = [], filledItems = 0, countableItems = 0, pendingItems = 0;
     cards.forEach(function (card) {
       var b = brandMap[card.brand];
-      if (!b) { b = brandMap[card.brand] = { brand: card.brand, total: 0, filled: 0, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
+      if (!b) { b = brandMap[card.brand] = { brand: card.brand, total: 0, filled: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
       var s = b.seriesMap[card.series];
-      if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, total: 0, filled: 0, cards: [] }; b.seriesOrder.push(card.series); }
-      b.total++; s.total++;
+      if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, total: 0, filled: 0, pending: 0, cards: [] }; b.seriesOrder.push(card.series); }
+      if (card.countable) { b.total++; s.total++; countableItems++; }
+      else { b.pending++; s.pending++; pendingItems++; }
       if (card.filled) { b.filled++; s.filled++; filledItems++; }
       s.cards.push(card);
     });
     return {
-      totalItems: cards.length,
+      totalItems: countableItems,
+      pendingItems: pendingItems,
       filledItems: filledItems,
-      label: filledItems + " of " + cards.length + " filled",
+      label: filledItems + " of " + countableItems + " filled",
       brands: brandOrder.sort().map(function (k) {
         var b = brandMap[k];
         return {
-          brand: b.brand, total: b.total, filled: b.filled,
+          brand: b.brand, total: b.total, filled: b.filled, pending: b.pending,
           label: b.filled + " of " + b.total + " filled",
           series: b.seriesOrder.map(function (sk) {
             var s = b.seriesMap[sk];
             return {
-              series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled,
+              series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, pending: s.pending,
               label: s.filled + " of " + s.total + " filled", cards: s.cards
             };
           })
@@ -336,7 +469,8 @@
   PB.getVerifyMatrix = function (filter) {
     filter = filter || {};
     var showAll = !!(filter.showAll || filter.showEmpty);
-    var cards = PB.getCountCards(filter);
+    /* v1.8: pending/archived flavours never enter the decision table. */
+    var cards = PB.getCountCards(filter).filter(function (cd) { return cd.countable; });
     if (!showAll) {
       cards = cards.filter(function (cd) { return cd.counted && !cd.onOrder; });
     }
@@ -454,6 +588,7 @@
         return { supplierId: id, name: supById(id).name, carriedTotal: columnCarried[id], totalItems: totalItems };
       }),
       snapshot: snap,
+      approval: PB.getApprovalSummary(),
       totalItems: totalItems,
       scope: showAll ? "all" : "counted",
       decisionCounts: decisionCounts,
@@ -471,6 +606,7 @@
     opts = opts || {};
     var c = PB.byId.get(Number(itemId));
     if (!c) return false;
+    if (!isCountable(itemId)) return false; /* v1.8: pending/archived locked */
     var sup = supById(supplierId);
     if (!sup) return false;
     var o = offerRow(c, sup);
@@ -498,6 +634,7 @@
     var summary = { total: 0, inStock: 0, low: 0, out: 0, boxes: 0, units: 0, sentBoxes: 0,
                     estCost: 0, assignedBoxes: 0, assignedUnits: 0, assignedCost: 0 };
     sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return; /* v1.8: pending/archived excluded */
       var o = offerRow(c, sup);
       if (!o.carried) return;
       var e = PB.get(c.id);
@@ -551,10 +688,14 @@
      so it works wherever the extension loads). */
   PB.getTotals = function () {
     var oo = onOrderMap();
-    var t = { totalItems: PB.catalog.length, filledItems: 0, orderItems: 0, orderUnits: 0,
+    var summary = PB.getApprovalSummary();
+    var t = { totalItems: summary.countable, catalogTotal: summary.catalogTotal,
+              pendingItems: summary.pending, archivedItems: summary.archived,
+              filledItems: 0, orderItems: 0, orderUnits: 0,
               estCost: 0, needsSupplierItems: 0, bySupplier: {} };
     PB.SUPPLIERS.forEach(function (s) { t.bySupplier[s.id] = { items: 0, boxes: 0, units: 0, estCost: 0, estCostLabel: "$0" }; });
     PB.catalog.forEach(function (c) {
+      if (!isCountable(c.id)) return; /* v1.8: pending/archived never totalled */
       var e = PB.get(c.id);
       if (filledOf(e)) t.filledItems++;
       var boxes = e.boxes || 0;
@@ -592,17 +733,19 @@
     return PB.assignSupplier(itemId, supplierId, { autoBox: false });
   };
   PB.adjustIn = function (itemId, delta) {
+    if (!isCountable(itemId)) return PB.get(itemId).inHand;
     var cur = PB.get(itemId).inHand || 0;
     PB.setInHand(itemId, Math.max(0, cur + delta));
     return PB.get(itemId).inHand;
   };
   PB.adjustOrd = function (itemId, delta) {
+    if (!isCountable(itemId)) return PB.get(itemId).boxes || 0;
     if (typeof PB.bumpBoxes === "function") PB.bumpBoxes(itemId, delta);
     else PB.setBoxes(itemId, Math.max(0, (PB.get(itemId).boxes || 0) + delta));
     return PB.get(itemId).boxes || 0;
   };
-  PB.setIn = function (itemId, v) { return PB.setInHand(itemId, v); };
-  PB.setOrd = function (itemId, v) { return PB.setBoxes(itemId, v); };
+  PB.setIn = function (itemId, v) { if (!isCountable(itemId)) return PB.get(itemId).inHand; PB.setInHand(itemId, v); return PB.get(itemId).inHand; };
+  PB.setOrd = function (itemId, v) { if (!isCountable(itemId)) return PB.get(itemId).boxes || 0; PB.setBoxes(itemId, v); return PB.get(itemId).boxes || 0; };
   PB.formatQty = function (v) { return v == null ? "—" : String(v); };
 
   /* ============ P2: order history, status lifecycle, supplier freshness ============
@@ -840,6 +983,7 @@
     var snap = snapshotInfo();
     var blockers = [], pricedBoxes = 0, pricedCost = 0;
     sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return; /* v1.8: frozen/archived lines never block a send */
       var e = PB.get(c.id);
       if (!e.boxes || e.boxes <= 0 || oo.has(Number(c.id))) return;
       var a = PB.assignedSupplier(c.id);
@@ -1070,5 +1214,5 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.7";
+  PB.EXTENSION_VERSION = "1.8";
 })();
