@@ -1,5 +1,12 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.9 (2026-12-07) — Wholesale manual selection per Reddy's rule: NO
+ * automatic split. Reddy ticks lines into each supplier's order
+ * (PB.setWholesaleTick / tickWholesaleGroup), sees per-supplier
+ * subtotals + a one-supplier comparison (PB.getWholesaleTotals), saves
+ * per-supplier drafts (PB.saveWholesaleOrders) and places exactly what
+ * he ticked (PB.sendWholesaleOrder; blocked lines need his sendAnyway).
+ * Supplier-scoped drafts send only their lines; other counts preserved.
  * v1.8 (2026-12-07) — approval lifecycle per Reddy's rules: only Reddy
  * approves; Remove = reject pending (excluded, catalog data kept);
  * approved flavours with counts are archived (frozen, history intact),
@@ -942,6 +949,16 @@
     if ((ALLOWED[rec.status] || []).indexOf(next) < 0) return { ok: false, error: "transition " + rec.status + " -> " + next + " not allowed" };
     var from = rec.status;
     if (next === "sent") {
+      /* Supplier-scoped (Wholesale) drafts send ONLY their lines: snapshot
+         other open counts, zero them, send, restore. Plain drafts keep
+         the original apply-and-send-all behavior. */
+      var scopedBefore = null, scopedSent = {};
+      if (rec.supplierScoped) {
+        scopedBefore = {};
+        PB.catalog.forEach(function (c) { var b = PB.get(c.id).boxes || 0; if (b > 0) scopedBefore[c.id] = b; });
+        rec.lines.forEach(function (l) { scopedSent[l.itemId] = l.boxes; });
+        PB.catalog.forEach(function (c) { if (scopedBefore[c.id]) PB.setBoxes(c.id, 0); });
+      }
       /* Apply draft lines, then send through the engine so batches/on-order stay consistent. */
       rec.lines.forEach(function (l) {
         PB.setBoxes(l.itemId, l.boxes);
@@ -951,6 +968,12 @@
         var a = PB.assignedSupplier(c.id);
         return a ? { id: a.supplier.id, name: a.supplier.name, price: a.pricePerBox } : null;
       });
+      if (scopedBefore) {
+        Object.keys(scopedBefore).forEach(function (id) {
+          var remain = scopedBefore[id] - (scopedSent[id] || 0);
+          if (remain > 0) PB.setBoxes(Number(id), remain);
+        });
+      }
       if (!newBatch) return { ok: false, error: "nothing to send" };
       rec.batchId = newBatch.id;
       rec.sentAt = newBatch.placedAt;
@@ -1078,6 +1101,283 @@
   };
   /* v1.7: one-call snapshot banner data for Verify/Settings headers. */
   PB.getSnapshotInfo = snapshotInfo;
+
+  /* ============ v1.9: Wholesale manual selection (Reddy decides) ============
+     Reddy's rule (2026-12-07): NO automatic split. Reddy decides which
+     lines go to which supplier and how many boxes. The data layer only
+     records his ticks, prices them per supplier, shows a one-supplier
+     comparison, and places exactly what he ticked — per supplier, on
+     his tap. Selection persists in puffbuddy.wholesale.v1. A line can
+     be ticked to one supplier at a time (ticking elsewhere moves it). */
+  var WHOLESALE_KEY = "puffbuddy.wholesale.v1";
+  function loadWholesale() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(WHOLESALE_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.selection) return o;
+    } catch (e) {}
+    return { selection: {} };
+  }
+  function saveWholesale(o) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(WHOLESALE_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function tickedOf(sel, itemId) {
+    var found = null;
+    Object.keys(sel).forEach(function (sid) {
+      if (sel[sid][itemId] != null) found = { supplierId: sid, boxes: sel[sid][itemId] };
+    });
+    return found;
+  }
+  function wholesaleRow(c, sup) {
+    var o = offerRow(c, sup);
+    return { supplierId: sup.id, carried: o.carried, status: o.status, pricePerBox: o.pricePerBox,
+             priceLabel: money(o.pricePerBox), selectable: o.selectable, snapshotLabel: o.snapshotLabel };
+  }
+  PB.getWholesaleMatrix = function () {
+    var sel = loadWholesale().selection;
+    var brandMap = {}, brandOrder = [];
+    sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return;
+      var b = brandMap[c.brand];
+      if (!b) { b = brandMap[c.brand] = { brand: c.brand, seriesMap: {}, seriesOrder: [] }; brandOrder.push(c.brand); }
+      var s = b.seriesMap[c.series];
+      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, items: [] }; b.seriesOrder.push(c.series); }
+      var e = PB.get(c.id);
+      var cells = {};
+      MATRIX_ORDER.forEach(function (sid) { cells[sid] = wholesaleRow(c, supById(sid)); });
+      var best = null;
+      MATRIX_ORDER.forEach(function (sid) {
+        var cell = cells[sid];
+        if (cell.selectable && cell.pricePerBox != null && (!best || cell.pricePerBox < best.pricePerBox)) best = cell;
+      });
+      s.items.push({
+        itemId: c.id, flavorName: c.flavorName, subtitle: subtitle(c),
+        inHand: e.inHand, ord: e.boxes || 0, units: PB.units(c.id),
+        cells: cells, bestSupplierId: best ? best.supplierId : null,
+        ticked: tickedOf(sel, c.id)
+      });
+    });
+    return {
+      suppliers: MATRIX_ORDER.map(function (id) { return supById(id); }),
+      snapshot: snapshotInfo(), approval: PB.getApprovalSummary(),
+      brands: brandOrder.sort().map(function (bk) {
+        var b = brandMap[bk];
+        return { brand: b.brand, series: b.seriesOrder.map(function (sk) { return b.seriesMap[sk]; }) };
+      })
+    };
+  };
+  PB.getWholesaleSelection = function () { return loadWholesale().selection; };
+  /* Per-supplier browse view (Reddy, 2026-12-07): pick ONE wholesaler,
+     see everything they carry — in-stock flavours of the brand with
+     price, shelf count + current ORD beside each row so Reddy sees what
+     he needs, ADD -> stepper ticking, running total for that supplier.
+     opts: {brand, onlyInStock (default true), onlyNeeded} — onlyNeeded
+     keeps rows with ORD > 0 (his counted needs) for a needs-first pass;
+     default browse shows all in-stock so he can add on sight. */
+  PB.getWholesaleSupplierView = function (supplierId, opts) {
+    opts = opts || {};
+    var sup = supById(supplierId);
+    if (!sup) return { supplier: null, brands: [], totals: null };
+    var onlyInStock = opts.onlyInStock !== false;
+    var sel = loadWholesale().selection;
+    var brandMap = {}, brandOrder = [];
+    sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return;
+      if (opts.brand && opts.brand !== "all" && c.brand !== opts.brand) return;
+      var row = null;
+      PB.snapshotFor(c.id).forEach(function (r) { if (r.supplier.id === supplierId) row = r; });
+      if (!row) return; /* supplier doesn't carry it (or not in Dec 3 check) */
+      var inStock = row.status === "IN" || row.status === "LOW";
+      if (onlyInStock && !inStock) return;
+      var e = PB.get(c.id);
+      if (opts.onlyNeeded && !((e.boxes || 0) > 0)) return;
+      var b = brandMap[c.brand];
+      if (!b) { b = brandMap[c.brand] = { brand: c.brand, seriesMap: {}, seriesOrder: [], inStockCount: 0, tickedBoxes: 0, tickedCost: 0 }; brandOrder.push(c.brand); }
+      var s = b.seriesMap[c.series];
+      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, items: [] }; b.seriesOrder.push(c.series); }
+      var ticked = tickedOf(sel, c.id);
+      var mine = ticked && ticked.supplierId === supplierId ? ticked : null;
+      if (inStock) b.inStockCount++;
+      if (mine && row.pricePerBox != null) { b.tickedBoxes += mine.boxes; b.tickedCost += row.pricePerBox * mine.boxes; }
+      s.items.push({
+        itemId: c.id, flavorName: c.flavorName, subtitle: subtitle(c), img: c.img || "",
+        pricePerBox: row.pricePerBox, priceLabel: money(row.pricePerBox),
+        stockStatus: row.status, stockQty: row.qty != null ? row.qty : null,
+        stockLabel: row.status === "OUT" ? "Out of stock"
+          : row.status === "LOW" ? ("Low stock" + (row.qty != null ? " · " + row.qty + " left" : ""))
+          : "In stock",
+        inHand: e.inHand, ord: e.boxes || 0,
+        ticked: mine, tickedElsewhere: ticked && !mine ? ticked : null,
+        lineTotal: mine && row.pricePerBox != null ? Math.round(row.pricePerBox * mine.boxes * 100) / 100 : null
+      });
+    });
+    var totals = PB.getWholesaleTotals().perSupplier[supplierId];
+    return {
+      supplier: sup, snapshot: snapshotInfo(), approval: PB.getApprovalSummary(),
+      totals: totals,
+      brands: brandOrder.sort().map(function (bk) {
+        var b = brandMap[bk];
+        return { brand: b.brand, inStockCount: b.inStockCount,
+                 tickedBoxes: b.tickedBoxes, tickedCost: Math.round(b.tickedCost * 100) / 100,
+                 tickedCostLabel: money(b.tickedCost),
+                 series: b.seriesOrder.map(function (sk) { return b.seriesMap[sk]; }) };
+      })
+    };
+  };
+  PB.setWholesaleTick = function (supplierId, itemId, boxes) {
+    var sup = supById(supplierId);
+    if (!sup) return { ok: false, error: "unknown supplier" };
+    if (!isCountable(itemId)) return { ok: false, error: "flavour not countable (pending/archived)" };
+    var o = loadWholesale();
+    Object.keys(o.selection).forEach(function (sid) { delete o.selection[sid][itemId]; });
+    if (boxes != null && boxes > 0) {
+      o.selection[supplierId] = o.selection[supplierId] || {};
+      o.selection[supplierId][itemId] = Math.floor(boxes);
+    }
+    saveWholesale(o);
+    return { ok: true, ticked: tickedOf(o.selection, itemId) };
+  };
+  PB.tickWholesaleGroup = function (supplierId, group, on) {
+    group = group || {};
+    var n = 0;
+    PB.catalog.forEach(function (c) {
+      if (!isCountable(c.id)) return;
+      if (group.brand && c.brand !== group.brand) return;
+      if (group.series && c.series !== group.series) return;
+      var cur = PB.get(c.id).boxes || 0;
+      PB.setWholesaleTick(supplierId, c.id, on ? (cur > 0 ? cur : 1) : 0);
+      n++;
+    });
+    return { ok: true, affected: n };
+  };
+  PB.clearWholesaleSelection = function (supplierId) {
+    var o = loadWholesale();
+    if (supplierId) delete o.selection[supplierId]; else o.selection = {};
+    saveWholesale(o);
+    return { ok: true };
+  };
+  function wholesaleLines(supplierId) {
+    var sel = loadWholesale().selection[supplierId] || {};
+    return Object.keys(sel).map(function (id) {
+      var c = PB.byId.get(Number(id));
+      if (!c) return null;
+      var boxes = sel[id];
+      var row = null;
+      PB.snapshotFor(c.id).forEach(function (r) { if (r.supplier.id === supplierId) row = r; });
+      var priced = !!(row && row.pricePerBox != null);
+      return {
+        itemId: c.id, flavorName: c.flavorName, brand: c.brand, series: c.series,
+        seriesLabel: c.seriesLabel, subtitle: subtitle(c), boxes: boxes,
+        units: boxes * PB.boxUnits(c.id),
+        supplierId: supplierId, supplierName: supById(supplierId).name,
+        pricePerBox: priced ? row.pricePerBox : null,
+        priceLabel: money(priced ? row.pricePerBox : null),
+        lineTotal: priced ? Math.round(row.pricePerBox * boxes * 100) / 100 : null,
+        stockStatus: row ? row.status : null,
+        needsSupplier: !priced,
+        blockedReason: !row ? "no-snapshot" : (!priced ? "no-price" : (row.status === "OUT" ? "out" : null))
+      };
+    }).filter(Boolean);
+  }
+  PB.getWholesaleTotals = function () {
+    var per = {}, selectedCost = 0, tickedLines = [];
+    MATRIX_ORDER.forEach(function (sid) {
+      var lines = wholesaleLines(sid);
+      var cost = 0, boxes = 0, units = 0, blocked = [];
+      lines.forEach(function (l) {
+        boxes += l.boxes; units += l.units;
+        if (l.lineTotal != null) cost += l.lineTotal;
+        if (l.blockedReason) blocked.push({ itemId: l.itemId, flavorName: l.flavorName, reason: l.blockedReason });
+        tickedLines.push(l);
+      });
+      cost = Math.round(cost * 100) / 100;
+      selectedCost += cost;
+      per[sid] = { supplierId: sid, name: supById(sid).name, lines: lines.length,
+                   boxes: boxes, units: units, cost: cost, costLabel: money(cost),
+                   blockedLines: blocked, pricingComplete: blocked.length === 0 };
+    });
+    /* One-supplier comparison: cheapest single supplier covering every
+       ticked line with a price (comparison only — never auto-applied). */
+    var bestSingle = null;
+    MATRIX_ORDER.forEach(function (sid) {
+      var cost = 0, missing = 0;
+      tickedLines.forEach(function (l) {
+        var row = null;
+        PB.snapshotFor(l.itemId).forEach(function (r) { if (r.supplier.id === sid) row = r; });
+        if (row && row.pricePerBox != null) cost += row.pricePerBox * l.boxes; else missing++;
+      });
+      cost = Math.round(cost * 100) / 100;
+      if (missing === 0 && tickedLines.length && (!bestSingle || cost < bestSingle.cost)) {
+        bestSingle = { supplierId: sid, name: supById(sid).name, cost: cost, costLabel: money(cost) };
+      }
+    });
+    selectedCost = Math.round(selectedCost * 100) / 100;
+    return {
+      perSupplier: per, selectedCost: selectedCost, selectedCostLabel: money(selectedCost),
+      tickedLines: tickedLines.length,
+      bestSingle: bestSingle,
+      deltaVsBestSingle: bestSingle ? Math.round((selectedCost - bestSingle.cost) * 100) / 100 : null,
+      snapshot: snapshotInfo()
+    };
+  };
+  PB.saveWholesaleOrders = function () {
+    var store = loadOrders(), made = [];
+    MATRIX_ORDER.forEach(function (sid) {
+      var lines = wholesaleLines(sid);
+      if (!lines.length) return;
+      store.seq++;
+      var id = "o" + store.seq + "-" + Date.now();
+      var rec = { id: id, status: "saved", label: "Wholesale · " + supById(sid).name,
+                  createdAt: Date.now(), lines: lines, audit: [],
+                  supplierScoped: true, supplierId: sid };
+      auditPush(rec, null, "saved", "Wholesale selection saved for " + supById(sid).name);
+      store.orders[id] = rec;
+      made.push(shapeDraft(rec));
+    });
+    saveOrders(store);
+    return made;
+  };
+  /* Place exactly Reddy's ticked lines for one supplier. Other open
+     counts are preserved: snapshot boxes, zero, set ticked lines, send,
+     restore the rest (including any unticked remainder of ticked lines). */
+  PB.sendWholesaleOrder = function (supplierId, opts) {
+    opts = opts || {};
+    var sup = supById(supplierId);
+    if (!sup) return { ok: false, error: "unknown supplier" };
+    var lines = wholesaleLines(supplierId);
+    if (!lines.length) return { ok: false, error: "nothing ticked for this supplier" };
+    var blocked = lines.filter(function (l) { return l.blockedReason; });
+    if (blocked.length && !opts.sendAnyway) {
+      return { ok: false, error: "blocked lines need Reddy's call", blockers: blocked };
+    }
+    var before = {};
+    PB.catalog.forEach(function (c) { var b = PB.get(c.id).boxes || 0; if (b > 0) before[c.id] = b; });
+    PB.catalog.forEach(function (c) { if (before[c.id]) PB.setBoxes(c.id, 0); });
+    lines.forEach(function (l) {
+      PB.setBoxes(l.itemId, l.boxes);
+      PB.setSupplierOverride(l.itemId, supplierId);
+    });
+    var batch = PB.placeOrder({ type: "all" }, function (c) {
+      var row = null;
+      PB.snapshotFor(c.id).forEach(function (r) { if (r.supplier.id === supplierId) row = r; });
+      return row && row.pricePerBox != null ? { id: supplierId, name: sup.name, price: row.pricePerBox } : null;
+    });
+    /* Restore pre-send counts minus what was sent. */
+    var sent = {};
+    lines.forEach(function (l) { sent[l.itemId] = l.boxes; });
+    Object.keys(before).forEach(function (id) {
+      var remain = before[id] - (sent[id] || 0);
+      if (remain > 0) PB.setBoxes(Number(id), remain);
+    });
+    if (!batch) return { ok: false, error: "nothing to send" };
+    var store = loadOrders();
+    var meta = store.batchMeta[batch.id] || { status: "sent", audit: [] };
+    auditPush(meta, "sent", "sent", "Wholesale order placed by Reddy · " + sup.name);
+    store.batchMeta[batch.id] = meta;
+    saveOrders(store);
+    PB.clearWholesaleSelection(supplierId);
+    return { ok: true, order: shapeBatch(batch, meta) };
+  };
 
   /* Demo-data guard (v1.7): loadDemoData writes through the live setters
      and placeOrder({type:"all"}), so on a browser holding real counts it
@@ -1214,5 +1514,5 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.8";
+  PB.EXTENSION_VERSION = "1.9";
 })();
