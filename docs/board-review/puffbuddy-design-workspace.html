@@ -121,6 +121,14 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .done-bar{margin:10px 12px 0;background:#111;color:#fff;border-radius:12px;padding:11px 12px;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:700}
 .done-bar button{background:#fff;color:#000;border:0;border-radius:999px;padding:7px 12px;font-weight:800;min-height:36px}
 .helper{font-size:13px;color:var(--muted);line-height:1.5}
+/* Wholesale / Suppliers / Settings: the same top as Count — black header
+   tile, toolbar, pinned breadcrumb row, then the list. No centered logo
+   block, no description underneath; every page starts the same way. */
+.black-banner .thumb svg{width:28px;height:28px}
+.crumb-row.pinned{background:#fff;border-bottom:1px solid #f0f0ee}
+.crumbs{flex:1}
+.ts-row{background:#fff;border:1px solid #eeeeee;border-radius:14px;padding:13px 12px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px;color:#111}
+.ts-row span{color:#6b7280;font-weight:600;font-size:12.5px;text-align:right;white-space:nowrap}
 /* Bottom tab bar (WhatsApp-style) */
 .tab-bar{flex:none;display:flex;border-top:1px solid #e5e7eb;background:#fff;padding:6px 4px 10px}
 .tab-btn{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px 2px;color:#8a8f98;font-size:11px;font-weight:600;min-height:52px;border-radius:10px}
@@ -129,15 +137,6 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .tab-btn.active{color:#111;font-weight:800}
 .tab-btn.active .tab-ico{background:#ececec}
 .tab-badge{position:absolute;top:-3px;right:2px;background:#111;color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;min-width:18px;text-align:center}
-.tab-screen{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:26px 20px 30px;text-align:center}
-.tab-screen .ts-ico{width:56px;height:56px;margin:0 auto 12px;background:#111;color:#fff;border-radius:16px;display:grid;place-items:center}
-.tab-screen .ts-ico svg{width:28px;height:28px}
-.tab-screen h3{margin:0;font-size:20px;letter-spacing:-.02em}
-.tab-screen p{margin:8px auto 0;font-size:13.5px;line-height:1.55;color:#6b7280;max-width:280px}
-.tab-screen .ts-rows{margin:18px auto 0;max-width:280px;text-align:left;display:grid;gap:8px}
-.tab-screen .ts-row{border:1px solid #eeeeee;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700;display:flex;justify-content:space-between;gap:10px}
-.tab-screen .ts-row span{color:#6b7280;font-weight:600;font-size:12.5px}
-.tab-screen .ts-back{margin-top:18px;font-size:12.5px;color:#6b7280}
 /* Count flow (opened from the Count tab): one row per item, Medusa-style */
 /* One fixed-height row at the top of every Count view — breadcrumb on the
    left, count or the Low stock toggle on the right — so the tiles/rows
@@ -208,20 +207,24 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .cnt-row.is-done .prod-img{filter:grayscale(1);opacity:.55}
 .cnt-row.is-done .cnt-main b{color:#6b7280}
 .flav-action{flex-shrink:0;width:104px;display:flex;align-items:center;justify-content:flex-end}
-.cnt-row.is-active .flav-action{width:136px}
+.cnt-row.is-active{gap:8px;padding-left:8px;padding-right:8px}
+.cnt-row.is-active .prod-img{width:42px;height:42px}
+.cnt-row.is-active .flav-action{width:154px}
 .add-pill{display:flex;align-items:center;justify-content:space-between;width:100%;height:38px;border:1px solid #d9d9d6;background:#fff;color:#333;border-radius:7px;padding:0 12px;font-weight:700;font-size:13px;letter-spacing:.06em;min-height:38px;white-space:nowrap}
 .add-pill .add-plus{font-size:17px;font-weight:600;line-height:1}
 .add-pill.is-edit{justify-content:center;color:#6b7280}
 .cnt-row.is-done .add-pill{background:#f0f0ee;color:#6b7280}
-/* Compact HAND / ORDER steppers: two 30px rows inside the 76px flavour
-   row. Minus stops at zero, never deletes. */
-.stepper-pair{display:grid;gap:4px;width:100%}
-.stepper-row{display:flex;align-items:center;justify-content:flex-end;gap:6px}
-.stepper-row .step-label{width:36px;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;text-align:right}
-.stepper{display:flex;align-items:stretch;height:30px;border:1px solid #111;border-radius:7px;overflow:hidden;background:#fff}
-.stepper button{width:32px;height:30px;min-height:30px;border:0;background:#fff;color:#111;font-size:17px;font-weight:800;line-height:1;padding:0}
+/* HAND and ORDER side by side in one straight line: HAND in one column,
+   ORDER in the next, label over its own stepper — never stacked. Both
+   columns fit inside the same fixed 76px flavour row, so the row never
+   grows. Minus stops at zero, never deletes. */
+.stepper-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.stepper-col{display:grid;gap:3px;min-width:0}
+.stepper-col .step-label{font-size:9.5px;line-height:1.1;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;text-align:center}
+.stepper{display:flex;align-items:stretch;height:34px;border:1px solid #111;border-radius:7px;overflow:hidden;background:#fff}
+.stepper button{flex:1;min-width:0;height:34px;min-height:34px;border:0;background:#fff;color:#111;font-size:17px;font-weight:800;line-height:1;padding:0}
 .stepper button:disabled{color:#c4c7cc;cursor:default}
-.stepper .step-val{width:24px;display:grid;place-items:center;font-size:14.5px;font-weight:800;color:#111;border-left:1px solid #eee;border-right:1px solid #eee}
+.stepper .step-val{width:22px;flex-shrink:0;display:grid;place-items:center;font-size:14.5px;font-weight:800;color:#111;border-left:1px solid #eee;border-right:1px solid #eee}
 /* Bottom summary bar: appears once anything is counted (full or partial),
    on every Count view. Flavours to order + estimated cost at best prices,
    then Wholesale to decide suppliers. No per-item prices on Count itself. */
@@ -285,6 +288,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:18px;background:#111;color:#fff;padding:11px 16px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100% - 32px);text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .footer-note{max-width:1440px;margin:0 auto;padding:0 14px 22px;color:var(--muted);font-size:13px;line-height:1.5}
+@media(max-width:520px){.workspace{padding:10px}.pane-body{padding:12px}}
 </style>
 </head>
 <body>
@@ -317,7 +321,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
       <div class="pane-head">
         <div>
           <h2>Design UI — your words, in visual form</h2>
-          <p><b>Your ask:</b> make the review list feel like Medusa. So this redesign takes PuffBuddy’s “New flavours to review” and rebuilds it in Medusa’s compact row style — same flavours, same data, far less scrolling. Count now lives in the <b>bottom tab bar</b> and opens with <b>Continue</b> — work in progress listed first, tap to jump straight back in, counts saved as you go. The header counts out of the <b>611 countable</b>, with the <b>88 pending</b> shown separately. <b>Steady layout on both pages:</b> no progress bar on Review — the black New flavours tile sticks to the top, then search, then the list lines up below; Count gets the same pinned top, with the brand chips (Foger · Geek Bar · Fifty Bar · Lost Mary) staying put while you drill in. Only the list below scrolls, so switching pages or tapping a brand never jumps the screen. From there you walk category → brand → product line → flavours, switching brands freely without losing your place — <b>one row per item</b>, like Medusa, <b>no search and no Sort/Filter pill on Count</b>, just the single <b>Low stock only</b> toggle. Each flavour is one <b>Medusa-compact row, about 76px</b> — small photo, name, and a single <b>ADD +</b> on the right that swaps in place for the compact <b>HAND and ORDER steppers</b>, both inside the same row so it never grows (minus stops at zero, never deletes). Finished flavours <b>sink to the bottom greyed out</b>, same size, so what's left stays in focus. <b>Start fresh</b> sits separate on the Count home, behind a confirm. Once anything is counted — a full count or just part of one — a <b>bottom summary bar</b> shows how many flavours are to order and the <b>estimated cost at best prices</b>, with a <b>Wholesale</b> button to go decide suppliers; the Count rows themselves stay quantities-only, with no per-item prices. Ordered / blocker / savings decisions live in <b>Wholesale</b>, not on Count.</p>
+          <p><b>Your ask:</b> make the review list feel like Medusa. So this redesign takes PuffBuddy’s “New flavours to review” and rebuilds it in Medusa’s compact row style — same flavours, same data, far less scrolling. Count now lives in the <b>bottom tab bar</b> and opens with <b>Continue</b> — work in progress listed first, tap to jump straight back in, counts saved as you go. The header counts out of the <b>611 countable</b>, with the <b>88 pending</b> shown separately. <b>Steady layout on both pages:</b> no progress bar on Review — the black New flavours tile sticks to the top, then search, then the list lines up below; Count gets the same pinned top, with the brand chips (Foger · Geek Bar · Fifty Bar · Lost Mary) and the breadcrumb staying put while you drill into a brand or a line — the chips never jump back or reappear, and only the list below changes. <b>Wholesale, Suppliers and Settings get that same top as Count</b> — clean black header, toolbar, breadcrumb, then content, with no centered logo block or description underneath, so every page looks the same at the top. From there you walk category → brand → product line → flavours, switching brands freely without losing your place — <b>one row per item</b>, like Medusa, <b>no search and no Sort/Filter pill on Count</b>, just the single <b>Low stock only</b> toggle. Each flavour is one <b>Medusa-compact row, about 76px</b> — small photo, name, and a single <b>ADD +</b> on the right that swaps in place for <b>HAND and ORDER side by side in one straight line — HAND in one column, ORDER in the next</b>, never stacked — both inside the same row so it never grows (minus stops at zero, never deletes). Finished flavours <b>sink to the bottom greyed out</b>, same size, so what's left stays in focus. <b>Start fresh</b> sits separate on the Count home, behind a confirm. Once anything is counted — a full count or just part of one — a <b>bottom summary bar</b> shows how many flavours are to order and the <b>estimated cost at best prices</b>, with a <b>Wholesale</b> button to go decide suppliers; the Count rows themselves stay quantities-only, with no per-item prices. Ordered / blocker / savings decisions live in <b>Wholesale</b>, not on Count.</p>
         </div>
         <span class="badge">Proposal</span>
       </div>
@@ -394,7 +398,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
 
             <div class="phone-footer">
               <div class="sort-pill"><span>≡ &nbsp;Sort</span><span>≡ &nbsp;Filter</span></div>
-              <p class="helper" style="text-align:center;margin:10px 4px 0">Try it: tap <b>Count</b> in the bottom tab bar — the top stays put, only the list below changes. Categories, brands, lines and flavours are one per row, the brand chips stay pinned while you drill in, and tapping a flavour turns ADD into In hand / To order inside the same fixed-size row. Back here, tick a checkbox for bulk approve, or use the bottom tabs to jump to Wholesale, Suppliers or Settings.</p>
+              <p class="helper" style="text-align:center;margin:10px 4px 0">Try it: tap <b>Count</b> in the bottom tab bar — the header, brand chips and breadcrumb stay put while you drill in, only the list below changes. Categories, brands, lines and flavours are one per row, and tapping a flavour turns ADD into HAND and ORDER side by side, one column each, inside the same fixed-size row. Wholesale, Suppliers and Settings open with that same top as Count — no centered logo. Back here, tick a checkbox for bulk approve.</p>
             </div>
             </div><!-- /reviewScroll -->
             </div><!-- /screenReview -->
@@ -417,6 +421,11 @@ button{font:inherit;cursor:pointer;min-height:44px}
                 <div class="toolbar">
                   <div class="brand-switch" id="brandSwitch" aria-label="Switch brand — your count is kept"></div>
                 </div>
+                <div class="crumb-row pinned">
+                  <nav class="crumbs" id="countCrumbs" aria-label="Breadcrumb"></nav>
+                  <span class="prod-count" id="countCrumbMeta">611 countable</span>
+                  <button class="low-toggle" id="lowToggle" role="switch" aria-checked="false" hidden><span>Low stock only</span><span class="switch" aria-hidden="true"></span></button>
+                </div>
               </div>
 
               <div class="screen-scroll" id="countScroll">
@@ -426,10 +435,6 @@ button{font:inherit;cursor:pointer;min-height:44px}
                 <div class="continue-wrap">
                   <p class="continue-label">Continue</p>
                   <div id="continueList"></div>
-                </div>
-                <div class="crumb-row">
-                  <nav class="crumbs" aria-label="Breadcrumb"><span class="cur">Count</span></nav>
-                  <span class="prod-count">611 countable</span>
                 </div>
                 <div class="count-list">
                   <button class="cat-tile" id="catVapes">
@@ -459,10 +464,6 @@ button{font:inherit;cursor:pointer;min-height:44px}
 
               <!-- Brands: one per row, switch freely — your place is kept -->
               <div class="count-view" id="countBrands" hidden>
-                <div class="crumb-row">
-                  <nav class="crumbs" aria-label="Breadcrumb"><button data-go="cats">Count</button><span class="sep">›</span><span class="cur">Disposable vapes</span></nav>
-                  <span class="prod-count">611 countable</span>
-                </div>
                 <div class="count-list">
                   <button class="cat-tile" data-brand="foger" data-label="Foger">
                     <img class="cat-img" src="data:image/jpeg;base64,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" alt="Disposable vape product photo — stand-in for Foger">
@@ -489,19 +490,11 @@ button{font:inherit;cursor:pointer;min-height:44px}
 
               <!-- Product lines for the chosen brand: one per row, built by script -->
               <div class="count-view" id="countLines" hidden>
-                <div class="crumb-row">
-                  <nav class="crumbs" aria-label="Breadcrumb"><button data-go="cats">Count</button><span class="sep">›</span><button data-go="brands">Disposable vapes</button><span class="sep">›</span><span class="cur" id="crumbBrand">Foger</span></nav>
-                  <span class="prod-count" id="lineCount"></span>
-                </div>
                 <div class="count-list" id="lineList"></div>
               </div>
 
               <!-- Flavours: one per row, fixed-size row, ADD swaps for the steppers -->
               <div class="count-view" id="countFlavours" hidden>
-                <div class="crumb-row">
-                  <nav class="crumbs" aria-label="Breadcrumb"><button data-go="cats">Count</button><span class="sep">›</span><button data-go="lines" id="crumbFlavBrand">Foger</button><span class="sep">›</span><span class="cur" id="crumbLine">Foger Bit 35K</span></nav>
-                  <button class="low-toggle" id="lowToggle" role="switch" aria-checked="false"><span>Low stock only</span><span class="switch" aria-hidden="true"></span></button>
-                </div>
                 <div id="flavRows"></div>
                 <p class="helper" id="flavMore" style="text-align:center;margin:2px 12px 0"></p>
               </div>
@@ -522,12 +515,34 @@ button{font:inherit;cursor:pointer;min-height:44px}
               </div>
             </div><!-- /screenCount -->
 
-            <div class="tab-screen" id="screenPlaceholder" hidden>
-              <div class="ts-ico" id="tsIco"></div>
-              <h3 id="tsTitle">Wholesale</h3>
-              <p id="tsDesc"></p>
-              <div class="ts-rows" id="tsRows"></div>
-              <p class="ts-back">Design mockup only — this tab shows where the screen would sit. Tap <b>Review</b> below to go back to the list.</p>
+            <!-- Wholesale, Suppliers and Settings share Count's top exactly:
+                 black header tile, toolbar, pinned breadcrumb row, then the
+                 list below. No centered logo, no description underneath. -->
+            <div id="screenPlaceholder" class="screen" hidden>
+              <div class="pinned-head">
+                <div class="black-banner">
+                  <div class="thumb" id="tsIco"></div>
+                  <div style="flex:1;min-width:0">
+                    <h3 id="tsTitle">Wholesale</h3>
+                    <p id="tsDesc"></p>
+                    <div class="save-note" id="tsNote" style="margin-top:10px;font-size:13px;font-weight:600;color:#d4d4d4"></div>
+                  </div>
+                </div>
+                <div class="toolbar">
+                  <div class="search">
+                    <span aria-hidden="true">⌕</span>
+                    <input id="tsSearch" type="search" placeholder="Search…" aria-label="Search this tab in mockup">
+                  </div>
+                </div>
+                <div class="crumb-row pinned">
+                  <nav class="crumbs" aria-label="Breadcrumb"><span class="cur" id="tsCrumb">Wholesale</span></nav>
+                  <span class="prod-count" id="tsMeta"></span>
+                </div>
+              </div>
+              <div class="screen-scroll" id="tsScroll">
+                <div class="count-list" id="tsRows"></div>
+                <p class="helper" style="margin:2px 16px 0">Design mockup only — this tab shows where the screen would sit. Tap <b>Review</b> or <b>Count</b> below to go back.</p>
+              </div>
             </div>
 
             <nav class="tab-bar" role="tablist" aria-label="PuffBuddy sections (design mockup)">
@@ -578,7 +593,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
         <div class="anatomy">
           <h4>What I borrowed from Medusa, exactly</h4>
           <div class="anatomy-grid">
-            <div><b>Top</b>Black tile pinned to the top, then search on Review / brand chips on Count, then the list — no progress bar, nothing jumps when you switch pages or tap a brand</div>
+            <div><b>Top</b>Black tile pinned to the top, then search on Review / brand chips + breadcrumb on Count, then the list — no progress bar, nothing jumps when you switch pages or tap a brand. Wholesale, Suppliers and Settings use Count's exact top, no centered logo block</div>
             <div><b>Row</b>Small photo left, bold name, grey brand line, price + IN STOCK underneath — from the Fifty Bar flavour list</div>
             <div><b>Bottom</b>Floating Sort | Filter pill on Review, as in the Medusa shots — but <b>not on Count</b>, where the single Low stock toggle is the only control. Below it, a WhatsApp-style tab bar — Review · Count · Wholesale · Suppliers · Settings — always in thumb reach</div>
           </div>
@@ -646,7 +661,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
             <div>
               <h4>Counting apps <span>· OpticCount pattern</span></h4>
               <p>Counting apps keep <b>one row per item and a fixed − / + stepper</b> that never moves as you work down a shelf. You already asked for this in Count — fixed tiles, tap to focus, next tile scrolls into place.</p>
-              <div class="borrow"><b>Borrow for PuffBuddy:</b> keep actions in the exact same spot on every row. In Review that’s Approve / Remove on the right; in Count each flavour is one Medusa-compact row of about 76px — ADD + swaps in place for the compact HAND and ORDER steppers inside the same row, and a finished flavour sinks greyed to the bottom instead of hiding.</div>
+              <div class="borrow"><b>Borrow for PuffBuddy:</b> keep actions in the exact same spot on every row. In Review that’s Approve / Remove on the right; in Count each flavour is one Medusa-compact row of about 76px — ADD + swaps in place for HAND and ORDER side by side in one straight line, one column each, inside the same row, and a finished flavour sinks greyed to the bottom instead of hiding.</div>
             </div>
           </article>
 
@@ -673,10 +688,10 @@ button{font:inherit;cursor:pointer;min-height:44px}
           <p>Keep PuffBuddy black-and-white and photo-led. Make Review look like Medusa’s flavour list, and keep Count’s fixed steppers like a counting app.</p>
           <ol>
             <li>Review: compact Medusa rows (left side) — 6–7 per screen</li>
-            <li>Header: black tile pinned to the top on both pages — New flavours + search on Review, 611 countable / 88 pending + brand chips on Count. No progress bar, no layout jump when switching pages or tapping a brand; only the list below scrolls</li>
+            <li>Header: black tile pinned to the top on every page — New flavours + search on Review, 611 countable / 88 pending + brand chips + breadcrumb on Count, and Wholesale / Suppliers / Settings get that same Count top (clean header, then content — no centered logo or description). No progress bar, no layout jump when switching pages or drilling into a brand or line; the chips and breadcrumb stay put, only the list below changes</li>
             <li>Review keeps the floating Sort | Filter pill; Count has no search and no pill — just the Low stock toggle. Bottom tab bar stays put, actions never move</li>
-            <li>Count: opens with Continue (work in progress, tap to jump back in; counts save as you go), header counts out of 611 countable with 88 pending separate, then category → brand → product line → flavours — switch brands freely from the pinned chips, place kept. Medusa-compact flavour rows, about 76px each, where ADD + swaps in place for the compact HAND and ORDER steppers inside the same row; finished rows sink greyed to the bottom. Start fresh is separate, behind a confirm, and keeps history and approvals. Once anything is counted — full or partial — a bottom summary bar shows flavours to order and the estimated cost at best prices, with a Wholesale button to decide suppliers; Count rows stay quantities-only, no per-item prices</li>
-            <li>Wholesale: the ordered / blocker / savings decisions live there, not on Count</li>
+            <li>Count: opens with Continue (work in progress, tap to jump back in; counts save as you go), header counts out of 611 countable with 88 pending separate, then category → brand → product line → flavours — switch brands freely from the pinned chips, place kept. Medusa-compact flavour rows, about 76px each, where ADD + swaps in place for HAND and ORDER side by side in one straight line — HAND in one column, ORDER in the next — inside the same row; finished rows sink greyed to the bottom. Start fresh is separate, behind a confirm, and keeps history and approvals. Once anything is counted — full or partial — a bottom summary bar shows flavours to order and the estimated cost at best prices, with a Wholesale button to decide suppliers; Count rows stay quantities-only, no per-item prices</li>
+            <li>Wholesale: the ordered / blocker / savings decisions live there, not on Count — and Wholesale, Suppliers and Settings all open with Count's top, so moving between tabs feels like one screen</li>
           </ol>
         </div>
         <p class="helper" style="margin-top:12px">Note on the sketches above: the Grocy / counting / photo-first cards are pattern sketches I drew from the search descriptions — not screenshots — so nothing fake is passed off as a real app screen. Your four photos above are the real screenshots.</p>
@@ -817,15 +832,26 @@ button{font:inherit;cursor:pointer;min-height:44px}
   });
   // Bottom tab bar (mockup navigation only)
   var screenReview=document.getElementById('screenReview'), screenPh=document.getElementById('screenPlaceholder');
-  var tsIco=document.getElementById('tsIco'), tsTitle=document.getElementById('tsTitle'), tsDesc=document.getElementById('tsDesc'), tsRows=document.getElementById('tsRows');
+  var tsIco=document.getElementById('tsIco'), tsTitle=document.getElementById('tsTitle'), tsDesc=document.getElementById('tsDesc'), tsNote=document.getElementById('tsNote'),
+      tsCrumb=document.getElementById('tsCrumb'), tsMeta=document.getElementById('tsMeta'), tsRows=document.getElementById('tsRows'),
+      tsSearch=document.getElementById('tsSearch'), tsScroll=document.getElementById('tsScroll');
   var icoCart='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.1h7.9a1.5 1.5 0 0 0 1.5-1.2L20.5 7H6"/></svg>';
   var icoStore='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.7-5h14.6L21 9M3 9h18M3 9v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9"/><path d="M9 21v-6h6v6"/></svg>';
   var icoGear='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
+  // Same top as Count on every page: black header tile with a short status
+  // line, toolbar, pinned breadcrumb, then the list. The long explanation
+  // that used to sit centered under a logo is gone.
   var tabScreens={
-    wholesale:{title:'Wholesale',ico:icoCart,desc:'Buy from the wholesalers: compare AWS, FS, Ludicrous and Xpress prices side by side, then preview the order — using the same counts as Count. The ordered, blocker and savings decisions live here in Wholesale, not on Count.',rows:[['Compare prices','4 suppliers'],['Ordered / blockers / savings','Decided here'],['Preview order','Counted items'],['Cheapest total','Solid black']]},
-    suppliers:{title:'Suppliers',ico:icoStore,desc:'Your wholesale accounts in one place — who carries what, and where each flavour was last seen in stock.',rows:[['AWS','Account'],['FS','Account'],['Ludicrous','Account'],['Xpress','Account']]},
-    settings:{title:'Settings',ico:icoGear,desc:'Where this review list lives in the real app — plus catalog, order and store settings.',rows:[['New flavours to review','88 pending'],['Catalog','611 countable · 88 pending'],['Orders','Saved orders']]}
+    wholesale:{title:'Wholesale',ico:icoCart,desc:'Compare 4 suppliers',note:'Decide suppliers here',meta:'4 suppliers',search:'Search wholesale…',rows:[['Compare prices','AWS · FS · Ludicrous · Xpress'],['Ordered / blockers / savings','Decided here'],['Preview order','Counted items'],['Cheapest total','Solid black']]},
+    suppliers:{title:'Suppliers',ico:icoStore,desc:'Wholesale accounts',note:'Who carries what',meta:'4 accounts',search:'Search suppliers…',rows:[['AWS','Account'],['FS','Account'],['Ludicrous','Account'],['Xpress','Account']]},
+    settings:{title:'Settings',ico:icoGear,desc:'Catalog and orders',note:'88 flavours pending',meta:'611 countable',search:'Search settings…',rows:[['New flavours to review','88 pending'],['Catalog','611 countable · 88 pending'],['Orders','Saved orders']]}
   };
+  tsSearch.addEventListener('input',function(){
+    var q=tsSearch.value.toLowerCase().trim();
+    tsRows.querySelectorAll('.ts-row').forEach(function(r){
+      r.style.display=(!q||r.textContent.toLowerCase().indexOf(q)>-1)?'':'none';
+    });
+  });
   document.querySelectorAll('.tab-btn').forEach(function(btn){
     btn.addEventListener('click',function(){
       document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.toggle('active',b===btn); b.setAttribute('aria-selected', b===btn?'true':'false')});
@@ -836,9 +862,11 @@ button{font:inherit;cursor:pointer;min-height:44px}
         showCount('cats'); showToast('Count');
       }else{
         var s=tabScreens[key]; if(!s)return;
-        tsIco.innerHTML=s.ico; tsTitle.textContent=s.title; tsDesc.textContent=s.desc;
-        tsRows.innerHTML=s.rows.map(function(r){return '<div class="ts-row">'+r[0]+'<span>'+r[1]+'</span></div>'}).join('');
-        screenReview.hidden=true; screenCount.hidden=true; screenPh.hidden=false;
+        tsIco.innerHTML=s.ico; tsTitle.textContent=s.title; tsDesc.textContent=s.desc; tsNote.textContent=s.note;
+        tsCrumb.textContent=s.title; tsMeta.textContent=s.meta;
+        tsSearch.value=''; tsSearch.placeholder=s.search;
+        tsRows.innerHTML=s.rows.map(function(r){return '<div class="ts-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>'}).join('');
+        screenReview.hidden=true; screenCount.hidden=true; screenPh.hidden=false; tsScroll.scrollTop=0;
         showToast(s.title+' — mockup tab only, nothing live opens here');
       }
     });
@@ -889,8 +917,8 @@ button{font:inherit;cursor:pointer;min-height:44px}
   var lineTouched={sppod:1}, touchSeq=1, nextDoneSeq=3;
   var currentBrand='foger', currentLine=null, activeKey=null, lowOnly=false, currentCountView='cats';
   var countScroll=document.getElementById('countScroll');
-  var flavRows=document.getElementById('flavRows'), crumbLine=document.getElementById('crumbLine'),
-      crumbBrand=document.getElementById('crumbBrand'), crumbFlavBrand=document.getElementById('crumbFlavBrand'),
+  var flavRows=document.getElementById('flavRows'),
+      countCrumbs=document.getElementById('countCrumbs'), countCrumbMeta=document.getElementById('countCrumbMeta'),
       flavMore=document.getElementById('flavMore'),
       summaryBar=document.getElementById('countSummaryBar'), csOrder=document.getElementById('csOrder'),
       csEstimate=document.getElementById('csEstimate'), csCounted=document.getElementById('csCounted'),
@@ -946,12 +974,55 @@ button{font:inherit;cursor:pointer;min-height:44px}
   // scrolling list, so they cannot move. Switching views only swaps the
   // list below them and puts that list back at its top — the phone, the
   // tab bar and the page around them stay exactly where they were.
+  // The breadcrumb lives in the pinned header, in one fixed row under the
+  // brand chips. Drilling into a brand or a line only rewrites its text in
+  // place and swaps the list below — the header, chips and breadcrumb
+  // themselves never move, disappear or come back.
+  function renderCountCrumbs(){
+    var parts, meta='611 countable';
+    if(currentCountView==='brands'){
+      parts=[['Count','cats'],['Disposable vapes',null]];
+    }else if(currentCountView==='lines'){
+      parts=[['Count','cats'],['Disposable vapes','brands'],[brandData[currentBrand].label,null]];
+      meta=brandData[currentBrand].lines.length+' lines';
+    }else if(currentCountView==='flavours' && currentLine){
+      var d=lineData[currentLine];
+      parts=[['Count','cats'],[brandData[d.brand].label,'lines'],[d.title.replace(brandData[d.brand].label+' ',''),null]];
+    }else{
+      parts=[['Count',null]];
+    }
+    countCrumbs.innerHTML='';
+    parts.forEach(function(part,i){
+      if(i>0){
+        var sep=document.createElement('span'); sep.className='sep'; sep.textContent='›';
+        countCrumbs.appendChild(sep);
+      }
+      if(part[1]){
+        var btn=document.createElement('button');
+        btn.type='button'; btn.textContent=part[0];
+        btn.addEventListener('click',function(){
+          deactivate();
+          if(part[1]==='lines')renderLines();
+          showCount(part[1]);
+        });
+        countCrumbs.appendChild(btn);
+      }else{
+        var cur=document.createElement('span'); cur.className='cur'; cur.textContent=part[0];
+        countCrumbs.appendChild(cur);
+      }
+    });
+    var inFlavours=(currentCountView==='flavours');
+    lowToggle.hidden=!inFlavours;
+    countCrumbMeta.hidden=inFlavours;
+    countCrumbMeta.textContent=meta;
+  }
   function showCount(view){
     currentCountView=view;
     screenReview.hidden=true; screenPh.hidden=true; screenCount.hidden=false;
     Object.keys(countViews).forEach(function(k){countViews[k].hidden=(k!==view);});
     countScroll.scrollTop=0;
     syncBrandSwitch();
+    renderCountCrumbs();
     if(view==='cats'){ startFreshConfirm.hidden=true; renderContinue(); refreshProgress(); }
   }
   // Bottom summary bar: hidden until anything is counted — a full count or
@@ -1042,12 +1113,13 @@ button{font:inherit;cursor:pointer;min-height:44px}
       zone.appendChild(btn);
       return;
     }
-    // ADD + swaps in place for the compact HAND and ORDER steppers, both
-    // inside the same ~76px row. Minus stops at zero — never deletes.
+    // ADD + swaps in place for HAND and ORDER side by side in one straight
+    // line — HAND in one column, ORDER in the next, label over its stepper,
+    // both inside the same ~76px row. Minus stops at zero — never deletes.
     var pair=document.createElement('div'); pair.className='stepper-pair';
     pair.addEventListener('click',function(e){ e.stopPropagation(); });
     [['Hand','In hand','inn'],['Order','To order','ord']].forEach(function(field){
-      var row=document.createElement('div'); row.className='stepper-row';
+      var row=document.createElement('div'); row.className='stepper-col';
       var lab=document.createElement('span'); lab.className='step-label'; lab.textContent=field[0];
       var box=document.createElement('div'); box.className='stepper';
       var minus=document.createElement('button');
@@ -1111,9 +1183,8 @@ button{font:inherit;cursor:pointer;min-height:44px}
     syncBrandSwitch();
   }
   function syncBrandSwitch(){
-    var inBrand=(currentCountView==='lines' || currentCountView==='flavours');
     document.querySelectorAll('[data-brand-chip]').forEach(function(btn){
-      var on=inBrand && btn.dataset.brandChip===currentBrand;
+      var on=(btn.dataset.brandChip===currentBrand);
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', on?'true':'false');
     });
@@ -1122,8 +1193,6 @@ button{font:inherit;cursor:pointer;min-height:44px}
     currentLine=key; currentBrand=lineData[key].brand; activeKey=null; lowOnly=false;
     lowToggle.setAttribute('aria-checked','false');
     var d=lineData[key];
-    crumbLine.textContent=d.title.replace(brandData[d.brand].label+' ','');
-    crumbFlavBrand.textContent=brandData[d.brand].label;
     flavMore.textContent=d.totalLabel+' · '+d.more;
     flavRows.innerHTML='';
     d.flavours.forEach(function(f,i){
@@ -1152,8 +1221,6 @@ button{font:inherit;cursor:pointer;min-height:44px}
   }
   function renderLines(){
     var brand=brandData[currentBrand];
-    crumbBrand.textContent=brand.label;
-    document.getElementById('lineCount').textContent=brand.lines.length+' lines';
     var list=document.getElementById('lineList');
     list.innerHTML='';
     brand.lines.forEach(function(line){
@@ -1180,13 +1247,6 @@ button{font:inherit;cursor:pointer;min-height:44px}
     renderLines();
     showCount('lines');
   }
-  document.querySelectorAll('[data-go]').forEach(function(b){
-    b.addEventListener('click',function(){
-      deactivate();
-      if(b.dataset.go==='lines')renderLines();
-      showCount(b.dataset.go);
-    });
-  });
   document.getElementById('catVapes').addEventListener('click',function(){ showCount('brands'); });
   document.querySelectorAll('[data-brand]').forEach(function(t){
     t.addEventListener('click',function(){ openBrand(t.dataset.brand); });
@@ -1223,6 +1283,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
     showToast('Wholesale — decide suppliers for this count');
   });
   renderBrandSwitch();
+  renderCountCrumbs();
   renderContinue(); refreshProgress();
   // Lightbox
   var lb=document.getElementById('lightbox'), lbImg=document.getElementById('lbImg'), lbCap=document.getElementById('lbCap');
