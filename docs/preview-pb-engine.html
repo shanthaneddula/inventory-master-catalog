@@ -519,6 +519,34 @@ td.mx-sticky{cursor:pointer}
 .rev-title{font-size:15px;font-weight:800;margin:14px 0 2px}
 .rev-count{font-size:13px;color:var(--dim)}
 .rev-group{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin:12px 0 6px}
+
+/* Wholesale tab (v1.9) — overall table + one-wholesaler browse */
+.ws-viewswitch{display:flex;gap:8px;margin:8px 0}
+.ws-viewswitch .adv-btn{flex:1}
+.ws-colall{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-weight:700}
+.ws-grouptick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;font-size:13px}
+.ws-cells{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.wscell{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px;padding:5px 2px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit;font-size:12px;line-height:1.25;cursor:pointer;color:#000}
+.wsc-name{font-weight:800;font-size:11px}
+.wsc-price{font-weight:800}
+.wsc-status{color:#666;font-size:11px}
+.wscell.ticked{background:#000;color:#fff;border-color:#000}
+.wscell.ticked .wsc-status{color:#ddd}
+.wscell.blocked .wsc-status{color:#b45309}
+.wscell.ticked.blocked .wsc-status{color:#fbbf24}
+.wscell.nocarry{opacity:.55}
+.ws-tickbar{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:#f7f7f7}
+.ws-tickbar.blocked{border-color:#b45309}
+.ws-tickwho{font-weight:800;flex:1;min-width:0}
+.ws-linetotal{font-weight:800;white-space:nowrap}
+.ws-x{flex:0 0 auto;min-width:44px;min-height:44px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit;font-size:16px;cursor:pointer}
+.ws-summary{margin:8px 0}
+.ws-totalbar{margin:8px 0}
+.ws-suprow{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}
+.ws-draftlines{margin-top:6px;border-top:1px dashed var(--border);padding-top:6px}
+.ws-draftline{display:flex;align-items:center;gap:8px;padding:4px 0}
+.ws-draftline span:first-child{flex:1;min-width:0}
+#pb-totals.tappable{cursor:pointer}
 </style>
 </head>
 <body>
@@ -536,6 +564,7 @@ td.mx-sticky{cursor:pointer}
     <button id="tab-count" class="tab active" type="button" role="tab" aria-selected="true">Count</button>
     <button id="tab-verify" class="tab" type="button" role="tab" aria-selected="false">Verify</button>
     <button id="tab-supplier" class="tab" type="button" role="tab" aria-selected="false">By Supplier</button>
+    <button id="tab-wholesale" class="tab" type="button" role="tab" aria-selected="false">Wholesale</button>
   </nav>
 </header>
 <main>
@@ -567,6 +596,9 @@ td.mx-sticky{cursor:pointer}
     </select>
     <p class="verify-note">Only this supplier's prices and stock. Ordering here updates Count and Verify.</p>
     <div id="suplist"></div>
+  </section>
+  <section id="main-wholesale" class="hidden">
+    <div id="ws-root"></div>
   </section>
   <section id="main-history" class="hidden">
     <div id="history-root"></div>
@@ -635,6 +667,19 @@ td.mx-sticky{cursor:pointer}
     const c = byId.get(Number(id));
     return !!(c && c.pendingApproval && !approvedIds.has(Number(id)));
   }
+  /* Archived flavours (v1.8 approval lifecycle): the extension records
+     archive/reject decisions in localStorage 'puffbuddy.approvals.v1'.
+     The engine reads that overlay directly (no load-order coupling), so
+     an archived flavour is uncountable at the state layer, like pending. */
+  const APPROVALS_OVERLAY_KEY = 'puffbuddy.approvals.v1';
+  function isArchived(id) {
+    try {
+      const raw = localStorage.getItem(APPROVALS_OVERLAY_KEY);
+      const o = raw ? JSON.parse(raw) : null;
+      return !!(o && o.archived && o.archived[Number(id)]);
+    } catch (e) { return false; }
+  }
+  function isUncountable(id) { return isPending(id) || isArchived(id); }
   function getPendingItems() { return catalog.filter(c => isPending(c.id)); }
   function approveItem(id) {
     id = Number(id);
@@ -783,27 +828,38 @@ td.mx-sticky{cursor:pointer}
     return n > 0 ? n : DEFAULT_BOX_UNITS;
   }
 
-  function setInHand(id, v) {
-    // Pending items are visible but uncountable until approved (see above).
-    if (isPending(id)) return;
-    const e = entry(id);
+  function setInHand(id, v, opts) {
+    // Pending/archived items are visible but uncountable until approved
+    // (see above). Clearing (null) is always allowed: archive clears live
+    // counts through here after marking the overlay, restore puts them
+    // back after un-marking it. opts.quiet skips the countedAt stamp:
+    // internal flows (archive clear/restore, draft load, Wholesale send
+    // zero/restore, received stock) move counts without a hand count.
     const n = (v === '' || v == null) ? null : Math.max(0, Math.floor(Number(v)) || 0);
+    if (isUncountable(id) && n !== null) return;
+    const e = entry(id);
     if (e.inHand === n) return;
     e.inHand = n; e.updatedAt = Date.now();
+    if (!(opts && opts.quiet)) e.countedAt = Date.now();
     scheduleSave(); emit();
   }
 
-  function setBoxes(id, v) {
-    // Pending items are visible but uncountable until approved (see above).
-    // This is the central guard: every order path (Count steppers, Verify
-    // matrix tap auto-add, By Supplier steppers, draft load, undo) routes
-    // through setBoxes, so a pending item can never reach an order total,
-    // the Verify table, the send guard, or placeOrder.
-    if (isPending(id)) return;
-    const e = entry(id);
+  function setBoxes(id, v, opts) {
+    // Pending/archived items are visible but uncountable until approved
+    // (see above). This is the central guard: every order path (Count
+    // steppers, Verify matrix tap auto-add, By Supplier steppers, draft
+    // load, undo, Wholesale send) routes through setBoxes, so an
+    // uncountable item can never reach an order total, the Verify table,
+    // the send guard, or placeOrder. Clearing to 0 is always allowed:
+    // archive clears live counts through here after marking the overlay,
+    // and the Wholesale send zeroes every line before setting the ticked
+    // ones.
     const n = (v === '' || v == null) ? null : Math.max(0, Math.floor(Number(v)) || 0);
+    if (isUncountable(id) && n !== 0 && n !== null) return;
+    const e = entry(id);
     if (e.boxes === n) return;
     e.boxes = n; e.updatedAt = Date.now();
+    if (!(opts && opts.quiet)) e.countedAt = Date.now();
     scheduleSave(); emit();
   }
 
@@ -915,6 +971,24 @@ td.mx-sticky{cursor:pointer}
       if (e.inHand != null || e.boxes != null || e.hold) filled++;
     });
     return { filled, total: catalog.length };
+  }
+
+  /* ---------- count timeline ----------
+     Every hand count (an in-hand or to-order change through the setters)
+     stamps countedAt on the entry — persisted with the entry by autosave,
+     so it survives reload. Internal flows pass {quiet:true} and never
+     rewrite it. The timeline reads the latest stamp per counted flavour. */
+  function getCountEvents() {
+    const out = [];
+    catalog.forEach(c => {
+      const e = get(c.id);
+      if (!e.countedAt) return;
+      if (!(e.inHand > 0 || e.boxes > 0 || e.hold)) return;
+      out.push({ at: e.countedAt, itemId: c.id, brand: c.brand, seriesLabel: c.seriesLabel,
+                 flavorName: c.flavorName, inHand: e.inHand, boxes: e.boxes, hold: !!e.hold });
+    });
+    out.sort((a, b) => b.at - a.at);
+    return out;
   }
 
   /* Per-brand filled counts for the Brand Dashboard (first screen of Count). */
@@ -1690,6 +1764,11 @@ function bestSupplier(id) {
    price-less rows are never assigned. Stored on the item entry (e.supplier),
    so it persists with the rest of the item state. */
 function assignedSupplier(id) {
+  // Archived flavours report no assignment: a stale override from before
+  // an archive must not surface anywhere (chip, matrix, send guard) — the
+  // item is out of every order path. (Pending items are untouched here:
+  // they never hold an override, and their best-supplier chip stays.)
+  if (isArchived(id)) return null;
   const ov = get(id).supplier;
   if (ov === 'none') return null;
   if (ov) {
@@ -1708,11 +1787,12 @@ function assignedSupplier(id) {
 /* supId: a supplier id, 'none' (force Needs Supplier), or null ("Use best" —
    clears the override). */
 function setSupplierOverride(id, supId) {
-  // Pending items take no supplier assignment until approved — otherwise a
-  // matrix tap or sheet pick could mark one assigned while it is still
-  // unorderable. (The sheet/matrix are unreachable for pending items, but
-  // the guard keeps the invariant at the state layer, not the UI layer.)
-  if (isPending(id)) return;
+  // Pending/archived items take no supplier assignment until approved —
+  // otherwise a matrix tap or sheet pick could mark one assigned while it
+  // is still unorderable. (The sheet/matrix are unreachable for pending
+  // items, but the guard keeps the invariant at the state layer, not the
+  // UI layer.) Clearing (null, "Use best") is always allowed.
+  if (isUncountable(id) && supId != null) return;
   const e = entry(id);
   const v = supId == null ? null : String(supId);
   if (e.supplier === v) return;
@@ -2087,9 +2167,10 @@ placeOrder = function (scope, supplierFor) {
 };
 
 function toggleHold(id) {
-  // A held item counts as "filled" in progress, so a pending item must not
-  // be holdable either — it is not a real catalog item until approved.
-  if (isPending(id)) return;
+  // A held item counts as "filled" in progress, so a pending/archived item
+  // must not be holdable either — it is not a real catalog item until
+  // approved.
+  if (isUncountable(id)) return;
   const e = entry(id);
   e.hold = !e.hold;
   e.updatedAt = Date.now();
@@ -2154,7 +2235,7 @@ document.addEventListener('click', ev => {
     assignedSupplier, setSupplierOverride, consolidateSuppliers,
     renderCount, toggleHold, updateTile: updateTileEl, clearOrder: clearOrderBoxes,
     reconcileFocus,
-    isPending, getPendingItems, approveItem, removeItem,
+    isPending, getPendingItems, approveItem, removeItem, isUncountable, isArchived, getCountEvents,
     _snapshot: () => snapshot,
     _reset: () => { state.items = {}; state.batches = []; state.ui.openKey = null; state.ui.countCollapsed = {}; state.ui.verifyGroup = 'brand'; state.ui.focusedTile = null; save(); emit(); }
   };
@@ -2197,6 +2278,35 @@ document.addEventListener('click', ev => {
 <script id="pb-extension">
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.9 (2026-12-07) — Wholesale manual selection per Reddy's rule: NO
+ * automatic split. Reddy ticks lines into each supplier's order
+ * (PB.setWholesaleTick / tickWholesaleGroup), sees per-supplier
+ * subtotals + a one-supplier comparison (PB.getWholesaleTotals), saves
+ * per-supplier drafts (PB.saveWholesaleOrders) and places exactly what
+ * he ticked (PB.sendWholesaleOrder; blocked lines need his sendAnyway).
+ * Supplier-scoped drafts send only their lines; other counts preserved.
+ * v1.8 (2026-12-07) — approval lifecycle per Reddy's rules: only Reddy
+ * approves; Remove = reject pending (excluded, catalog data kept);
+ * approved flavours with counts are archived (frozen, history intact),
+ * never silently deleted; every action audited (who/when). Pending /
+ * archived / rejected flavours are locked out of counts, orders,
+ * matrix, totals and blockers. Additive over v1.7.
+ * v1.7 (2026-12-06) — snapshot honesty + demo-data guard. Verify matrix and
+ * send blockers gain a snapshot block {snapshotAt, checkedLabel "Checked
+ * Dec 3", ageDays, isStale, banner}; cells gain checkedAt, snapshotState
+ * (found/not-found) and snapshotLabel ("Not found Dec 3" — a missing row
+ * means "not in the Dec 3 check", not "supplier doesn't carry it");
+ * decisions/blockers gain blockerLabel/reasonLabel in the same honest
+ * wording; matrix gains columns[] (always all 4 suppliers) and each series
+ * gains supplierCoverage so the UI renders every column instead of hiding
+ * empty ones. PB.loadDemoData(opts) now refuses to touch a browser that
+ * already holds real counts/orders (returns {blocked:true,...}, mutates
+ * nothing); {force:true} backs up state+orders first and
+ * PB.restoreDemoBackup() puts them back. Additive over v1.6.
+ * v1.6 (2026-12-06) — PB.loadDemoData(): deterministic example data across
+ * all 4 suppliers for testing in a fresh browser/profile (working counts,
+ * saved + placed drafts, a received order, a sent order with one unassigned
+ * line for the repair flow). Additive over v1.5.
  * v1.5 (2026-12-06) — Verify decision fields for the dense decision table:
  * each matrix item gains decision {priority 0 blocker / 1 savings available /
  * 2 ok / 3 no order, needsDecision, blockerReason, bestSupplierId,
@@ -2274,6 +2384,46 @@ document.addEventListener('click', ev => {
     if (status === "LOW") return "● LOW" + (qty != null ? " ≤" + qty : "");
     return status;
   }
+  /* v1.7 snapshot honesty: a missing snapshot row means "not found in the
+     last supplier check", never "this supplier doesn't carry it". Labels
+     carry the check date so staleness is always visible in the UI. */
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function shortDate(ts) {
+    if (ts == null) return "—";
+    var d = new Date(ts);
+    return MONTHS[d.getMonth()] + " " + d.getDate();
+  }
+  function snapshotInfo() {
+    var fr = PB.getSupplierFreshness();
+    var at = fr.snapshotAt;
+    /* Calendar-day age in the viewer's timezone: a Dec 3 evening check
+       reads "3 days old" on Dec 6, matching how the date is spoken. */
+    var ageDays = null;
+    if (at != null) {
+      var a = new Date(at), b = new Date();
+      var da = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+      var db = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+      ageDays = Math.max(0, Math.round((db - da) / 86400000));
+    }
+    var checkedLabel = at == null ? "Not checked yet" : "Checked " + shortDate(at);
+    var isStale = fr.suppliers.some(function (s) { return s.isStale; });
+    var banner = at == null ? "No supplier check on file yet"
+      : "Supplier data checked " + shortDate(at) + (ageDays > 0
+        ? " · " + ageDays + (ageDays === 1 ? " day" : " days") + " old — prices and stock may have changed"
+        : " · today");
+    return {
+      snapshotAt: at, snapshotAtLabel: fr.snapshotAtLabel,
+      checkedLabel: checkedLabel, shortDate: shortDate(at),
+      ageDays: ageDays, isStale: isStale, banner: banner
+    };
+  }
+  function blockerLabelFor(reason, snap) {
+    var when = snap && snap.snapshotAt != null ? snap.shortDate : null;
+    if (reason === "no-snapshot") return when ? "Not found in the " + when + " check at any supplier" : "No supplier check on file";
+    if (reason === "all-out") return when ? "Out of stock at every supplier (" + when + " check)" : "Out of stock at every supplier";
+    if (reason === "no-price") return when ? "Found " + when + " but no price listed" : "Found but no price listed";
+    return null;
+  }
   function onOrderMap() {
     if (typeof PB.onOrderIndex !== "function") return new Map();
     var m = PB.onOrderIndex();
@@ -2329,6 +2479,120 @@ document.addEventListener('click', ev => {
     };
   }
 
+  /* ============ v1.8: approval lifecycle (Reddy's rules) ============
+     Only Reddy approves. Remove = reject a pending flavour (excluded
+     from the app; catalog data is never deleted). An approved flavour
+     with counts/orders is archived — counts frozen out of totals,
+     history intact — never silently deleted. Every approve / reject /
+     archive / restore writes an audit entry (who/when). Approval state
+     syncs with the engine (approveItem / removeItem / isPending) when
+     present; the overlay (puffbuddy.approvals.v1) holds audit +
+     archived/rejected records + a fallback approved set. */
+  var APPROVALS_KEY = "puffbuddy.approvals.v1";
+  /* Capture engine approval functions before the extension wraps them. */
+  PB._engineApproveItem = (typeof PB.approveItem === "function") ? PB.approveItem : null;
+  PB._engineRemoveItem = (typeof PB.removeItem === "function") ? PB.removeItem : null;
+  PB._engineIsPending = (typeof PB.isPending === "function") ? PB.isPending : null;
+  function loadApprovals() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(APPROVALS_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.audit && o.archived && o.rejected) return o;
+    } catch (e) {}
+    return { audit: [], archived: {}, rejected: {}, approvedFallback: {} };
+  }
+  function saveApprovals(o) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(APPROVALS_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function approvalAudit(o, itemId, action, by, note) {
+    o.audit.push({ itemId: Number(itemId), action: action, by: by || "Reddy", at: Date.now(), note: note || "" });
+  }
+  function enginePending(id) {
+    if (PB._engineIsPending) return !!PB._engineIsPending(id);
+    var c = PB.byId.get(Number(id));
+    return !!(c && c.pendingApproval);
+  }
+  function approvalStateOf(id) {
+    var o = loadApprovals();
+    if (o.archived[id]) return "archived";
+    if (o.rejected[id]) return "rejected";
+    if (o.approvedFallback[id]) return "approved";
+    return enginePending(id) ? "pending" : "approved";
+  }
+  function isCountable(id) { return approvalStateOf(id) === "approved"; }
+
+  PB.getApprovalState = function (itemId) { return approvalStateOf(Number(itemId)); };
+  PB.isCountable = function (itemId) { return isCountable(Number(itemId)); };
+  PB.getApprovalSummary = function () {
+    var s = { countable: 0, pending: 0, rejected: 0, archived: 0, catalogTotal: PB.catalog.length };
+    var o = loadApprovals();
+    PB.catalog.forEach(function (c) {
+      var st = o.archived[c.id] ? "archived" : o.rejected[c.id] ? "rejected"
+        : o.approvedFallback[c.id] ? "approved" : (enginePending(c.id) ? "pending" : "approved");
+      if (st === "approved") s.countable++; else s[st]++;
+    });
+    s.rejected += Object.keys(o.rejected).filter(function (id) { return !PB.byId.get(Number(id)); }).length;
+    return s;
+  };
+  PB.getApprovalAudit = function (itemId) {
+    var a = loadApprovals().audit;
+    if (itemId == null) return a.slice();
+    return a.filter(function (e) { return e.itemId === Number(itemId); });
+  };
+  PB.approveItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    if (approvalStateOf(id) !== "pending") return { ok: false, error: "item is not pending approval" };
+    var o = loadApprovals();
+    var synced = false;
+    if (PB._engineApproveItem) synced = !!PB._engineApproveItem(id);
+    if (!synced) o.approvedFallback[id] = { by: opts.by || "Reddy", at: Date.now() };
+    approvalAudit(o, id, "approved", opts.by, opts.note);
+    saveApprovals(o);
+    return { ok: true, state: "approved" };
+  };
+  PB.rejectItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    if (approvalStateOf(id) !== "pending") return { ok: false, error: "only pending flavours can be rejected" };
+    var o = loadApprovals();
+    o.rejected[id] = { by: opts.by || "Reddy", at: Date.now(), reason: opts.reason || "" };
+    approvalAudit(o, id, "rejected", opts.by, opts.reason);
+    saveApprovals(o);
+    if (PB._engineRemoveItem) PB._engineRemoveItem(id);
+    return { ok: true, state: "rejected" };
+  };
+  PB.archiveItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    if (approvalStateOf(id) !== "approved") return { ok: false, error: "only approved flavours can be archived" };
+    var e = PB.get(id);
+    var o = loadApprovals();
+    o.archived[id] = { by: opts.by || "Reddy", at: Date.now(), reason: opts.reason || "",
+                       frozenInHand: e.inHand, frozenBoxes: e.boxes || 0 };
+    approvalAudit(o, id, "archived", opts.by, opts.reason);
+    saveApprovals(o);
+    if (typeof PB.setBoxes === "function") PB.setBoxes(id, 0, { quiet: true });
+    if (typeof PB.setInHand === "function") PB.setInHand(id, null, { quiet: true });
+    return { ok: true, state: "archived" };
+  };
+  PB.restoreItem = function (itemId, opts) {
+    opts = opts || {};
+    var id = Number(itemId);
+    var o = loadApprovals();
+    if (o.archived[id]) {
+      var rec = o.archived[id];
+      delete o.archived[id];
+      approvalAudit(o, id, "restored", opts.by, opts.note);
+      saveApprovals(o);
+      if (typeof PB.setInHand === "function" && rec.frozenInHand != null) PB.setInHand(id, rec.frozenInHand, { quiet: true });
+      if (typeof PB.setBoxes === "function" && rec.frozenBoxes) PB.setBoxes(id, rec.frozenBoxes, { quiet: true });
+      return { ok: true, state: "approved" };
+    }
+    if (o.rejected[id]) return { ok: false, error: "rejected flavours need engine restore support (removedIds) — ask Buddy to add un-remove" };
+    return { ok: false, error: "item is not archived" };
+  };
+
   function cardFor(c, ooMap) {
     var e = PB.get(c.id);
     var assigned = PB.assignedSupplier(c.id);
@@ -2340,6 +2604,9 @@ document.addEventListener('click', ev => {
       series: c.series, seriesLabel: c.seriesLabel, subtitle: subtitle(c),
       img: c.img || "", inHand: e.inHand, boxes: boxes, ord: boxes, units: PB.units(c.id),
       hold: !!e.hold, filled: filledOf(e), counted: countedOf(e),
+      /* v1.8 approval gating: pending flavours stay visible but locked
+         (countable:false); archived/rejected are excluded upstream. */
+      approvalState: approvalStateOf(c.id), countable: isCountable(c.id),
       onOrder: oo ? { boxes: oo.boxes || 0, suppliers: oo.suppliers || [], batchIds: oo.batchIds || [] } : null,
       chip: chipFor(c),
       /* Count exception status (v1.5): quantities-only cards show nothing
@@ -2364,27 +2631,31 @@ document.addEventListener('click', ev => {
     return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (t) { return hay.indexOf(t) >= 0; });
   }
 
-  /* Task 1: brand stats with series breakdown (same filled rule as brandProgress) */
+  /* Task 1: brand stats with series breakdown (same filled rule as brandProgress).
+     v1.8: total = countable flavours only; pending counted separately so
+     headers read "n of 611" with "88 pending" alongside, never folded in. */
   PB.getBrandStats = function () {
     var map = {}, order = [];
     PB.catalog.forEach(function (c) {
       var b = map[c.brand];
-      if (!b) { b = map[c.brand] = { brand: c.brand, total: 0, filled: 0, seriesMap: {}, seriesOrder: [] }; order.push(c.brand); }
+      if (!b) { b = map[c.brand] = { brand: c.brand, total: 0, filled: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; order.push(c.brand); }
+      var s = b.seriesMap[c.series];
+      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, total: 0, filled: 0, pending: 0 }; b.seriesOrder.push(c.series); }
+      if (!isCountable(c.id)) { b.pending++; s.pending++; return; }
       b.total++;
       var f = filledOf(PB.get(c.id));
       if (f) b.filled++;
-      var s = b.seriesMap[c.series];
-      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, total: 0, filled: 0 }; b.seriesOrder.push(c.series); }
       s.total++;
       if (f) s.filled++;
     });
     return order.sort().map(function (k) {
       var b = map[k];
-      return { brand: b.brand, total: b.total, filled: b.filled,
+      return { brand: b.brand, total: b.total, filled: b.filled, pending: b.pending,
+               catalogTotal: b.total + b.pending,
                label: b.filled + " of " + b.total + " filled",
                series: b.seriesOrder.map(function (sk) {
                  var s = b.seriesMap[sk];
-                 return { series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled,
+                 return { series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, pending: s.pending,
                           label: s.filled + " of " + s.total + " filled" };
                }) };
     });
@@ -2406,6 +2677,10 @@ document.addEventListener('click', ev => {
     PB.catalog.forEach(function (c) {
       if (seen[c.id]) return;
       seen[c.id] = 1;
+      /* v1.8: archived/rejected flavours leave Count; pending stay visible
+         but locked (card.countable === false). */
+      var st = approvalStateOf(c.id);
+      if (!filter.includeUncountable && (st === "archived" || st === "rejected")) return;
       if (filter.brand && filter.brand !== "all" && c.brand !== filter.brand) return;
       if (filter.series && filter.series !== "all" && c.series !== filter.series) return;
       if (filter.query && !matches(c, filter.query)) return;
@@ -2440,29 +2715,31 @@ document.addEventListener('click', ev => {
      sort order within each series. */
   PB.getCountGroups = function (filter) {
     var cards = PB.getCountCards(filter);
-    var brandMap = {}, brandOrder = [], filledItems = 0;
+    var brandMap = {}, brandOrder = [], filledItems = 0, countableItems = 0, pendingItems = 0;
     cards.forEach(function (card) {
       var b = brandMap[card.brand];
-      if (!b) { b = brandMap[card.brand] = { brand: card.brand, total: 0, filled: 0, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
+      if (!b) { b = brandMap[card.brand] = { brand: card.brand, total: 0, filled: 0, pending: 0, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
       var s = b.seriesMap[card.series];
-      if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, total: 0, filled: 0, cards: [] }; b.seriesOrder.push(card.series); }
-      b.total++; s.total++;
+      if (!s) { s = b.seriesMap[card.series] = { series: card.series, seriesLabel: card.seriesLabel, total: 0, filled: 0, pending: 0, cards: [] }; b.seriesOrder.push(card.series); }
+      if (card.countable) { b.total++; s.total++; countableItems++; }
+      else { b.pending++; s.pending++; pendingItems++; }
       if (card.filled) { b.filled++; s.filled++; filledItems++; }
       s.cards.push(card);
     });
     return {
-      totalItems: cards.length,
+      totalItems: countableItems,
+      pendingItems: pendingItems,
       filledItems: filledItems,
-      label: filledItems + " of " + cards.length + " filled",
+      label: filledItems + " of " + countableItems + " filled",
       brands: brandOrder.sort().map(function (k) {
         var b = brandMap[k];
         return {
-          brand: b.brand, total: b.total, filled: b.filled,
+          brand: b.brand, total: b.total, filled: b.filled, pending: b.pending,
           label: b.filled + " of " + b.total + " filled",
           series: b.seriesOrder.map(function (sk) {
             var s = b.seriesMap[sk];
             return {
-              series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled,
+              series: s.series, seriesLabel: s.seriesLabel, total: s.total, filled: s.filled, pending: s.pending,
               label: s.filled + " of " + s.total + " filled", cards: s.cards
             };
           })
@@ -2477,11 +2754,15 @@ document.addEventListener('click', ev => {
   PB.getVerifyMatrix = function (filter) {
     filter = filter || {};
     var showAll = !!(filter.showAll || filter.showEmpty);
-    var cards = PB.getCountCards(filter);
+    /* v1.8: pending/archived flavours never enter the decision table. */
+    var cards = PB.getCountCards(filter).filter(function (cd) { return cd.countable; });
     if (!showAll) {
       cards = cards.filter(function (cd) { return cd.counted && !cd.onOrder; });
     }
     var brandMap = {}, brandOrder = [], totalItems = 0, decisionList = [];
+    var snap = snapshotInfo();
+    var columnCarried = {};
+    MATRIX_ORDER.forEach(function (id) { columnCarried[id] = 0; });
     cards.forEach(function (card) {
       var b = brandMap[card.brand];
       if (!b) { b = brandMap[card.brand] = { brand: card.brand, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
@@ -2497,10 +2778,15 @@ document.addEventListener('click', ev => {
         if (o.supplierId === card.chosenSupplierId) assignedOffer = o;
         var isBest = !!(best && o.supplierId === best.supplierId);
         var isAssigned = o.supplierId === card.chosenSupplierId;
+        if (o.carried) columnCarried[o.supplierId]++;
         cells[o.supplierId] = {
           supplierId: o.supplierId, name: o.name, carried: o.carried,
           status: o.status, statusLabel: o.statusLabel, qty: o.qty,
           pricePerBox: o.pricePerBox, priceLabel: o.priceLabel, stale: o.stale,
+          checkedAt: o.checkedAt != null ? o.checkedAt : null,
+          snapshotState: o.carried ? "found" : "not-found",
+          snapshotLabel: o.carried ? snap.checkedLabel
+            : (snap.snapshotAt != null ? "Not found " + snap.shortDate : "Not checked yet"),
           active: isAssigned,
           disabled: !o.selectable, // OUT / not carried / no price: grayed, not tappable
           isBest: isBest,
@@ -2526,6 +2812,7 @@ document.addEventListener('click', ev => {
         priority: priority,
         needsDecision: priority === 0 || priority === 1,
         blockerReason: blockerReason,
+        blockerLabel: blockerLabelFor(blockerReason, snap),
         bestSupplierId: best ? best.supplierId : null,
         assignedSupplierId: card.chosenSupplierId || null,
         savingsPerBox: savingsPerBox,
@@ -2565,8 +2852,28 @@ document.addEventListener('click', ev => {
         });
       });
     });
+    /* v1.7: every series reports coverage for ALL four suppliers so the UI
+       renders all four columns; an empty column reads "Not found <date>"
+       via the cells' snapshotLabel instead of disappearing. */
+    brandOrder.forEach(function (bk) {
+      var b = brandMap[bk];
+      b.seriesOrder.forEach(function (sk) {
+        var s = b.seriesMap[sk];
+        s.itemCount = s.items.length;
+        s.supplierCoverage = MATRIX_ORDER.map(function (id) {
+          var n = 0;
+          s.items.forEach(function (it) { if (it.cells[id] && it.cells[id].carried) n++; });
+          return { supplierId: id, name: supById(id).name, carriedInSeries: n, totalInSeries: s.items.length };
+        });
+      });
+    });
     return {
       suppliers: MATRIX_ORDER.map(function (id) { return supById(id); }),
+      columns: MATRIX_ORDER.map(function (id) {
+        return { supplierId: id, name: supById(id).name, carriedTotal: columnCarried[id], totalItems: totalItems };
+      }),
+      snapshot: snap,
+      approval: PB.getApprovalSummary(),
       totalItems: totalItems,
       scope: showAll ? "all" : "counted",
       decisionCounts: decisionCounts,
@@ -2584,10 +2891,7 @@ document.addEventListener('click', ev => {
     opts = opts || {};
     var c = PB.byId.get(Number(itemId));
     if (!c) return false;
-    // Pending approval (Dec 6): not assignable until approved — the engine
-    // setters would no-op the auto-add anyway, but the caller must get a
-    // straight false, not a silent success.
-    if (typeof PB.isPending === "function" && PB.isPending(itemId)) return false;
+    if (!isCountable(itemId)) return false; /* v1.8: pending/archived locked */
     var sup = supById(supplierId);
     if (!sup) return false;
     var o = offerRow(c, sup);
@@ -2615,6 +2919,7 @@ document.addEventListener('click', ev => {
     var summary = { total: 0, inStock: 0, low: 0, out: 0, boxes: 0, units: 0, sentBoxes: 0,
                     estCost: 0, assignedBoxes: 0, assignedUnits: 0, assignedCost: 0 };
     sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return; /* v1.8: pending/archived excluded */
       var o = offerRow(c, sup);
       if (!o.carried) return;
       var e = PB.get(c.id);
@@ -2668,10 +2973,14 @@ document.addEventListener('click', ev => {
      so it works wherever the extension loads). */
   PB.getTotals = function () {
     var oo = onOrderMap();
-    var t = { totalItems: PB.catalog.length, filledItems: 0, orderItems: 0, orderUnits: 0,
+    var summary = PB.getApprovalSummary();
+    var t = { totalItems: summary.countable, catalogTotal: summary.catalogTotal,
+              pendingItems: summary.pending, archivedItems: summary.archived,
+              filledItems: 0, orderItems: 0, orderUnits: 0,
               estCost: 0, needsSupplierItems: 0, bySupplier: {} };
     PB.SUPPLIERS.forEach(function (s) { t.bySupplier[s.id] = { items: 0, boxes: 0, units: 0, estCost: 0, estCostLabel: "$0" }; });
     PB.catalog.forEach(function (c) {
+      if (!isCountable(c.id)) return; /* v1.8: pending/archived never totalled */
       var e = PB.get(c.id);
       if (filledOf(e)) t.filledItems++;
       var boxes = e.boxes || 0;
@@ -2709,17 +3018,19 @@ document.addEventListener('click', ev => {
     return PB.assignSupplier(itemId, supplierId, { autoBox: false });
   };
   PB.adjustIn = function (itemId, delta) {
+    if (!isCountable(itemId)) return PB.get(itemId).inHand;
     var cur = PB.get(itemId).inHand || 0;
     PB.setInHand(itemId, Math.max(0, cur + delta));
     return PB.get(itemId).inHand;
   };
   PB.adjustOrd = function (itemId, delta) {
+    if (!isCountable(itemId)) return PB.get(itemId).boxes || 0;
     if (typeof PB.bumpBoxes === "function") PB.bumpBoxes(itemId, delta);
     else PB.setBoxes(itemId, Math.max(0, (PB.get(itemId).boxes || 0) + delta));
     return PB.get(itemId).boxes || 0;
   };
-  PB.setIn = function (itemId, v) { return PB.setInHand(itemId, v); };
-  PB.setOrd = function (itemId, v) { return PB.setBoxes(itemId, v); };
+  PB.setIn = function (itemId, v) { if (!isCountable(itemId)) return PB.get(itemId).inHand; PB.setInHand(itemId, v); return PB.get(itemId).inHand; };
+  PB.setOrd = function (itemId, v) { if (!isCountable(itemId)) return PB.get(itemId).boxes || 0; PB.setBoxes(itemId, v); return PB.get(itemId).boxes || 0; };
   PB.formatQty = function (v) { return v == null ? "—" : String(v); };
 
   /* ============ P2: order history, status lifecycle, supplier freshness ============
@@ -2869,7 +3180,7 @@ document.addEventListener('click', ev => {
     var rec = store.orders[orderId];
     if (!rec || (rec.status !== "saved" && rec.status !== "placed")) return false;
     rec.lines.forEach(function (l) {
-      PB.setBoxes(l.itemId, l.boxes);
+      PB.setBoxes(l.itemId, l.boxes, { quiet: true });
       if (l.supplierId) PB.setSupplierOverride(l.itemId, l.supplierId);
     });
     return true;
@@ -2905,7 +3216,7 @@ document.addEventListener('click', ev => {
       if (next === "received" && opts.addToInHand && opts.receivedLines) {
         opts.receivedLines.forEach(function (rl) {
           var cur = PB.get(rl.itemId).inHand || 0;
-          PB.setInHand(rl.itemId, cur + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId));
+          PB.setInHand(rl.itemId, cur + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId), { quiet: true });
         });
       }
       return { ok: true, order: shapeBatch(batch, meta) };
@@ -2916,18 +3227,36 @@ document.addEventListener('click', ev => {
     if ((ALLOWED[rec.status] || []).indexOf(next) < 0) return { ok: false, error: "transition " + rec.status + " -> " + next + " not allowed" };
     var from = rec.status;
     if (next === "sent") {
+      /* Supplier-scoped (Wholesale) drafts send ONLY their lines: snapshot
+         other open counts, zero them, send, restore. Plain drafts keep
+         the original apply-and-send-all behavior. */
+      var scopedBefore = null, scopedSent = {};
+      if (rec.supplierScoped) {
+        scopedBefore = {};
+        PB.catalog.forEach(function (c) { var b = PB.get(c.id).boxes || 0; if (b > 0) scopedBefore[c.id] = b; });
+        rec.lines.forEach(function (l) { scopedSent[l.itemId] = l.boxes; });
+        PB.catalog.forEach(function (c) { if (scopedBefore[c.id]) PB.setBoxes(c.id, 0, { quiet: true }); });
+      }
       /* Apply draft lines, then send through the engine so batches/on-order stay consistent. */
       rec.lines.forEach(function (l) {
-        PB.setBoxes(l.itemId, l.boxes);
+        PB.setBoxes(l.itemId, l.boxes, { quiet: true });
         if (l.supplierId) PB.setSupplierOverride(l.itemId, l.supplierId);
       });
       var newBatch = PB.placeOrder({ type: "all" }, function (c) {
         var a = PB.assignedSupplier(c.id);
         return a ? { id: a.supplier.id, name: a.supplier.name, price: a.pricePerBox } : null;
       });
+      if (scopedBefore) {
+        Object.keys(scopedBefore).forEach(function (id) {
+          var remain = scopedBefore[id] - (scopedSent[id] || 0);
+          if (remain > 0) PB.setBoxes(Number(id), remain, { quiet: true });
+        });
+      }
       if (!newBatch) return { ok: false, error: "nothing to send" };
       rec.batchId = newBatch.id;
       rec.sentAt = newBatch.placedAt;
+      /* A saved Wholesale draft sent later is still a wholesale send. */
+      if (rec.supplierScoped) wholesaleAudit("wholesale-send", rec.supplierId, rec.lines, { by: "Reddy", approver: "Reddy", orderId: newBatch.id, draftId: rec.id, note: "Wholesale draft sent · " + supById(rec.supplierId).name });
     }
     if (next === "placed") rec.placedAt = Date.now();
     if (next === "received") {
@@ -2941,7 +3270,7 @@ document.addEventListener('click', ev => {
     if (next === "received" && opts.addToInHand && opts.receivedLines) {
       opts.receivedLines.forEach(function (rl) {
         var cur2 = PB.get(rl.itemId).inHand || 0;
-        PB.setInHand(rl.itemId, cur2 + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId));
+        PB.setInHand(rl.itemId, cur2 + (rl.receivedBoxes || 0) * PB.boxUnits(rl.itemId), { quiet: true });
       });
     }
     return { ok: true, order: shapeDraft(rec) };
@@ -2954,8 +3283,10 @@ document.addEventListener('click', ev => {
      UI should warn (not silently send) when blockers exist. */
   PB.getSendBlockers = function () {
     var oo = onOrderMap();
+    var snap = snapshotInfo();
     var blockers = [], pricedBoxes = 0, pricedCost = 0;
     sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return; /* v1.8: frozen/archived lines never block a send */
       var e = PB.get(c.id);
       if (!e.boxes || e.boxes <= 0 || oo.has(Number(c.id))) return;
       var a = PB.assignedSupplier(c.id);
@@ -2967,6 +3298,7 @@ document.addEventListener('click', ev => {
       blockers.push({
         itemId: c.id, flavorName: c.flavorName, subtitle: subtitle(c),
         boxes: e.boxes, units: PB.units(c.id), reason: reason,
+        reasonLabel: blockerLabelFor(reason, snap),
         offers: allOffers(c)
       });
     });
@@ -2975,7 +3307,8 @@ document.addEventListener('click', ev => {
       blockerBoxes: blockers.reduce(function (s, b) { return s + b.boxes; }, 0),
       pricedBoxes: pricedBoxes,
       pricedCost: Math.round(pricedCost * 100) / 100,
-      pricingComplete: blockers.length === 0
+      pricingComplete: blockers.length === 0,
+      snapshot: snap
     };
   };
 
@@ -3046,10 +3379,464 @@ document.addEventListener('click', ev => {
     });
     return { snapshotAt: snapshotAt, snapshotAtLabel: dlabel(snapshotAt), suppliers: suppliers };
   };
+  /* v1.7: one-call snapshot banner data for Verify/Settings headers. */
+  PB.getSnapshotInfo = snapshotInfo;
+
+  /* ============ v1.9: Wholesale manual selection (Reddy decides) ============
+     Reddy's rule (2026-12-07): NO automatic split. Reddy decides which
+     lines go to which supplier and how many boxes. The data layer only
+     records his ticks, prices them per supplier, shows a one-supplier
+     comparison, and places exactly what he ticked — per supplier, on
+     his tap. Selection persists in puffbuddy.wholesale.v1. A line can
+     be ticked to one supplier at a time (ticking elsewhere moves it). */
+  var WHOLESALE_KEY = "puffbuddy.wholesale.v1";
+  function loadWholesale() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(WHOLESALE_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.selection) return o;
+    } catch (e) {}
+    return { selection: {} };
+  }
+  function saveWholesale(o) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(WHOLESALE_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function tickedOf(sel, itemId) {
+    var found = null;
+    Object.keys(sel).forEach(function (sid) {
+      if (sel[sid][itemId] != null) found = { supplierId: sid, boxes: sel[sid][itemId] };
+    });
+    return found;
+  }
+  function wholesaleRow(c, sup) {
+    var o = offerRow(c, sup);
+    return { supplierId: sup.id, carried: o.carried, status: o.status, pricePerBox: o.pricePerBox,
+             priceLabel: money(o.pricePerBox), selectable: o.selectable, snapshotLabel: o.snapshotLabel };
+  }
+  PB.getWholesaleMatrix = function () {
+    var sel = loadWholesale().selection;
+    var brandMap = {}, brandOrder = [];
+    sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return;
+      var b = brandMap[c.brand];
+      if (!b) { b = brandMap[c.brand] = { brand: c.brand, seriesMap: {}, seriesOrder: [] }; brandOrder.push(c.brand); }
+      var s = b.seriesMap[c.series];
+      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, items: [] }; b.seriesOrder.push(c.series); }
+      var e = PB.get(c.id);
+      var cells = {};
+      MATRIX_ORDER.forEach(function (sid) { cells[sid] = wholesaleRow(c, supById(sid)); });
+      var best = null;
+      MATRIX_ORDER.forEach(function (sid) {
+        var cell = cells[sid];
+        if (cell.selectable && cell.pricePerBox != null && (!best || cell.pricePerBox < best.pricePerBox)) best = cell;
+      });
+      s.items.push({
+        itemId: c.id, flavorName: c.flavorName, subtitle: subtitle(c),
+        inHand: e.inHand, ord: e.boxes || 0, units: PB.units(c.id),
+        cells: cells, bestSupplierId: best ? best.supplierId : null,
+        ticked: tickedOf(sel, c.id)
+      });
+    });
+    return {
+      suppliers: MATRIX_ORDER.map(function (id) { return supById(id); }),
+      snapshot: snapshotInfo(), approval: PB.getApprovalSummary(),
+      brands: brandOrder.sort().map(function (bk) {
+        var b = brandMap[bk];
+        return { brand: b.brand, series: b.seriesOrder.map(function (sk) { return b.seriesMap[sk]; }) };
+      })
+    };
+  };
+  PB.getWholesaleSelection = function () { return loadWholesale().selection; };
+  /* Per-supplier browse view (Reddy, 2026-12-07): pick ONE wholesaler,
+     see everything they carry — in-stock flavours of the brand with
+     price, shelf count + current ORD beside each row so Reddy sees what
+     he needs, ADD -> stepper ticking, running total for that supplier.
+     opts: {brand, onlyInStock (default true), onlyNeeded} — onlyNeeded
+     keeps rows with ORD > 0 (his counted needs) for a needs-first pass;
+     default browse shows all in-stock so he can add on sight. */
+  PB.getWholesaleSupplierView = function (supplierId, opts) {
+    opts = opts || {};
+    var sup = supById(supplierId);
+    if (!sup) return { supplier: null, brands: [], totals: null };
+    var onlyInStock = opts.onlyInStock !== false;
+    var sel = loadWholesale().selection;
+    var brandMap = {}, brandOrder = [];
+    sortCatalog(PB.catalog.slice()).forEach(function (c) {
+      if (!isCountable(c.id)) return;
+      if (opts.brand && opts.brand !== "all" && c.brand !== opts.brand) return;
+      var row = null;
+      PB.snapshotFor(c.id).forEach(function (r) { if (r.supplier.id === supplierId) row = r; });
+      if (!row) return; /* supplier doesn't carry it (or not in Dec 3 check) */
+      var inStock = row.status === "IN" || row.status === "LOW";
+      if (onlyInStock && !inStock) return;
+      var e = PB.get(c.id);
+      if (opts.onlyNeeded && !((e.boxes || 0) > 0)) return;
+      var b = brandMap[c.brand];
+      if (!b) { b = brandMap[c.brand] = { brand: c.brand, seriesMap: {}, seriesOrder: [], inStockCount: 0, tickedBoxes: 0, tickedCost: 0 }; brandOrder.push(c.brand); }
+      var s = b.seriesMap[c.series];
+      if (!s) { s = b.seriesMap[c.series] = { series: c.series, seriesLabel: c.seriesLabel, items: [] }; b.seriesOrder.push(c.series); }
+      var ticked = tickedOf(sel, c.id);
+      var mine = ticked && ticked.supplierId === supplierId ? ticked : null;
+      if (inStock) b.inStockCount++;
+      if (mine && row.pricePerBox != null) { b.tickedBoxes += mine.boxes; b.tickedCost += row.pricePerBox * mine.boxes; }
+      s.items.push({
+        itemId: c.id, flavorName: c.flavorName, subtitle: subtitle(c), img: c.img || "",
+        pricePerBox: row.pricePerBox, priceLabel: money(row.pricePerBox),
+        stockStatus: row.status, stockQty: row.qty != null ? row.qty : null,
+        stockLabel: row.status === "OUT" ? "Out of stock"
+          : row.status === "LOW" ? ("Low stock" + (row.qty != null ? " · " + row.qty + " left" : ""))
+          : "In stock",
+        inHand: e.inHand, ord: e.boxes || 0,
+        ticked: mine, tickedElsewhere: ticked && !mine ? ticked : null,
+        lineTotal: mine && row.pricePerBox != null ? Math.round(row.pricePerBox * mine.boxes * 100) / 100 : null
+      });
+    });
+    var totals = PB.getWholesaleTotals().perSupplier[supplierId];
+    return {
+      supplier: sup, snapshot: snapshotInfo(), approval: PB.getApprovalSummary(),
+      totals: totals,
+      brands: brandOrder.sort().map(function (bk) {
+        var b = brandMap[bk];
+        return { brand: b.brand, inStockCount: b.inStockCount,
+                 tickedBoxes: b.tickedBoxes, tickedCost: Math.round(b.tickedCost * 100) / 100,
+                 tickedCostLabel: money(b.tickedCost),
+                 series: b.seriesOrder.map(function (sk) { return b.seriesMap[sk]; }) };
+      })
+    };
+  };
+  PB.setWholesaleTick = function (supplierId, itemId, boxes) {
+    var sup = supById(supplierId);
+    if (!sup) return { ok: false, error: "unknown supplier" };
+    if (!isCountable(itemId)) return { ok: false, error: "flavour not countable (pending/archived)" };
+    var o = loadWholesale();
+    Object.keys(o.selection).forEach(function (sid) { delete o.selection[sid][itemId]; });
+    if (boxes != null && boxes > 0) {
+      o.selection[supplierId] = o.selection[supplierId] || {};
+      o.selection[supplierId][itemId] = Math.floor(boxes);
+    }
+    saveWholesale(o);
+    return { ok: true, ticked: tickedOf(o.selection, itemId) };
+  };
+  PB.tickWholesaleGroup = function (supplierId, group, on) {
+    group = group || {};
+    var n = 0;
+    PB.catalog.forEach(function (c) {
+      if (!isCountable(c.id)) return;
+      if (group.brand && c.brand !== group.brand) return;
+      if (group.series && c.series !== group.series) return;
+      var cur = PB.get(c.id).boxes || 0;
+      PB.setWholesaleTick(supplierId, c.id, on ? (cur > 0 ? cur : 1) : 0);
+      n++;
+    });
+    return { ok: true, affected: n };
+  };
+  PB.clearWholesaleSelection = function (supplierId) {
+    var o = loadWholesale();
+    if (supplierId) delete o.selection[supplierId]; else o.selection = {};
+    saveWholesale(o);
+    return { ok: true };
+  };
+  function wholesaleLines(supplierId) {
+    var sel = loadWholesale().selection[supplierId] || {};
+    return Object.keys(sel).map(function (id) {
+      var c = PB.byId.get(Number(id));
+      if (!c) return null;
+      var boxes = sel[id];
+      var row = null;
+      PB.snapshotFor(c.id).forEach(function (r) { if (r.supplier.id === supplierId) row = r; });
+      var priced = !!(row && row.pricePerBox != null);
+      return {
+        itemId: c.id, flavorName: c.flavorName, brand: c.brand, series: c.series,
+        seriesLabel: c.seriesLabel, subtitle: subtitle(c), boxes: boxes,
+        units: boxes * PB.boxUnits(c.id),
+        supplierId: supplierId, supplierName: supById(supplierId).name,
+        pricePerBox: priced ? row.pricePerBox : null,
+        priceLabel: money(priced ? row.pricePerBox : null),
+        lineTotal: priced ? Math.round(row.pricePerBox * boxes * 100) / 100 : null,
+        stockStatus: row ? row.status : null,
+        needsSupplier: !priced,
+        blockedReason: !row ? "no-snapshot" : (!priced ? "no-price" : (row.status === "OUT" ? "out" : null))
+      };
+    }).filter(Boolean);
+  }
+  PB.getWholesaleTotals = function () {
+    var per = {}, selectedCost = 0, tickedLines = [];
+    MATRIX_ORDER.forEach(function (sid) {
+      var lines = wholesaleLines(sid);
+      var cost = 0, boxes = 0, units = 0, blocked = [];
+      lines.forEach(function (l) {
+        boxes += l.boxes; units += l.units;
+        if (l.lineTotal != null) cost += l.lineTotal;
+        if (l.blockedReason) blocked.push({ itemId: l.itemId, flavorName: l.flavorName, reason: l.blockedReason });
+        tickedLines.push(l);
+      });
+      cost = Math.round(cost * 100) / 100;
+      selectedCost += cost;
+      per[sid] = { supplierId: sid, name: supById(sid).name, lines: lines.length,
+                   boxes: boxes, units: units, cost: cost, costLabel: money(cost),
+                   blockedLines: blocked, pricingComplete: blocked.length === 0 };
+    });
+    /* One-supplier comparison: cheapest single supplier covering every
+       ticked line with a price (comparison only — never auto-applied). */
+    var bestSingle = null;
+    MATRIX_ORDER.forEach(function (sid) {
+      var cost = 0, missing = 0;
+      tickedLines.forEach(function (l) {
+        var row = null;
+        PB.snapshotFor(l.itemId).forEach(function (r) { if (r.supplier.id === sid) row = r; });
+        if (row && row.pricePerBox != null) cost += row.pricePerBox * l.boxes; else missing++;
+      });
+      cost = Math.round(cost * 100) / 100;
+      if (missing === 0 && tickedLines.length && (!bestSingle || cost < bestSingle.cost)) {
+        bestSingle = { supplierId: sid, name: supById(sid).name, cost: cost, costLabel: money(cost) };
+      }
+    });
+    selectedCost = Math.round(selectedCost * 100) / 100;
+    return {
+      perSupplier: per, selectedCost: selectedCost, selectedCostLabel: money(selectedCost),
+      tickedLines: tickedLines.length,
+      bestSingle: bestSingle,
+      deltaVsBestSingle: bestSingle ? Math.round((selectedCost - bestSingle.cost) * 100) / 100 : null,
+      snapshot: snapshotInfo()
+    };
+  };
+  /* ---------- Wholesale audit ----------
+     Same storage pattern as the approval audit: a localStorage overlay
+     holding entries, each with who/when. Every wholesale draft save and
+     every wholesale send writes one entry per supplier — maker + approver
+     (both Reddy: only Reddy approves), supplier, lines, boxes, units,
+     cost. Survives reload; read via PB.getWholesaleAudit(). */
+  var WHOLESALE_AUDIT_KEY = "puffbuddy.wholesale.audit.v1";
+  function loadWholesaleAudit() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(WHOLESALE_AUDIT_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.entries) return o;
+    } catch (e) {}
+    return { entries: [] };
+  }
+  function saveWholesaleAudit(o) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(WHOLESALE_AUDIT_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function wholesaleAudit(action, supplierId, lines, opts) {
+    opts = opts || {};
+    var t = totalsOf(lines || []);
+    var o = loadWholesaleAudit();
+    o.entries.push({
+      action: action, supplierId: supplierId, supplierName: supById(supplierId).name,
+      lines: (lines || []).length, boxes: t.totalBoxes, units: t.totalUnits,
+      cost: t.totalCost, costLabel: t.totalCostLabel,
+      by: opts.by || "Reddy", approver: opts.approver || "Reddy",
+      at: Date.now(), orderId: opts.orderId || null, draftId: opts.draftId || null,
+      note: opts.note || ""
+    });
+    if (o.entries.length > 200) o.entries = o.entries.slice(o.entries.length - 200);
+    saveWholesaleAudit(o);
+  }
+  PB.getWholesaleAudit = function (supplierId) {
+    var a = loadWholesaleAudit().entries.slice();
+    if (supplierId != null) a = a.filter(function (e) { return e.supplierId === supplierId; });
+    return a.sort(function (x, y) { return y.at - x.at; });
+  };
+  PB.saveWholesaleOrders = function () {
+    var store = loadOrders(), made = [];
+    MATRIX_ORDER.forEach(function (sid) {
+      var lines = wholesaleLines(sid);
+      if (!lines.length) return;
+      store.seq++;
+      var id = "o" + store.seq + "-" + Date.now();
+      var rec = { id: id, status: "saved", label: "Wholesale · " + supById(sid).name,
+                  createdAt: Date.now(), lines: lines, audit: [],
+                  supplierScoped: true, supplierId: sid };
+      auditPush(rec, null, "saved", "Wholesale selection saved for " + supById(sid).name);
+      store.orders[id] = rec;
+      made.push(shapeDraft(rec));
+      /* Wholesale audit: maker + approver Reddy, supplier, lines/boxes/cost. */
+      wholesaleAudit("wholesale-save", sid, lines, { by: "Reddy", approver: "Reddy", draftId: id, note: rec.label });
+    });
+    saveOrders(store);
+    return made;
+  };
+  /* Place exactly Reddy's ticked lines for one supplier. Other open
+     counts are preserved: snapshot boxes, zero, set ticked lines, send,
+     restore the rest (including any unticked remainder of ticked lines). */
+  PB.sendWholesaleOrder = function (supplierId, opts) {
+    opts = opts || {};
+    var sup = supById(supplierId);
+    if (!sup) return { ok: false, error: "unknown supplier" };
+    var lines = wholesaleLines(supplierId);
+    if (!lines.length) return { ok: false, error: "nothing ticked for this supplier" };
+    var blocked = lines.filter(function (l) { return l.blockedReason; });
+    if (blocked.length && !opts.sendAnyway) {
+      return { ok: false, error: "blocked lines need Reddy's call", blockers: blocked };
+    }
+    var before = {};
+    PB.catalog.forEach(function (c) { var b = PB.get(c.id).boxes || 0; if (b > 0) before[c.id] = b; });
+    PB.catalog.forEach(function (c) { if (before[c.id]) PB.setBoxes(c.id, 0, { quiet: true }); });
+    lines.forEach(function (l) {
+      PB.setBoxes(l.itemId, l.boxes, { quiet: true });
+      PB.setSupplierOverride(l.itemId, supplierId);
+    });
+    var batch = PB.placeOrder({ type: "all" }, function (c) {
+      var row = null;
+      PB.snapshotFor(c.id).forEach(function (r) { if (r.supplier.id === supplierId) row = r; });
+      return row && row.pricePerBox != null ? { id: supplierId, name: sup.name, price: row.pricePerBox } : null;
+    });
+    /* Restore pre-send counts minus what was sent. */
+    var sent = {};
+    lines.forEach(function (l) { sent[l.itemId] = l.boxes; });
+    Object.keys(before).forEach(function (id) {
+      var remain = before[id] - (sent[id] || 0);
+      if (remain > 0) PB.setBoxes(Number(id), remain, { quiet: true });
+    });
+    if (!batch) return { ok: false, error: "nothing to send" };
+    var store = loadOrders();
+    var meta = store.batchMeta[batch.id] || { status: "sent", audit: [] };
+    auditPush(meta, "sent", "sent", "Wholesale order placed by Reddy · " + sup.name);
+    store.batchMeta[batch.id] = meta;
+    saveOrders(store);
+    /* Wholesale audit: maker + approver Reddy, supplier, lines/boxes/cost. */
+    wholesaleAudit("wholesale-send", supplierId, lines, { by: "Reddy", approver: "Reddy", orderId: batch.id, note: "Wholesale order sent · " + sup.name });
+    PB.clearWholesaleSelection(supplierId);
+    return { ok: true, order: shapeBatch(batch, meta) };
+  };
+
+  /* Demo-data guard (v1.7): loadDemoData writes through the live setters
+     and placeOrder({type:"all"}), so on a browser holding real counts it
+     would overwrite in-hand/boxes on picked items, sweep any open order
+     into demo batches, and add demo units to in-hand. The guard refuses
+     unless the browser is empty; {force:true} backs up state + orders
+     first, and restoreDemoBackup() puts the real data back. */
+  var DEMO_BACKUP_KEY = "puffbuddy.demoBackup.v1";
+  var ENGINE_STATE_KEY = "puffbuddy.state.v1"; // engine persistence key
+  var _demoBackup = null;
+  function deepCopy(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  PB.getDemoDataGuard = function () {
+    var filled = PB.getTotals().filledItems || 0;
+    var batches = (PB.getState && PB.getState().batches) || [];
+    var drafts = Object.keys(loadOrders().orders || {}).length;
+    var has = filled > 0 || batches.length > 0 || drafts > 0;
+    return {
+      hasRealData: has, filledItems: filled, sentOrders: batches.length, drafts: drafts,
+      message: has
+        ? "This browser already has real counts or orders, so demo data was not loaded. Open the preview in a fresh or private tab for demo data — or force-load to back up and replace, then restore."
+        : "This browser is empty — demo data can load safely."
+    };
+  };
+  function backupForDemo() {
+    var st = (PB.getState && PB.getState()) || { items: {}, batches: [] };
+    var bk = { at: Date.now(), items: deepCopy(st.items || {}), batches: deepCopy(st.batches || []), orders: deepCopy(loadOrders()) };
+    _demoBackup = bk;
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(DEMO_BACKUP_KEY, JSON.stringify(bk)); } catch (e) {}
+    return bk;
+  }
+  PB.restoreDemoBackup = function () {
+    var bk = _demoBackup;
+    if (!bk) {
+      try {
+        var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(DEMO_BACKUP_KEY) : null;
+        if (raw) bk = JSON.parse(raw);
+      } catch (e) {}
+    }
+    if (!bk) return { ok: false, error: "no demo backup found" };
+    var st = PB.getState();
+    st.items = deepCopy(bk.items || {});
+    st.batches = deepCopy(bk.batches || []);
+    saveOrders(deepCopy(bk.orders || { seq: 0, orders: {}, batchMeta: {} }));
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(ENGINE_STATE_KEY, JSON.stringify({ version: st.version || 1, items: st.items, batches: st.batches }));
+      }
+    } catch (e) {}
+    /* Same-value setter so the engine re-saves and the UI re-renders. */
+    var first = PB.catalog[0];
+    if (first) PB.setInHand(first.id, PB.get(first.id).inHand);
+    return { ok: true, restoredAt: Date.now(), backupAt: bk.at };
+  };
+
+  /* Demo/test seed (v1.6, guarded in v1.7): deterministic example data
+     across all 4 suppliers so a fresh browser/profile shows a populated
+     app for testing. Picks items by supplier state (priced, savings, LOW,
+     all-out, no-snapshot) rather than hard-coded ids. Creates: working
+     counts, a saved draft, a placed draft, a received order, and a sent
+     order containing one unassigned line (for the repair flow). UI: call
+     from a "Load demo data" button; on {blocked:true} show guard.message
+     and offer force-load (backs up first) or a fresh tab. */
+  PB.loadDemoData = function (opts) {
+    opts = opts || {};
+    var guard = PB.getDemoDataGuard();
+    var backupAt = null;
+    if (guard.hasRealData) {
+      if (!opts.force) return { blocked: true, reason: "existing-data", guard: guard };
+      backupAt = backupForDemo().at;
+    }
+    function pick(pred, n, used) {
+      var out = [];
+      for (var i = 0; i < PB.catalog.length && out.length < n; i++) {
+        var c = PB.catalog[i];
+        if (used[c.id]) continue;
+        if (pred(c)) { out.push(c); used[c.id] = true; }
+      }
+      return out;
+    }
+    function rowsOf(c) { return PB.snapshotFor(c.id); }
+    var used = {};
+    var priced = pick(function (c) { var a = PB.assignedSupplier(c.id); return a && a.pricePerBox != null; }, 10, used);
+    var savings = pick(function (c) {
+      var rs = rowsOf(c).filter(function (r) { return r.status !== "OUT" && r.pricePerBox != null; });
+      return rs.length >= 2;
+    }, 2, used);
+    var low = pick(function (c) { return rowsOf(c).some(function (r) { return r.status === "LOW"; }); }, 2, used);
+    var allOut = pick(function (c) { var rs = rowsOf(c); return rs.length > 0 && rs.every(function (r) { return r.status === "OUT"; }); }, 2, used);
+    var noSnap = pick(function (c) { return rowsOf(c).length === 0; }, 2, used);
+
+    function sendCurrent(note) {
+      return PB.placeOrder({ type: "all" }, function (c) {
+        var a = PB.assignedSupplier(c.id);
+        return a ? { id: a.supplier.id, name: a.supplier.name, price: a.pricePerBox } : null;
+      });
+    }
+    /* Received order (history example). */
+    priced.slice(0, 3).forEach(function (c, i) { PB.setInHand(c.id, 4 + i); PB.setBoxes(c.id, 2); });
+    var b1 = sendCurrent();
+    if (b1) PB.markReceived(b1.id, { note: "Demo: delivered", receivedLines: b1.lines.map(function (l) { return { itemId: l.id, receivedBoxes: l.boxes }; }), addToInHand: true });
+    /* Sent order with one unassigned line (repair-flow example). */
+    priced.slice(3, 6).forEach(function (c) { PB.setBoxes(c.id, 3); });
+    if (noSnap[0]) PB.setBoxes(noSnap[0].id, 1);
+    var b2 = sendCurrent();
+    /* Saved + placed drafts. */
+    priced.slice(6, 8).forEach(function (c) { PB.setBoxes(c.id, 2); });
+    var dSaved = PB.saveOrderDraft("Demo saved draft");
+    priced.slice(6, 8).forEach(function (c) { PB.setBoxes(c.id, 0); });
+    priced.slice(8, 10).forEach(function (c) { PB.setBoxes(c.id, 1); });
+    var dPlaced = PB.saveOrderDraft("Demo placed draft");
+    if (dPlaced) PB.setOrderStatus(dPlaced.orderId, "placed", { note: "Demo: ready to send" });
+    priced.slice(8, 10).forEach(function (c) { PB.setBoxes(c.id, 0); });
+    /* Working counts for Count/Verify demo: blockers, savings, LOW, priced. */
+    savings.forEach(function (c) {
+      var rs = rowsOf(c).filter(function (r) { return r.status !== "OUT" && r.pricePerBox != null; })
+        .sort(function (a, b) { return b.pricePerBox - a.pricePerBox; });
+      PB.setBoxes(c.id, 2);
+      if (rs[0]) PB.setSupplierOverride(c.id, rs[0].supplier.id); // pricier pick -> savings row
+    });
+    low.forEach(function (c) { PB.setInHand(c.id, 1); PB.setBoxes(c.id, 2); });
+    allOut.forEach(function (c) { PB.setBoxes(c.id, 1); });
+    if (noSnap[1]) PB.setBoxes(noSnap[1].id, 2);
+    priced.slice(0, 4).forEach(function (c, i) { PB.setInHand(c.id, 6 + i); });
+    return {
+      blocked: false,
+      backupAt: backupAt,
+      receivedOrderId: b1 ? b1.id : null,
+      sentOrderId: b2 ? b2.id : null,
+      savedDraftId: dSaved ? dSaved.orderId : null,
+      placedDraftId: dPlaced ? dPlaced.orderId : null,
+      blockers: PB.getSendBlockers().count
+    };
+  };
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.5";
+  PB.EXTENSION_VERSION = "1.9";
 })();
 </script>
 <script id="pb-wiring">
@@ -3220,7 +4007,9 @@ document.addEventListener('click', ev => {
     // By Supplier is rendered only while its tab is active: a full 611-row
     // render on every emit would be wasted work while it is hidden.
     if (currentTab === 'supplier') renderSupplier();
+    if (currentTab === 'wholesale') renderWholesale();
     PB.renderTotals(totalsEl);
+    updateCountSummary();
     PB.renderSentChip(sentChip);
     sentChip.setAttribute('aria-pressed', String(showSent));
     updateProgress();
@@ -3259,6 +4048,27 @@ document.addEventListener('click', ev => {
     placeBtn.textContent = n ? `Place order · ${n} box${n === 1 ? '' : 'es'}` : 'Place order';
   }
 
+  /* ---------- Count cost handoff ----------
+     Bottom summary on Count: flavours to order + estimated cost, tap to
+     decide suppliers in Wholesale. The figure comes from PB.getTotals():
+     orderItems (countable flavours with boxes, on-order excluded) and
+     estCost — the per-line best (assigned) price, Dec 3 snapshot — so it
+     works on partial counts: whatever is counted so far. (getWholesale-
+     Totals measures the ticked Wholesale selection, empty until he ticks
+     there, so it cannot price a fresh count.) Count rows stay
+     quantities-only; no per-item price appears anywhere here. */
+  function updateCountSummary() {
+    if (currentTab !== 'count') { totalsEl.classList.remove('tappable'); totalsEl.removeAttribute('role'); totalsEl.removeAttribute('aria-label'); return; }
+    const t = (typeof PB.getTotals === 'function') ? PB.getTotals() : null;
+    if (!t || !t.orderItems) { totalsEl.classList.remove('tappable'); totalsEl.removeAttribute('role'); totalsEl.removeAttribute('aria-label'); return; }
+    const costPart = t.estCost > 0 ? `~${t.estCostLabel} estimated` : 'no prices yet';
+    const noPrice = (t.needsSupplierItems && t.needsSupplierItems < t.orderItems) ? ` · ${t.needsSupplierItems} no price yet` : '';
+    totalsEl.textContent = `${t.orderItems} flavour${t.orderItems === 1 ? '' : 's'} to order · ${costPart}${noPrice} ›`;
+    totalsEl.classList.add('tappable');
+    totalsEl.setAttribute('role', 'button');
+    totalsEl.setAttribute('aria-label', 'Decide suppliers in Wholesale');
+  }
+
   function updateShowEmptyBtn() {
     // Empty = a series with nothing counted or ordered (the matrix scope).
     let empty = 0;
@@ -3272,7 +4082,7 @@ document.addEventListener('click', ev => {
   }
 
   /* ---------- tabs ---------- */
-  let currentTab = 'count'; // 'count' | 'verify' | 'supplier'
+  let currentTab = 'count'; // 'count' | 'verify' | 'supplier' | 'wholesale'
 
   /* Open Verify on the table: when entering the Verify tab in Brand mode,
      make sure a price matrix is visible with no taps. Runs ONLY on tab
@@ -3347,22 +4157,37 @@ document.addEventListener('click', ev => {
     const count = which === 'count';
     const verify = which === 'verify';
     const sup = which === 'supplier';
+    const ws = which === 'wholesale';
     hideSuccess(true); // leaving the success screen keeps undo available via the banner
     $('main-count').classList.toggle('hidden', !count);
     $('main-verify').classList.toggle('hidden', !verify);
     $('main-supplier').classList.toggle('hidden', !sup);
+    $('main-wholesale').classList.toggle('hidden', !ws);
+    // The footer Place Order button belongs to the Count/Verify flow;
+    // Wholesale orders from its own per-supplier buttons.
+    $('footer').classList.toggle('hidden', ws);
     $('tab-count').classList.toggle('active', count);
     $('tab-verify').classList.toggle('active', verify);
     $('tab-supplier').classList.toggle('active', sup);
+    $('tab-wholesale').classList.toggle('active', ws);
     $('tab-count').setAttribute('aria-selected', String(count));
     $('tab-verify').setAttribute('aria-selected', String(verify));
     $('tab-supplier').setAttribute('aria-selected', String(sup));
+    $('tab-wholesale').setAttribute('aria-selected', String(ws));
     if (verify) autoOpenVerifyTable();
+    if (ws) renderWholesale();
     rerenderAll();
   }
   $('tab-count').addEventListener('click', () => showTab('count'));
   $('tab-verify').addEventListener('click', () => showTab('verify'));
   $('tab-supplier').addEventListener('click', () => showTab('supplier'));
+  $('tab-wholesale').addEventListener('click', () => showTab('wholesale'));
+  // Count cost handoff: tap the footer summary to decide suppliers in Wholesale.
+  totalsEl.addEventListener('click', () => {
+    if (currentTab !== 'count') return;
+    const t = (typeof PB.getTotals === 'function') ? PB.getTotals() : null;
+    if (t && t.orderItems > 0) showTab('wholesale');
+  });
 
   /* ---------- filters ----------
      Searching from the dashboard opens the flat list (a query has nothing to
@@ -3550,6 +4375,381 @@ document.addEventListener('click', ev => {
     }
     supOpen[key] = !supIsOpen(key, isBrand);
     renderSupplier();
+  });
+
+  /* ---------- Wholesale tab (v1.9, Reddy decides — no auto-split) ----------
+     Two views on PB.getWholesaleMatrix() / PB.getWholesaleSupplierView():
+     View 1 overall brand→series→flavour table with all four supplier
+     columns; View 2 one wholesaler at a time (grill a single supplier).
+     Reddy ticks lines himself — the app never moves a line on its own.
+     Per-supplier Save for later (draft, resumable) and Place order with
+     the blocked-lines guard. */
+  let wsView = 'matrix'; // 'matrix' | 'supplier'
+  let wsSupplier = 'aws';
+  let wsBrand = 'all';
+  let wsFilter = 'instock'; // 'instock' | 'all' | 'needs'
+  let wsOpen = {}; // 'm:b:Brand' | 'm:b:Brand/Series' | 's:b:Brand' | 's:b:Brand/Series'
+  let wsDraftOpen = {}; // orderId -> expanded in the Saved-for-later list
+  let wsResumedDraft = {}; // supplierId -> orderId loaded into the selection
+  const wsRoot = $('ws-root');
+  const wsMoney = n => (typeof PB.formatMoney === 'function') ? PB.formatMoney(n) : (n == null ? '—' : '$' + Number(n).toFixed(2));
+  const wsSuppliers = () => (PB.MATRIX_ORDER || ['aws', 'xpress', 'fs', 'ludicrous'])
+    .map(id => (PB.SUPPLIERS || []).find(s => s.id === id)).filter(Boolean);
+  const wsSupName = id => { const s = (PB.SUPPLIERS || []).find(x => x.id === id); return s ? s.name : id; };
+  function wsIsOpen(key, def) { return wsOpen[key] !== undefined ? wsOpen[key] : def; }
+  function wsBlockReasonLabel(r) {
+    return r === 'no-snapshot' ? 'Not found Dec 3' : r === 'no-price' ? 'No price listed' : r === 'out' ? 'Out of stock' : String(r || '');
+  }
+  function wsCellLabel(cell) {
+    if (!cell || !cell.carried) return { price: '—', status: 'Not found', cls: ' nocarry' };
+    if (cell.pricePerBox == null) return { price: '—', status: 'No price', cls: ' blocked' };
+    if (cell.status === 'OUT') return { price: wsMoney(cell.pricePerBox), status: 'OUT', cls: ' blocked' };
+    if (cell.status === 'LOW') return { price: wsMoney(cell.pricePerBox), status: 'LOW', cls: ' low' };
+    return { price: wsMoney(cell.pricePerBox), status: 'IN', cls: '' };
+  }
+  function wsBannerHTML(snap) {
+    const b = snap ? snap.banner : '';
+    return b ? `<p class="verify-note">${esc(b)}</p>` : '';
+  }
+  function wsViewSwitchHTML() {
+    return `<div class="ws-viewswitch" role="group" aria-label="Wholesale view">
+      <button type="button" class="adv-btn${wsView === 'matrix' ? '' : ' ghost'}" data-ws-view="matrix">Overall table</button>
+      <button type="button" class="adv-btn${wsView === 'supplier' ? '' : ' ghost'}" data-ws-view="supplier">One wholesaler</button>
+    </div>`;
+  }
+  function wsSummaryHTML(tot) {
+    const rows = wsSuppliers().map(s => tot.perSupplier[s.id]).filter(p => p && p.lines > 0);
+    let html = `<div class="ws-summary">`;
+    if (!rows.length) html += `<p class="empty-note">Nothing ticked yet — tap a supplier cell on a flavour to start an order.</p>`;
+    for (const p of rows) {
+      html += `<div class="cart-card"><div class="set-row"><span class="set-name">${esc(p.name)}</span><span class="set-meta">${p.lines} lines · ${p.boxes} boxes · ${p.units} units · ${p.costLabel}</span></div>`
+        + (p.blockedLines.length ? `<div class="hist-meta">⚠ ${p.blockedLines.length} blocked line${p.blockedLines.length === 1 ? '' : 's'} (OUT / no price / not found) — sending needs your say-so.</div>` : '')
+        + `<div class="adv-row"><button type="button" class="adv-btn" data-ws-save="${p.supplierId}">Save for later</button><button type="button" class="adv-btn" data-ws-send="${p.supplierId}">Place order</button></div></div>`;
+    }
+    if (tot.bestSingle && tot.tickedLines) {
+      const d = tot.deltaVsBestSingle;
+      html += `<p class="verify-note">Comparison only — nothing moves on its own: all from ${esc(tot.bestSingle.name)} would be ${tot.bestSingle.costLabel} vs your picks ${tot.selectedCostLabel}${d > 0 ? ` (${wsMoney(d)} more)` : d < 0 ? ` (${wsMoney(-d)} less)` : ' (same)'}.</p>`;
+    }
+    return html + `</div>`;
+  }
+  function wsTickBarHTML(item, ticked) {
+    const sup = ticked.supplierId;
+    const cell = item.cells[sup];
+    const total = (cell && cell.pricePerBox != null) ? wsMoney(cell.pricePerBox * ticked.boxes) : 'No price';
+    const blocked = !cell || !cell.carried || cell.pricePerBox == null || cell.status === 'OUT';
+    return `<div class="ws-tickbar${blocked ? ' blocked' : ''}">
+      <span class="ws-tickwho">✓ ${esc(wsSupName(sup))}${blocked ? ' · ⚠ blocked' : ''}</span>
+      <span class="tsstep" role="group" aria-label="Boxes for ${esc(wsSupName(sup))}">
+        <button type="button" class="tsbtn" data-ws-step="${sup}:${item.itemId}:-1" aria-label="One box fewer">−</button>
+        <span class="tsval">${ticked.boxes}</span>
+        <button type="button" class="tsbtn" data-ws-step="${sup}:${item.itemId}:1" aria-label="One box more">+</button>
+      </span>
+      <span class="ws-linetotal">${total}</span>
+      <button type="button" class="ws-x" data-ws-untick="${sup}:${item.itemId}" aria-label="Remove from order">✕</button>
+    </div>`;
+  }
+  function wsMatrixRowHTML(item) {
+    const c = PB.byId.get(item.itemId);
+    const img = c && c.img
+      ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="thumb" aria-hidden="true"></div>`;
+    const ticked = item.ticked;
+    const cells = wsSuppliers().map(s => {
+      const cell = item.cells[s.id];
+      const lab = wsCellLabel(cell);
+      const isT = ticked && ticked.supplierId === s.id;
+      const isBest = item.bestSupplierId === s.id;
+      return `<button type="button" class="wscell${lab.cls}${isT ? ' ticked' : ''}" data-ws-tick="${s.id}:${item.itemId}" aria-pressed="${isT ? 'true' : 'false'}">
+        <span class="wsc-name">${isT ? '✓ ' : ''}${esc(s.name)}${isBest ? ' ★' : ''}</span>
+        <span class="wsc-price">${lab.price}</span>
+        <span class="wsc-status">${lab.status}</span>
+      </button>`;
+    }).join('');
+    return `<div class="tile ws-row${ticked ? ' has-order' : ''}">
+      <div class="row-main">${img}<div class="row-title">${esc(item.flavorName)}<span class="spec">${esc(item.subtitle || '')}</span></div></div>
+      <div class="hist-meta">In hand ${item.inHand == null ? '–' : item.inHand} · ORD ${item.ord || 0}</div>
+      <div class="ws-cells">${cells}</div>
+      ${ticked ? wsTickBarHTML(item, ticked) : ''}
+    </div>`;
+  }
+  function wsSupRowHTML(it, supId) {
+    const c = PB.byId.get(it.itemId);
+    const img = c && c.img
+      ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="thumb" aria-hidden="true"></div>`;
+    const badge = it.stockStatus === 'OUT' ? `<span class="sup-badge out">○ OUT</span>`
+      : it.stockStatus === 'LOW' ? `<span class="sup-badge">● LOW${it.stockQty != null ? ' · ' + it.stockQty + ' left' : ''}</span>`
+      : `<span class="sup-badge">IN</span>`;
+    const price = it.pricePerBox != null ? wsMoney(it.pricePerBox) + '/box' : 'No price';
+    let controls;
+    if (it.ticked) {
+      controls = `<div class="row-controls"><div class="tsstep primary" role="group" aria-label="Boxes for ${esc(wsSupName(supId))}">
+        <button type="button" class="tsbtn" data-ws-step="${supId}:${it.itemId}:-1" aria-label="One box fewer">−</button>
+        <span class="tsval">${it.ticked.boxes}</span>
+        <button type="button" class="tsbtn" data-ws-step="${supId}:${it.itemId}:1" aria-label="One box more">+</button></div>
+        <span class="ws-linetotal">${it.lineTotal != null ? wsMoney(it.lineTotal) : 'No price'}</span>
+        <button type="button" class="ws-x" data-ws-untick="${supId}:${it.itemId}" aria-label="Remove from order">✕</button></div>`;
+    } else {
+      controls = `<div class="row-controls"><button type="button" class="adv-btn" data-ws-add="${supId}:${it.itemId}">ADD +</button></div>`
+        + (it.tickedElsewhere ? `<div class="hist-meta">Ticked to ${esc(wsSupName(it.tickedElsewhere.supplierId))} — ADD moves it here.</div>` : '');
+    }
+    return `<div class="tile ws-row${it.ticked ? ' has-order' : ''}">
+      <div class="row-main">${img}<div class="row-title">${esc(it.flavorName)}<span class="spec">${esc(it.subtitle || '')}</span></div></div>
+      <div class="ws-suprow"><span>${price}</span>${badge}<span class="hist-meta">In hand ${it.inHand == null ? '–' : it.inHand} · ORD ${it.ord || 0}</span></div>
+      ${controls}
+    </div>`;
+  }
+  function wsDraftsHTML() {
+    const drafts = (typeof PB.getOrderHistory === 'function' ? PB.getOrderHistory({ status: 'saved' }) : [])
+      .filter(d => d.label && d.label.indexOf('Wholesale · ') === 0);
+    if (!drafts.length) return '';
+    let html = `<div class="rev-title">Saved for later</div>`;
+    for (const d of drafts) {
+      const boxes = d.lines.reduce((s, l) => s + (l.boxes || 0), 0);
+      const cost = d.lines.reduce((s, l) => s + (l.lineTotal || 0), 0);
+      const blocked = d.lines.filter(l => l.blockedReason).length;
+      const open = !!wsDraftOpen[d.orderId];
+      html += `<div class="cart-card"><div class="set-row"><span class="set-name">${esc(d.label)}</span><span class="set-meta">${d.lines.length} lines · ${boxes} boxes · ${wsMoney(cost)}</span></div>`
+        + `<div class="hist-meta">${fmtDate(d.createdAt)}${blocked ? ` · ⚠ ${blocked} blocked` : ''}</div>`
+        + `<div class="adv-row"><button type="button" class="adv-btn" data-ws-resume="${d.orderId}">Resume</button>`
+        + `<button type="button" class="adv-btn ghost" data-ws-draft-toggle="${d.orderId}">${open ? 'Hide lines' : 'Show lines'}</button></div>`;
+      if (open) {
+        html += `<div class="ws-draftlines">` + d.lines.map(l =>
+          `<div class="ws-draftline"><span>${l.boxes}x ${esc(l.flavorName)}</span><span class="hist-meta">${esc(l.supplierName || '')}${l.lineTotal != null ? ' · ' + wsMoney(l.lineTotal) : ''}${l.blockedReason ? ' · ⚠ ' + esc(wsBlockReasonLabel(l.blockedReason)) : ''}</span><button type="button" class="ws-x" data-ws-draft-remove="${d.orderId}:${l.itemId}" aria-label="Remove from saved draft">✕</button></div>`).join('') + `</div>`;
+      }
+      html += `</div>`;
+    }
+    return html;
+  }
+  function renderWsMatrix() {
+    const m = PB.getWholesaleMatrix();
+    const tot = PB.getWholesaleTotals();
+    let html = wsBannerHTML(m.snapshot) + wsViewSwitchHTML();
+    html += wsSummaryHTML(tot);
+    html += `<div class="ws-colall"><span>Tick all →</span>` + wsSuppliers().map(s =>
+      `<button type="button" class="linklike" data-ws-colall="${s.id}">${esc(s.name)}</button>`).join('') + `</div>`;
+    for (const b of m.brands) {
+      const bKey = 'm:b:' + b.brand;
+      const bOpen = wsIsOpen(bKey, false);
+      const n = b.series.reduce((s, x) => s + x.items.length, 0);
+      html += `<section class="pbv${bOpen ? ' open' : ''}">
+        <button class="pbv-head" type="button" data-ws-open="${esc(bKey)}" aria-expanded="${bOpen}">
+          <span class="pbv-name">${esc(b.brand)}</span>
+          <span class="pbv-meta">${n} flavours</span>
+          <span class="pbv-chev">${bOpen ? '▾' : '▸'}</span>
+        </button>`;
+      if (bOpen) {
+        html += `<div class="ws-grouptick"><span>Tick brand →</span>` + wsSuppliers().map(sup =>
+          `<button type="button" class="linklike" data-ws-grouptick="${sup.id}|${esc(b.brand)}|">${esc(sup.name)}</button>`).join('') + `</div>`;
+        for (const s of b.series) {
+          const sKey = bKey + '/' + s.series;
+          const sOpen = wsIsOpen(sKey, false);
+          html += `<div class="pbs${sOpen ? ' open' : ''}">
+            <button class="pbs-head" type="button" data-ws-open="${esc(sKey)}" aria-expanded="${sOpen}">
+              <span class="pbs-name">${esc(s.seriesLabel)}</span>
+              <span class="pbs-meta">${s.items.length} flavours</span>
+              <span class="pbv-chev">${sOpen ? '▾' : '▸'}</span>
+            </button>`;
+          if (sOpen) {
+            html += `<div class="ws-grouptick"><span>Tick series →</span>` + wsSuppliers().map(sup =>
+              `<button type="button" class="linklike" data-ws-grouptick="${sup.id}|${esc(b.brand)}|${esc(s.series)}">${esc(sup.name)}</button>`).join('') + `</div>`;
+            html += s.items.map(wsMatrixRowHTML).join('');
+          }
+          html += `</div>`;
+        }
+      }
+      html += `</section>`;
+    }
+    html += wsDraftsHTML();
+    return html;
+  }
+  function renderWsSupplier() {
+    const v = PB.getWholesaleSupplierView(wsSupplier, { brand: wsBrand, onlyInStock: wsFilter !== 'all', onlyNeeded: wsFilter === 'needs' });
+    let html = wsBannerHTML(v.snapshot) + wsViewSwitchHTML();
+    const brands = [...new Set(PB.catalog.map(c => c.brand))].sort();
+    html += `<div class="filter-row"><select id="ws-sup-sel" aria-label="Choose wholesaler">`
+      + wsSuppliers().map(s => `<option value="${s.id}"${s.id === wsSupplier ? ' selected' : ''}>${esc(s.name)}</option>`).join('') + `</select>`
+      + `<select id="ws-brand-sel" aria-label="Choose brand"><option value="all">All brands</option>`
+      + brands.map(b => `<option value="${esc(b)}"${b === wsBrand ? ' selected' : ''}>${esc(b)}</option>`).join('') + `</select></div>`;
+    html += `<div class="fchip-row" role="group" aria-label="Filter rows">`
+      + [['instock', 'In stock only'], ['all', 'All carried'], ['needs', 'Needs only']].map(([val, label]) =>
+        `<button type="button" class="fchip${wsFilter === val ? ' active' : ''}" data-ws-filter="${val}" aria-pressed="${wsFilter === val}">${label}</button>`).join('') + `</div>`;
+    const t = v.totals;
+    html += `<div class="ws-totalbar">`;
+    if (t && t.lines > 0) {
+      html += `<div class="set-row"><span class="set-name">${esc(v.supplier.name)}</span><span class="set-meta">${t.lines} lines · ${t.boxes} boxes · ${t.units} units · ${t.costLabel}</span></div>`
+        + (t.blockedLines.length ? `<div class="hist-meta">⚠ ${t.blockedLines.length} blocked line${t.blockedLines.length === 1 ? '' : 's'} — sending needs your say-so.</div>` : '')
+        + `<div class="adv-row"><button type="button" class="adv-btn" data-ws-save="${v.supplier.id}">Save for later</button><button type="button" class="adv-btn" data-ws-send="${v.supplier.id}">Place order</button></div>`;
+    } else {
+      html += `<p class="empty-note">Nothing ticked for ${esc(v.supplier.name)} yet — tap ADD on a row to start.</p>`;
+    }
+    html += `</div>`;
+    if (!v.brands.length) html += `<p class="empty-note">Nothing carried here with this filter.</p>`;
+    for (const b of v.brands) {
+      const bKey = 's:b:' + b.brand;
+      const bOpen = wsIsOpen(bKey, true);
+      html += `<section class="pbv${bOpen ? ' open' : ''}">
+        <button class="pbv-head" type="button" data-ws-open="${esc(bKey)}" aria-expanded="${bOpen}">
+          <span class="pbv-name">${esc(b.brand)}</span>
+          <span class="pbv-meta">${b.inStockCount} in stock${b.tickedBoxes ? ` · ${b.tickedBoxes} boxes ticked · ${b.tickedCostLabel}` : ''}</span>
+          <span class="pbv-chev">${bOpen ? '▾' : '▸'}</span>
+        </button>`;
+      if (bOpen) {
+        for (const s of b.series) {
+          const sKey = bKey + '/' + s.series;
+          const sOpen = wsIsOpen(sKey, false);
+          html += `<div class="pbs${sOpen ? ' open' : ''}">
+            <button class="pbs-head" type="button" data-ws-open="${esc(sKey)}" aria-expanded="${sOpen}">
+              <span class="pbs-name">${esc(s.seriesLabel)}</span>
+              <span class="pbs-meta">${s.items.length} flavours</span>
+              <span class="pbv-chev">${sOpen ? '▾' : '▸'}</span>
+            </button>
+            ${sOpen ? s.items.map(it => wsSupRowHTML(it, wsSupplier)).join('') : ''}
+          </div>`;
+        }
+      }
+      html += `</section>`;
+    }
+    html += wsDraftsHTML();
+    return html;
+  }
+  function renderWholesale() {
+    if (!wsRoot) return;
+    if (typeof PB.getWholesaleMatrix !== 'function') {
+      wsRoot.innerHTML = `<p class="empty-note">Wholesale data isn't available.</p>`;
+      return;
+    }
+    wsRoot.innerHTML = wsView === 'supplier' ? renderWsSupplier() : renderWsMatrix();
+  }
+  function wsToggleTick(sup, id) {
+    const sel = PB.getWholesaleSelection();
+    const cur = sel[sup] && sel[sup][id];
+    if (cur) { PB.setWholesaleTick(sup, id, 0); }
+    else { const ord = (PB.get(id).boxes || 0); PB.setWholesaleTick(sup, id, ord > 0 ? ord : 1); }
+    renderWholesale();
+  }
+  function wsStepTick(sup, id, d) {
+    const sel = PB.getWholesaleSelection();
+    const cur = (sel[sup] && sel[sup][id]) || 0;
+    const next = cur + d;
+    PB.setWholesaleTick(sup, id, next <= 0 ? 0 : next);
+    renderWholesale();
+  }
+  function wsGroupTick(sup, brand, series) {
+    const m = PB.getWholesaleMatrix();
+    let n = 0;
+    for (const b of m.brands) {
+      if (b.brand !== brand) continue;
+      for (const s of b.series) {
+        if (series && s.series !== series) continue;
+        for (const it of s.items) {
+          const cell = it.cells[sup];
+          if (!cell || !cell.carried) continue;
+          const ord = it.ord || 0;
+          PB.setWholesaleTick(sup, it.itemId, ord > 0 ? ord : 1);
+          n++;
+        }
+      }
+    }
+    showToast(n ? ('Ticked ' + n + ' into ' + wsSupName(sup)) : 'Nothing to tick there');
+    renderWholesale();
+  }
+  function wsColAll(sup) {
+    const m = PB.getWholesaleMatrix();
+    let n = 0;
+    for (const b of m.brands) for (const s of b.series) for (const it of s.items) {
+      const cell = it.cells[sup];
+      if (!cell || !cell.carried) continue;
+      const ord = it.ord || 0;
+      PB.setWholesaleTick(sup, it.itemId, ord > 0 ? ord : 1);
+      n++;
+    }
+    showToast(n ? ('Ticked ' + n + ' into ' + wsSupName(sup)) : 'Nothing to tick there');
+    renderWholesale();
+  }
+  function wsSaveForLater(supId) {
+    if (wsResumedDraft[supId]) { PB.deleteOrderDraft(wsResumedDraft[supId]); delete wsResumedDraft[supId]; }
+    const made = (typeof PB.saveWholesaleOrders === 'function') ? PB.saveWholesaleOrders() : [];
+    const mine = (made || []).find(d => d.lines && d.lines[0] && d.lines[0].supplierId === supId);
+    if (mine) wsResumedDraft[supId] = mine.orderId;
+    showToast(made.length ? ('Saved for later ✓' + (made.length > 1 ? ' (' + made.length + ' suppliers)' : '')) : 'Nothing ticked to save');
+    renderWholesale();
+  }
+  function wsSend(supId, sendAnyway) {
+    const res = PB.sendWholesaleOrder(supId, sendAnyway ? { sendAnyway: true } : {});
+    if (res && res.ok) {
+      if (wsResumedDraft[supId]) { PB.deleteOrderDraft(wsResumedDraft[supId]); delete wsResumedDraft[supId]; }
+      showToast('Order sent to ' + wsSupName(supId) + ' ✓');
+      renderWholesale();
+      return;
+    }
+    if (res && res.blockers && res.blockers.length) {
+      const tot = PB.getWholesaleTotals().perSupplier[supId] || { boxes: 0, cost: 0 };
+      const blockedBoxes = res.blockers.reduce((s, b) => s + (b.boxes || 0), 0);
+      const pricedBoxes = Math.max(0, tot.boxes - blockedBoxes);
+      const rows = res.blockers.map(b => `<div class="guard-line">${b.boxes}x ${esc(b.flavorName)} — ${esc(wsBlockReasonLabel(b.reason))}<br><span class="sheet-sub">${esc(b.subtitle || '')}</span></div>`).join('');
+      pendingGuardSend = () => wsSend(supId, true);
+      $('send-guard').innerHTML = `<div class="sheet-overlay" data-guard-close></div>
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="Blocked lines">
+          <div class="sheet-grip"></div>
+          <div class="sheet-title">${res.blockers.length} ${res.blockers.length === 1 ? 'line is' : 'lines are'} blocked</div>
+          <div class="sheet-sub">These are out of stock, unpriced or not in the Dec 3 check. ${pricedBoxes} ${pricedBoxes === 1 ? 'box' : 'boxes'} · ${wsMoney(tot.cost)} will send priced.</div>
+          <div class="sheet-rows">${rows}</div>
+          <button type="button" class="copy-btn" data-guard-send>Send anyway</button>
+          <button type="button" class="sheet-close" data-guard-close>Go back</button>
+        </div>`;
+      $('send-guard').classList.remove('hidden');
+      return;
+    }
+    showToast((res && res.error) || "Couldn't send that");
+  }
+  function wsResumeDraft(orderId) {
+    const o = (typeof PB.getOrder === 'function') ? PB.getOrder(orderId) : null;
+    if (!o || !o.lines || !o.lines.length) { showToast("Couldn't reopen that draft"); return; }
+    const supId = o.lines[0].supplierId;
+    o.lines.forEach(l => PB.setWholesaleTick(l.supplierId, l.itemId, l.boxes));
+    wsResumedDraft[supId] = orderId;
+    wsView = 'supplier'; wsSupplier = supId; wsBrand = 'all'; wsFilter = 'instock';
+    renderWholesale();
+    showToast('Draft reopened — keep building');
+  }
+  function wsDraftRemoveLine(orderId, itemId) {
+    const o = (typeof PB.getOrder === 'function') ? PB.getOrder(orderId) : null;
+    if (!o || !o.lines) return;
+    const supId = o.lines[0] && o.lines[0].supplierId;
+    o.lines.forEach(l => { if (l.itemId !== itemId) PB.setWholesaleTick(l.supplierId, l.itemId, l.boxes); });
+    if (supId) PB.setWholesaleTick(supId, itemId, 0);
+    PB.deleteOrderDraft(orderId);
+    if (supId && wsResumedDraft[supId] === orderId) delete wsResumedDraft[supId];
+    const made = PB.saveWholesaleOrders();
+    const mine = (made || []).find(d => d.lines && d.lines[0] && d.lines[0].supplierId === supId);
+    if (mine && supId) wsResumedDraft[supId] = mine.orderId;
+    showToast('Removed from the saved draft');
+    renderWholesale();
+  }
+  wsRoot.addEventListener('click', ev => {
+    const t = ev.target;
+    const q = sel => t.closest(sel);
+    let m;
+    if ((m = q('[data-ws-view]'))) { wsView = m.getAttribute('data-ws-view'); renderWholesale(); return; }
+    if ((m = q('[data-ws-filter]'))) { wsFilter = m.getAttribute('data-ws-filter'); renderWholesale(); return; }
+    if ((m = q('[data-ws-open]'))) { const k = m.getAttribute('data-ws-open'); wsOpen[k] = !wsIsOpen(k, false); renderWholesale(); return; }
+    if ((m = q('[data-ws-tick]'))) { const parts = m.getAttribute('data-ws-tick').split(':'); wsToggleTick(parts[0], Number(parts[1])); return; }
+    if ((m = q('[data-ws-step]'))) { const parts = m.getAttribute('data-ws-step').split(':'); wsStepTick(parts[0], Number(parts[1]), Number(parts[2])); return; }
+    if ((m = q('[data-ws-untick]'))) { const parts = m.getAttribute('data-ws-untick').split(':'); PB.setWholesaleTick(parts[0], Number(parts[1]), 0); renderWholesale(); return; }
+    if ((m = q('[data-ws-add]'))) { const parts = m.getAttribute('data-ws-add').split(':'); const ord = (PB.get(Number(parts[1])).boxes || 0); PB.setWholesaleTick(parts[0], Number(parts[1]), ord > 0 ? ord : 1); renderWholesale(); return; }
+    if ((m = q('[data-ws-grouptick]'))) { const parts = m.getAttribute('data-ws-grouptick').split('|'); wsGroupTick(parts[0], parts[1], parts[2] || ''); return; }
+    if ((m = q('[data-ws-colall]'))) { wsColAll(m.getAttribute('data-ws-colall')); return; }
+    if ((m = q('[data-ws-save]'))) { wsSaveForLater(m.getAttribute('data-ws-save')); return; }
+    if ((m = q('[data-ws-send]'))) { wsSend(m.getAttribute('data-ws-send'), false); return; }
+    if ((m = q('[data-ws-resume]'))) { wsResumeDraft(m.getAttribute('data-ws-resume')); return; }
+    if ((m = q('[data-ws-draft-toggle]'))) { const id = m.getAttribute('data-ws-draft-toggle'); wsDraftOpen[id] = !wsDraftOpen[id]; renderWholesale(); return; }
+    if ((m = q('[data-ws-draft-remove]'))) { const parts = m.getAttribute('data-ws-draft-remove').split(':'); wsDraftRemoveLine(parts[0], Number(parts[1])); return; }
+  });
+  wsRoot.addEventListener('change', ev => {
+    const t = ev.target;
+    if (t.id === 'ws-sup-sel') { wsSupplier = t.value; renderWholesale(); }
+    else if (t.id === 'ws-brand-sel') { wsBrand = t.value; renderWholesale(); }
   });
 
   /* ---------- place order ----------
@@ -3869,9 +5069,15 @@ document.addEventListener('click', ev => {
   // targeted path both use it).
   function updateProgress() {
     const p = PB.progress();
-    if (progressEl) progressEl.textContent = `${p.filled} of ${p.total} filled`;
+    // v1.8: totals count countable flavours only (611) — pending flavours
+    // can never hold counts, so filled is already countable-only; the
+    // denominator comes from the approval summary, pending shown apart.
+    const s = (typeof PB.getApprovalSummary === 'function') ? PB.getApprovalSummary() : null;
+    const total = s ? s.countable : p.total;
+    const pend = s ? s.pending : 0;
+    if (progressEl) progressEl.textContent = `${p.filled} of ${total} filled` + (pend ? ` · ${pend} pending` : '');
     const fill = $('progress-fill');
-    if (fill) fill.style.width = (p.total ? Math.round(p.filled / p.total * 1000) / 10 : 0) + '%';
+    if (fill) fill.style.width = (total ? Math.round(p.filled / total * 1000) / 10 : 0) + '%';
   }
   document.addEventListener('click', ev => {
     const t = ev.target.closest ? ev.target.closest('[data-inhand-step],[data-boxes-step],[data-hold]') : null;
@@ -3981,6 +5187,57 @@ document.addEventListener('click', ev => {
     }
     return html + `</div>`;
   }
+  /* ---------- App-level History timeline ----------
+     One timeline, newest first: hand counts (latest stamp per flavour),
+     flavour approvals (approval audit), wholesale draft saves + sends
+     (wholesale audit), and sent orders. Every row carries who + when;
+     wholesale rows carry maker + approver (both Reddy). */
+  function timelineEntries() {
+    const byId = new Map(PB.catalog.map(c => [Number(c.id), c]));
+    const rows = [];
+    if (typeof PB.getCountEvents === 'function') {
+      PB.getCountEvents().forEach(e => {
+        rows.push({ at: e.at, title: `${e.brand} · ${e.flavorName}`,
+          detail: `${e.inHand != null ? e.inHand + ' in hand' : '—'} · ${e.boxes != null ? e.boxes + ' to order' : '0 to order'}${e.hold ? ' · on hold' : ''}`,
+          who: 'Reddy' });
+      });
+    }
+    if (typeof PB.getApprovalAudit === 'function') {
+      PB.getApprovalAudit().forEach(a => {
+        const c = byId.get(Number(a.itemId));
+        const name = c ? `${c.brand} · ${c.flavorName}` : `#${a.itemId}`;
+        const verb = { approved: 'Approved ✓', rejected: 'Rejected', archived: 'Archived', restored: 'Restored' }[a.action] || a.action;
+        rows.push({ at: a.at, title: `${verb} — ${name}`,
+          detail: a.note ? a.note : '', who: a.by || 'Reddy' });
+      });
+    }
+    if (typeof PB.getWholesaleAudit === 'function') {
+      PB.getWholesaleAudit().forEach(w => {
+        const saved = w.action === 'wholesale-save';
+        rows.push({ at: w.at, title: `${saved ? 'Wholesale draft saved' : 'Wholesale order sent'} — ${w.supplierName}`,
+          detail: `${w.lines} lines · ${w.boxes} boxes · ${w.costLabel || ('$' + w.cost)}`,
+          who: `Made by ${w.by || 'Reddy'} · Approved by ${w.approver || 'Reddy'}` });
+      });
+    }
+    if (typeof PB.getOrderHistory === 'function') {
+      PB.getOrderHistory().filter(o => o.source === 'batch').forEach(o => {
+        const sups = (o.suppliers || []).map(s => s.supplierName || s.name || s.supplierId).filter(Boolean).join(', ');
+        rows.push({ at: o.sentAt || o.createdAt, title: `Order ${o.status}${sups ? ' — ' + sups : ''}`,
+          detail: `${o.lines ? o.lines.length : 0} lines${o.totals && o.totals.totalCostLabel ? ' · ' + o.totals.totalCostLabel : ''}`,
+          who: 'Reddy' });
+      });
+    }
+    rows.sort((a, b) => b.at - a.at);
+    return rows;
+  }
+  function renderTimelineHTML() {
+    const tl = timelineEntries().slice(0, 100);
+    if (!tl.length) return `<p class="empty-note">Nothing yet — counts, approvals and wholesale saves/sends will show up here.</p>`;
+    return tl.map(r => {
+      const meta = [r.detail, fmtDateTime(r.at), r.who].filter(Boolean).join(' · ');
+      return `<div class="cart-card"><div class="hist-date">${esc(r.title)}</div><div class="hist-meta">${esc(meta)}</div></div>`;
+    }).join('');
+  }
   function renderHistory() {
     const root = $('history-root');
     const all = (typeof PB.getOrderHistory === 'function') ? PB.getOrderHistory() : [];
@@ -3996,6 +5253,10 @@ document.addEventListener('click', ev => {
       return `<button type="button" class="fchip${histFilter === s ? ' active' : ''}" data-hist-filter="${s}">${label}</button>`;
     }).join('');
     let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">History</span></div>`
+      + `<div class="rev-title">Timeline</div>`
+      + `<p class="verify-note">Counts, flavour approvals, wholesale saves and sends — newest first, with who and when.</p>`
+      + renderTimelineHTML()
+      + `<div class="rev-title">Orders</div>`
       + `<p class="verify-note">Sent orders and saved drafts, newest first. Tap an order to see its lines and status history.</p>`
       + `<div class="fchip-row" role="group" aria-label="Filter by status">${chips}</div>`;
     if (!list.length) {
@@ -4020,7 +5281,7 @@ document.addEventListener('click', ev => {
     }
     const n = pending.length;
     html += `<div class="rev-count">${n} new ${n === 1 ? 'flavour' : 'flavours'} awaiting approval</div>`
-      + `<p class="verify-note">From the Dec 6 Ludicrous check. Approve to make a flavour countable and visible in Verify — remove deletes it from the catalog.</p>`;
+      + `<p class="verify-note">From the Dec 6 Ludicrous check. Approve to make a flavour countable and visible in Verify — Remove rejects it (excluded from the app, catalog data kept).</p>`;
     // Group by brand, then series — catalog order (Foger Bit/Kit/Pod, Geek
     // Bar Pulse/Pulse 2/Pulse X 2, Fifty Bar V2/collabs, Lost Mary MT15K/MT35K).
     const groups = new Map();
@@ -4046,11 +5307,31 @@ document.addEventListener('click', ev => {
     }
     return html;
   }
+  /* ---------- Demo data (v1.7 guard) ----------
+     "Load demo data" fills a FRESH browser with example counts/orders for
+     testing. On a browser holding real counts/orders the extension refuses
+     (it mutates nothing) and the guard message is shown, with a force-load
+     option that backs up first and a "Restore my data" action after. */
+  let demoNote = '';
+  let demoForceOffer = false;
+  let demoHasBackup = false;
+  function renderDemoSection() {
+    const guard = (typeof PB.getDemoDataGuard === 'function') ? PB.getDemoDataGuard() : null;
+    let html = `<div class="rev-title">Demo data</div>`
+      + `<p class="verify-note">Example counts and orders for testing. ${guard && guard.hasRealData ? 'This browser already has real counts or orders, so demo data is blocked by the guard.' : 'This browser looks empty, so demo data can load safely.'}</p>`
+      + `<div class="adv-row"><button type="button" class="adv-btn" data-demo-load>Load demo data</button>`
+      + (demoHasBackup ? `<button type="button" class="adv-btn ghost" data-demo-restore>Restore my data</button>` : '')
+      + (demoForceOffer ? `<button type="button" class="adv-btn ghost" data-demo-force>Force-load (backs up first)</button>` : '')
+      + `</div>`
+      + (demoNote ? `<p class="cart-note">${esc(demoNote)}</p>` : '');
+    return html;
+  }
   function renderSettings() {
     const root = $('settings-root');
     const fresh = (typeof PB.getSupplierFreshness === 'function') ? PB.getSupplierFreshness() : null;
     let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">Settings</span></div>`;
     html += renderReviewSection();
+    html += renderDemoSection();
     if (!fresh) {
       html += `<p class="empty-note">Supplier freshness isn't available.</p>`;
     } else {
@@ -4075,6 +5356,7 @@ document.addEventListener('click', ev => {
     $('main-count').classList.add('hidden');
     $('main-verify').classList.add('hidden');
     $('main-supplier').classList.add('hidden');
+    $('main-wholesale').classList.add('hidden');
     $('main-success').classList.add('hidden');
     document.querySelector('.tabs').classList.add('hidden');
     $('footer').classList.add('hidden');
@@ -4155,19 +5437,64 @@ document.addEventListener('click', ev => {
     const ap = ev.target.closest('[data-approve-item]');
     if (ap) {
       const id = Number(ap.getAttribute('data-approve-item'));
-      if (typeof PB.approveItem === 'function' && PB.approveItem(id)) {
-        showToast('Approved ✓');
-        renderSettings();
-      }
+      // v1.8: PB.approveItem returns {ok, state} and audits (who/when);
+      // it syncs the engine approval so the flavour becomes countable.
+      const res = (typeof PB.approveItem === 'function') ? PB.approveItem(id, { by: 'Reddy' }) : null;
+      if (res && res.ok !== false) { showToast('Approved ✓'); renderSettings(); }
+      else showToast((res && res.error) || `Couldn't approve that`);
       return;
     }
     const rm = ev.target.closest('[data-remove-item]');
     if (rm) {
       const id = Number(rm.getAttribute('data-remove-item'));
-      if (typeof PB.removeItem === 'function' && PB.removeItem(id)) {
-        showToast('Removed');
-        renderSettings();
+      // v1.8: Remove = reject — the flavour is excluded but its catalog
+      // data is kept (audited); it can be restored later. Falls back to
+      // the engine remove only if the extension API is absent.
+      let res = null;
+      if (typeof PB.rejectItem === 'function') res = PB.rejectItem(id, { by: 'Reddy' });
+      else if (typeof PB.removeItem === 'function' && PB.removeItem(id)) res = { ok: true };
+      if (res && res.ok !== false) { showToast('Removed'); renderSettings(); }
+      else showToast((res && res.error) || `Couldn't remove that`);
+      return;
+    }
+    const dl = ev.target.closest('[data-demo-load]');
+    if (dl) {
+      const res = (typeof PB.loadDemoData === 'function') ? PB.loadDemoData() : null;
+      if (!res) { showToast('Demo data is not available'); return; }
+      if (res.blocked) {
+        demoNote = (res.guard && res.guard.message) || 'Demo data was not loaded — this browser has real data.';
+        demoForceOffer = true;
+      } else {
+        demoNote = 'Demo data loaded ✓';
+        demoForceOffer = false;
+        demoHasBackup = !!res.backupAt;
       }
+      renderSettings();
+      return;
+    }
+    const df = ev.target.closest('[data-demo-force]');
+    if (df) {
+      const res = (typeof PB.loadDemoData === 'function') ? PB.loadDemoData({ force: true }) : null;
+      if (res && !res.blocked) {
+        demoNote = 'Demo data force-loaded — your real data is backed up. Use “Restore my data” to put it back.';
+        demoHasBackup = true;
+        demoForceOffer = false;
+      } else {
+        demoNote = (res && res.error) || "Couldn't force-load demo data";
+      }
+      renderSettings();
+      return;
+    }
+    const dr = ev.target.closest('[data-demo-restore]');
+    if (dr) {
+      const res = (typeof PB.restoreDemoBackup === 'function') ? PB.restoreDemoBackup() : null;
+      if (res && res.ok) {
+        demoNote = 'Your data is back ✓';
+        demoHasBackup = false;
+      } else {
+        demoNote = (res && res.error) || 'No demo backup found';
+      }
+      renderSettings();
       return;
     }
     if (ev.target.closest('[data-refresh-snapshot]')) {
@@ -4183,6 +5510,7 @@ document.addEventListener('click', ev => {
       targetedTileId = null;
       if (canTargetUpdate(id) && PB.updateTile(id)) {
         PB.renderTotals(totalsEl);
+        updateCountSummary();
         updateProgress();
         updatePlaceButton();
         PB.renderSentChip(sentChip);
