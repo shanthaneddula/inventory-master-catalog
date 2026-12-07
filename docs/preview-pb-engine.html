@@ -48,9 +48,35 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px s
 .tabs{display:flex;gap:8px;margin-top:8px}
 .tab{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--border);background:#f2f2f2;font-weight:800}
 .tab.active{background:#000;color:#fff;border-color:#000}
+/* ===== bottom tab bar (WhatsApp-style, Dec 7 board design) =====
+   Replaces the top pill tabs: Review · Count · Wholesale · Suppliers ·
+   Settings, always in thumb reach. Active tab: dark label + grey pill
+   behind the icon. Review carries the pending-approval badge. The bar is
+   fixed; the footer pill floats just above it. */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--border);padding:6px 4px calc(10px + env(safe-area-inset-bottom))}
+.bottom-nav-in{max-width:720px;margin:0 auto;display:flex}
+.tab-btn{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px 2px;color:#8a8f98;font-size:11px;font-weight:600;min-height:52px;border-radius:10px;cursor:pointer}
+.tab-btn .tab-ico{position:relative;width:52px;height:28px;display:grid;place-items:center;border-radius:999px}
+.tab-btn svg{width:22px;height:22px;display:block}
+.tab-btn.active{color:#111;font-weight:800}
+.tab-btn.active .tab-ico{background:#ececec}
+.tab-badge{position:absolute;top:-3px;right:2px;background:#111;color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;min-width:18px;text-align:center}
+/* Review tab: no progress bar — the New flavours tile is the top. */
+body.tab-review .head-sub{display:none}
+/* Pinned top for Wholesale / Suppliers / Settings (Dec 7 board design):
+   black header tile + toolbar + breadcrumb stay put below the app header;
+   only the list below scrolls — same as Count's .count-top. */
+.view-top-wrap{position:sticky;top:var(--header-h,142px);z-index:15;background:var(--bg);margin:0 -12px;padding:12px 12px 4px}
+.view-top-wrap .view-top{margin-top:0}
+.view-top-wrap .page-head{margin-top:0}
+/* Review tab: the New flavours tile is a black header tile pinned to the
+   top (Dec 7 board design). */
+#main-review .rev-head{position:sticky;top:var(--header-h,142px);z-index:15;background:#000;color:#fff;border-radius:12px;padding:12px 16px;margin-top:12px}
+#main-review .rev-title{margin:0;font-size:16px;color:#fff}
+#main-review .rev-count{color:#a3a3a3;margin-top:2px}
 
 /* ===== main ===== */
-main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
+main{max-width:720px;margin:0 auto;padding:12px 12px calc(200px + env(safe-area-inset-bottom))}
 /* Count top — pinned: brand chips + breadcrumb + Low stock toggle stay put
    below the app header on every Count view, so switching brands or lines
    only swaps the list below. (Dec 7 board design: steady top, no jump.) */
@@ -292,7 +318,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 120px}
    the pill lines up with the 720px content column on wide screens).
    P1.8: slimmer pill — 6px padding, 44px Place order button. Main keeps
    120px bottom clearance (see main padding above). */
-footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;border-top:none;
+footer{position:fixed;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));z-index:20;background:transparent;border-top:none;
   padding:0 16px calc(12px + env(safe-area-inset-bottom))}
 .footer-in{background:#FFFFFF;border-radius:999px;padding:6px 6px 6px 18px;
   box-shadow:0 4px 20px rgba(0,0,0,0.12);border:1px solid #E5E5E5;max-width:720px;margin:0 auto}
@@ -318,7 +344,7 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
 #undo-dismiss{flex:0 0 auto;width:44px;height:44px;border:none;background:transparent;color:#fff;font-size:16px}
 
 /* ===== toast (transient status messages) ===== */
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:40;background:#000;color:#fff;
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(200px + env(safe-area-inset-bottom));z-index:40;background:#000;color:#fff;
   padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;box-shadow:0 4px 20px rgba(0,0,0,.2);white-space:nowrap}
 
 
@@ -614,17 +640,10 @@ td.mx-sticky{cursor:pointer}
     <div class="wordmark">PuffBuddy</div>
     <div class="head-tools">
       <span id="sent-chip" class="tool hidden" role="button" tabindex="0" aria-pressed="false"></span>
-      <button id="btn-settings" type="button" class="icon-btn" aria-label="Settings">⚙</button>
       <button id="btn-profile" type="button" class="icon-btn" aria-label="Profile">◉</button>
     </div>
   </div>
   <div class="head-sub"><span class="head-progress"><span class="head-progress-track"><span class="head-progress-fill" id="progress-fill"></span></span><span id="progress-text"></span></span><span data-saved-at>Saved</span></div>
-  <nav class="tabs" role="tablist" aria-label="Screens">
-    <button id="tab-count" class="tab active" type="button" role="tab" aria-selected="true">Count</button>
-    <button id="tab-verify" class="tab" type="button" role="tab" aria-selected="false">Verify</button>
-    <button id="tab-supplier" class="tab" type="button" role="tab" aria-selected="false">By Supplier</button>
-    <button id="tab-wholesale" class="tab" type="button" role="tab" aria-selected="false">Wholesale</button>
-  </nav>
 </header>
 <main>
   <section id="main-count">
@@ -639,10 +658,12 @@ td.mx-sticky{cursor:pointer}
   </section>
   <section id="main-verify" class="hidden">
     <p class="verify-note">Tap a supplier cell to assign it. Prices are per box.</p>
+    <button id="verify-to-wholesale" type="button" class="copy-btn">Continue to Wholesale →</button>
     <button id="show-empty" type="button" class="linklike" hidden></button>
     <div id="vlist"></div>
   </section>
   <section id="main-supplier" class="hidden">
+    <div class="view-top-wrap">
     <div class="view-top"><div class="view-top-title">By Supplier</div><div class="view-top-meta">One wholesaler at a time · prices and stock from the Dec 3 snapshot</div></div>
     <div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">By Supplier</span></nav></div>
     <select id="sup-sel" aria-label="Choose wholesaler">
@@ -651,13 +672,19 @@ td.mx-sticky{cursor:pointer}
       <option value="fs">FS</option>
       <option value="ludicrous">Ludicrous</option>
     </select>
+    </div>
     <p class="verify-note">Only this supplier's prices and stock. Ordering here updates Count and Verify.</p>
     <div id="suplist"></div>
   </section>
   <section id="main-wholesale" class="hidden">
+    <div class="view-top-wrap">
     <div class="view-top"><div class="view-top-title">Wholesale</div><div class="view-top-meta">Prices from the Dec 3 snapshot · nothing moves on its own</div></div>
     <div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">Wholesale</span></nav></div>
+    </div>
     <div id="ws-root"></div>
+  </section>
+  <section id="main-review" class="hidden">
+    <div id="review-root"></div>
   </section>
   <section id="main-history" class="hidden">
     <div id="history-root"></div>
@@ -669,6 +696,35 @@ td.mx-sticky{cursor:pointer}
     <div id="success-root"></div>
   </section>
 </main>
+<nav class="bottom-nav" role="tablist" aria-label="PuffBuddy sections">
+  <div class="bottom-nav-in">
+    <button id="nav-review" class="tab-btn" type="button" role="tab" aria-selected="false" data-nav="review">
+                <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5l1 1 2-2M4 11l1 1 2-2M4 17l1 1 2-2"/></svg><span class="tab-badge" id="review-badge">88</span></span>
+                Review
+              
+    </button>
+    <button id="nav-count" class="tab-btn active" type="button" role="tab" aria-selected="true" data-nav="count">
+                <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5v17M11.5 3.5v17M16.5 3.5v17M3.5 15.5l17-6"/></svg></span>
+                Count
+              
+    </button>
+    <button id="nav-wholesale" class="tab-btn" type="button" role="tab" aria-selected="false" data-nav="wholesale">
+                <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.1h7.9a1.5 1.5 0 0 0 1.5-1.2L20.5 7H6"/></svg></span>
+                Wholesale
+              
+    </button>
+    <button id="nav-suppliers" class="tab-btn" type="button" role="tab" aria-selected="false" data-nav="supplier">
+                <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.7-5h14.6L21 9M3 9h18M3 9v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9"/><path d="M9 21v-6h6v6"/></svg></span>
+                Suppliers
+              
+    </button>
+    <button id="nav-settings" class="tab-btn" type="button" role="tab" aria-selected="false" data-nav="settings">
+                <span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span>
+                Settings
+              
+    </button>
+  </div>
+</nav>
 <footer id="footer">
   <div id="undo-banner" class="hidden"><span id="undo-text"></span><button id="undo-btn" type="button">Undo</button><button id="undo-dismiss" type="button" aria-label="Dismiss">✕</button></div>
   <div class="footer-in" id="footer-in">
@@ -4380,36 +4436,52 @@ document.addEventListener('click', ev => {
     // Nothing to order: leave Verify exactly as it is.
   }
 
+  // Per-tab scroll memory: switching tabs restores where you were in that
+  // tab instead of jumping — the top stays put, only the list changes.
+  const tabScroll = {};
   function showTab(which) {
+    if (currentTab && currentTab !== which) tabScroll[currentTab] = window.scrollY;
     currentTab = which;
     const count = which === 'count';
     const verify = which === 'verify';
     const sup = which === 'supplier';
     const ws = which === 'wholesale';
+    const rev = which === 'review';
+    const set = which === 'settings';
     hideSuccess(true); // leaving the success screen keeps undo available via the banner
     $('main-count').classList.toggle('hidden', !count);
     $('main-verify').classList.toggle('hidden', !verify);
     $('main-supplier').classList.toggle('hidden', !sup);
     $('main-wholesale').classList.toggle('hidden', !ws);
-    // The footer Place Order button belongs to the Count/Verify flow;
+    $('main-review').classList.toggle('hidden', !rev);
+    $('main-settings').classList.toggle('hidden', !set);
+    // The footer Place Order / cost bar belongs to the Count/Verify flow
+    // (and By Supplier, as before); Review, Wholesale and Settings hide it.
     // Wholesale orders from its own per-supplier buttons.
-    $('footer').classList.toggle('hidden', ws);
-    $('tab-count').classList.toggle('active', count);
-    $('tab-verify').classList.toggle('active', verify);
-    $('tab-supplier').classList.toggle('active', sup);
-    $('tab-wholesale').classList.toggle('active', ws);
-    $('tab-count').setAttribute('aria-selected', String(count));
-    $('tab-verify').setAttribute('aria-selected', String(verify));
-    $('tab-supplier').setAttribute('aria-selected', String(sup));
-    $('tab-wholesale').setAttribute('aria-selected', String(ws));
+    $('footer').classList.toggle('hidden', !(count || verify || sup));
+    // Bottom nav: Verify is the check step in the Count-to-Wholesale flow,
+    // so it keeps Wholesale highlighted; every other screen highlights
+    // its own tab.
+    const navTab = verify ? 'wholesale' : which;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      const on = b.getAttribute('data-nav') === navTab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    // Review has no progress bar: the New flavours tile is the top.
+    document.body.classList.toggle('tab-review', rev);
+    if (rev) renderReview();
+    if (set) { settingsAsTab = true; renderSettings(); }
     if (verify) autoOpenVerifyTable();
     if (ws) renderWholesale();
     rerenderAll();
+    const y = tabScroll[which] || 0;
+    requestAnimationFrame(() => window.scrollTo(0, y));
   }
-  $('tab-count').addEventListener('click', () => showTab('count'));
-  $('tab-verify').addEventListener('click', () => showTab('verify'));
-  $('tab-supplier').addEventListener('click', () => showTab('supplier'));
-  $('tab-wholesale').addEventListener('click', () => showTab('wholesale'));
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => showTab(b.getAttribute('data-nav')));
+  });
+  $('verify-to-wholesale').addEventListener('click', () => showTab('wholesale'));
   // Count cost bar: tap the footer summary to decide suppliers in Wholesale.
   $('foot-count').addEventListener('click', () => {
     if (currentTab !== 'count') return;
@@ -4844,7 +4916,13 @@ document.addEventListener('click', ev => {
       wsRoot.innerHTML = `<p class="empty-note">Wholesale data isn't available.</p>`;
       return;
     }
-    wsRoot.innerHTML = wsView === 'supplier' ? renderWsSupplier() : renderWsMatrix();
+    // Verify is the check step in the Count-to-Wholesale flow: the decision
+    // table lives one tap away from here, and Verify leads back to Wholesale.
+    const t = (typeof PB.getTotals === 'function') ? PB.getTotals() : null;
+    const verifyRow = (t && t.orderItems > 0)
+      ? `<button type="button" class="copy-btn" data-goto-verify>Check the order first — Verify (${t.orderItems} flavour${t.orderItems === 1 ? '' : 's'} to order) →</button>`
+      : '';
+    wsRoot.innerHTML = verifyRow + (wsView === 'supplier' ? renderWsSupplier() : renderWsMatrix());
   }
   function wsToggleTick(sup, id) {
     const sel = PB.getWholesaleSelection();
@@ -4957,6 +5035,7 @@ document.addEventListener('click', ev => {
     const q = sel => t.closest(sel);
     let m;
     if ((m = q('[data-ws-view]'))) { wsView = m.getAttribute('data-ws-view'); renderWholesale(); return; }
+    if ((m = q('[data-goto-verify]'))) { showTab('verify'); return; }
     if ((m = q('[data-ws-filter]'))) { wsFilter = m.getAttribute('data-ws-filter'); renderWholesale(); return; }
     if ((m = q('[data-ws-open]'))) { const k = m.getAttribute('data-ws-open'); wsOpen[k] = !wsIsOpen(k, false); renderWholesale(); return; }
     if ((m = q('[data-ws-tick]'))) { const parts = m.getAttribute('data-ws-tick').split(':'); wsToggleTick(parts[0], Number(parts[1])); return; }
@@ -5303,6 +5382,7 @@ document.addEventListener('click', ev => {
     if (progressEl) progressEl.textContent = `${p.filled} of ${total} filled` + (pend ? ` · ${pend} pending` : '');
     const fill = $('progress-fill');
     if (fill) fill.style.width = (total ? Math.round(p.filled / total * 1000) / 10 : 0) + '%';
+    updateReviewBadge();
   }
   document.addEventListener('click', ev => {
     const t = ev.target.closest ? ev.target.closest('[data-inhand-step],[data-boxes-step],[data-hold]') : null;
@@ -5339,6 +5419,7 @@ document.addEventListener('click', ev => {
      PB.getSupplierFreshness(). Dates render in America/Chicago explicitly
      (a UTC-formatted label reads a day off — v1.3 merge note). */
   let p2Page = null;      // 'history' | 'settings' | null
+  let settingsAsTab = false; // true when Settings opens as a bottom-nav tab (no Back button)
   let prevTab = 'count';
   let histFilter = 'all'; // 'all' | status
   let openBatchId = null; // expanded batch on the History page
@@ -5491,6 +5572,42 @@ document.addEventListener('click', ev => {
     }
     root.innerHTML = html;
   }
+  /* ---------- Review tab (Dec 7 board design) ----------
+     The approval review list lives here now (it used to sit inside
+     Settings). Same list, same Approve/Remove — only the home moved.
+     The header progress bar is hidden on this tab (body.tab-review). */
+  function renderReview() {
+    $('review-root').innerHTML = renderReviewSection();
+    updateReviewBadge();
+  }
+  function updateReviewBadge() {
+    const badge = $('review-badge');
+    if (!badge) return;
+    const s = (typeof PB.getApprovalSummary === 'function') ? PB.getApprovalSummary() : null;
+    const pend = s ? s.pending : ((typeof PB.getPendingItems === 'function') ? PB.getPendingItems().length : 0);
+    badge.textContent = pend;
+    badge.classList.toggle('hidden', !pend);
+  }
+  $('review-root').addEventListener('click', ev => {
+    const ap = ev.target.closest('[data-approve-item]');
+    if (ap) {
+      const id = Number(ap.getAttribute('data-approve-item'));
+      const res = (typeof PB.approveItem === 'function') ? PB.approveItem(id, { by: 'Reddy' }) : null;
+      if (res && res.ok !== false) { showToast('Approved ✓'); renderReview(); updateProgress(); }
+      else showToast((res && res.error) || `Couldn't approve that`);
+      return;
+    }
+    const rm = ev.target.closest('[data-remove-item]');
+    if (rm) {
+      const id = Number(rm.getAttribute('data-remove-item'));
+      let res = null;
+      if (typeof PB.rejectItem === 'function') res = PB.rejectItem(id, { by: 'Reddy' });
+      else if (typeof PB.removeItem === 'function' && PB.removeItem(id)) res = { ok: true };
+      if (res && res.ok !== false) { showToast('Removed'); renderReview(); updateProgress(); }
+      else showToast((res && res.error) || `Couldn't remove that`);
+      return;
+    }
+  });
   /* ---------- New flavours to review (Dec 6 Ludicrous additions) ----------
      Pending items (pendingApproval:true, not yet approved) are listed here
      grouped by brand/series with their Ludicrous price. Approve clears the
@@ -5500,12 +5617,14 @@ document.addEventListener('click', ev => {
      engine, so the choice holds after reload. */
   function renderReviewSection() {
     const pending = (typeof PB.getPendingItems === 'function') ? PB.getPendingItems() : [];
-    let html = `<div class="rev-title">New flavours to review</div>`;
+    // Black header tile pinned to the top (Dec 7 board design): the
+    // New flavours tile is the top of Review — no progress bar there.
+    let html = `<div class="rev-head"><div class="rev-title">New flavours to review</div>`;
     if (!pending.length) {
-      return html + `<p class="empty-note">No new flavours awaiting approval.</p>`;
+      return html + `</div><p class="empty-note">No new flavours awaiting approval.</p>`;
     }
     const n = pending.length;
-    html += `<div class="rev-count">${n} new ${n === 1 ? 'flavour' : 'flavours'} awaiting approval</div>`
+    html += `<div class="rev-count">${n} new ${n === 1 ? 'flavour' : 'flavours'} awaiting approval</div></div>`
       + `<p class="verify-note">From the Dec 6 Ludicrous check. Approve to make a flavour countable and visible in Verify — Remove rejects it (excluded from the app, catalog data kept).</p>`;
     // Group by brand, then series — catalog order (Foger Bit/Kit/Pod, Geek
     // Bar Pulse/Pulse 2/Pulse X 2, Fifty Bar V2/collabs, Lost Mary MT15K/MT35K).
@@ -5554,8 +5673,13 @@ document.addEventListener('click', ev => {
   function renderSettings() {
     const root = $('settings-root');
     const fresh = (typeof PB.getSupplierFreshness === 'function') ? PB.getSupplierFreshness() : null;
-    let html = `<div class="page-head"><button type="button" class="back-btn" data-p2-back>‹ Back</button><span class="page-title">Settings</span></div><div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">Settings</span></nav></div>`;
-    html += renderReviewSection();
+    // As a bottom-nav tab there is no page to go back to — the Back button
+    // only shows when Settings opens as a page (History/Profile flow).
+    const backBtn = settingsAsTab ? '' : `<button type="button" class="back-btn" data-p2-back>‹ Back</button>`;
+    let html = `<div class="view-top-wrap"><div class="page-head">${backBtn}<span class="page-title">Settings</span></div><div class="crumb-row"><nav class="crumbs" aria-label="Breadcrumb"><span class="cur">Settings</span></nav></div></div>`;
+    // The review list lives on the Review tab now — Settings links to it.
+    const pendN = (typeof PB.getPendingItems === 'function') ? PB.getPendingItems().length : 0;
+    html += `<div class="cart-card"><div class="set-row"><span class="set-name">New flavours to review</span><span class="set-meta">${pendN} awaiting approval</span></div><div class="adv-row"><button type="button" class="adv-btn" data-goto-review>Review flavours →</button></div></div>`;
     html += renderDemoSection();
     if (!fresh) {
       html += `<p class="empty-note">Supplier freshness isn't available.</p>`;
@@ -5578,12 +5702,14 @@ document.addEventListener('click', ev => {
   function openPage(which) {
     prevTab = currentTab;
     p2Page = which;
+    settingsAsTab = false;
     $('main-count').classList.add('hidden');
     $('main-verify').classList.add('hidden');
     $('main-supplier').classList.add('hidden');
     $('main-wholesale').classList.add('hidden');
+    $('main-review').classList.add('hidden');
     $('main-success').classList.add('hidden');
-    document.querySelector('.tabs').classList.add('hidden');
+    document.querySelector('.bottom-nav').classList.add('hidden');
     $('footer').classList.add('hidden');
     $('main-history').classList.toggle('hidden', which !== 'history');
     $('main-settings').classList.toggle('hidden', which !== 'settings');
@@ -5592,16 +5718,17 @@ document.addEventListener('click', ev => {
     window.scrollTo(0, 0);
     syncHeaderH();
   }
-  function closePage() {
-    if (!p2Page) return;
-    p2Page = null;
-    $('main-history').classList.add('hidden');
-    $('main-settings').classList.add('hidden');
-    document.querySelector('.tabs').classList.remove('hidden');
-    $('footer').classList.remove('hidden');
-    showTab(prevTab);
+  function closePage(target) {
+    if (!p2Page && !target) return;
+    if (p2Page) {
+      p2Page = null;
+      $('main-history').classList.add('hidden');
+      $('main-settings').classList.add('hidden');
+      document.querySelector('.bottom-nav').classList.remove('hidden');
+      $('footer').classList.remove('hidden');
+    }
+    showTab(target || prevTab);
   }
-  $('btn-settings').addEventListener('click', () => openPage('settings'));
   $('btn-profile').addEventListener('click', () => openPage('history'));
   function advanceOrder(id, next) {
     const res = PB.setOrderStatus(id, next);
@@ -5659,6 +5786,8 @@ document.addEventListener('click', ev => {
   $('settings-root').addEventListener('click', ev => {
     const back = ev.target.closest('[data-p2-back]');
     if (back) { closePage(); return; }
+    const gr = ev.target.closest('[data-goto-review]');
+    if (gr) { closePage('review'); return; }
     const ap = ev.target.closest('[data-approve-item]');
     if (ap) {
       const id = Number(ap.getAttribute('data-approve-item'));
