@@ -1757,5 +1757,249 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.10";
+  PB.EXTENSION_VERSION = "1.11";
+})();
+
+/* ============ v1.11 (2026-12-07): barcode learn-mapping + standard names ============ */
+/* PuffBuddy v1.11 candidate — barcode learn-mapping + standard tile
+   names (Kenna, Data Engine, 2026-12-07). Additive paste-after layer:
+   load AFTER pb-extension.js (v1.10). No v1.10 behaviour changes;
+   cards only gain fields. Not committed — folds into the extension
+   on Reddy's yes.
+
+   Why learn-mapping: the 699-item catalog carries no barcode/UPC/EAN
+   fields (checked 2026-12-07 across catalog, seed, engine and
+   extension), so a scanner cannot resolve codes from catalog data.
+   Reddy scans a box once, picks the flavour once, the mapping is
+   saved on-device, and every later scan of that code opens the tile
+   instantly. One code maps to one flavour; a flavour may carry
+   several codes (unit box vs case). Every assign/reassign/unassign
+   writes an audit entry. Storage: localStorage
+   'puffbuddy.barcodes.v1' = { map: {code: {itemId, at}}, audit: [] }.
+
+   Standard name (Reddy's tile redesign, 2026-12-07): line 1 is the
+   standard product name — brand + series in one form everywhere
+   ("Geek Bar Pulse X", "Foger Switch Pro Kit"); line 2 is the
+   flavour, smaller and not thick. seriesLabel already embeds the
+   brand for Geek Bar / Fifty Bar, so the rule is: if seriesLabel
+   starts with the brand, it IS the standard name; otherwise prefix
+   the brand. Lost Mary ("MT35000 Turbo") and Foger ("Switch Pro
+   Kit") get the prefix. */
+(function () {
+  var PB = window.PB;
+  if (!PB) return;
+
+  var BARCODES_KEY = "puffbuddy.barcodes.v1";
+  var AUDIT_CAP = 200;
+
+  function catalogItem(itemId) {
+    var id = Number(itemId);
+    for (var i = 0; i < PB.catalog.length; i++) {
+      if (Number(PB.catalog[i].id) === id) return PB.catalog[i];
+    }
+    return null;
+  }
+
+  /* ---------- standard tile names ---------- */
+
+  function standardNameOf(c) {
+    if (!c) return "";
+    var brand = (c.brand || "").trim();
+    var label = (c.seriesLabel || "").trim();
+    if (!label) return brand;
+    if (!brand) return label;
+    if (label.toLowerCase().indexOf(brand.toLowerCase()) === 0) return label;
+    return brand + " " + label;
+  }
+
+  PB.getStandardName = function (itemId) {
+    return standardNameOf(catalogItem(itemId));
+  };
+
+  /* Everything Buddy needs to render Reddy's tile text order:
+     standard name first (semibold), flavour second (regular,
+     muted), photo as primary identifier. hasImg=false means the
+     tile must show the series placeholder, never a wrong-flavour
+     photo (274 of 699 items have no img yet — see getImageGaps). */
+  PB.getTileText = function (itemId) {
+    var c = catalogItem(itemId);
+    if (!c) return null;
+    return {
+      itemId: c.id,
+      standardName: standardNameOf(c),
+      flavourName: c.flavorName,
+      brand: c.brand,
+      series: c.series,
+      seriesLabel: c.seriesLabel,
+      img: c.img || "",
+      hasImg: !!c.img
+    };
+  };
+
+  /* Additive card enrichment: standardName + hasImg on every card
+     Buddy renders (Count, search, groups ride on getCountCards). */
+  function enrich(card) {
+    if (!card) return card;
+    card.standardName = standardNameOf({
+      brand: card.brand, seriesLabel: card.seriesLabel
+    });
+    card.hasImg = !!card.img;
+    return card;
+  }
+  var baseGetCountCard = PB.getCountCard;
+  if (typeof baseGetCountCard === "function") {
+    PB.getCountCard = function (itemId) { return enrich(baseGetCountCard(itemId)); };
+  }
+  var baseGetCountCards = PB.getCountCards;
+  if (typeof baseGetCountCards === "function") {
+    PB.getCountCards = function (filter) {
+      return baseGetCountCards(filter).map(enrich);
+    };
+  }
+  var baseSearch = PB.searchCatalog;
+  if (typeof baseSearch === "function") {
+    PB.searchCatalog = function (query) { return baseSearch(query).map(enrich); };
+    PB.search = PB.searchCatalog;
+  }
+
+  /* ---------- image gaps (sourcing worklist) ---------- */
+
+  /* Per-series missing-photo counts so image sourcing is a bounded
+     job: [{brand, seriesLabel, total, withImg, missing}] sorted by
+     missing desc, plus totals. Placeholder tiles are a data gap,
+     not a UI choice — this is the list that closes it. */
+  PB.getImageGaps = function () {
+    var bySeries = {}, order = [];
+    var total = 0, withImg = 0;
+    PB.catalog.forEach(function (c) {
+      var k = c.brand + "|" + c.seriesLabel;
+      if (!bySeries[k]) {
+        bySeries[k] = { brand: c.brand, seriesLabel: c.seriesLabel,
+                        standardName: standardNameOf(c),
+                        total: 0, withImg: 0, missing: 0, missingIds: [] };
+        order.push(k);
+      }
+      var s = bySeries[k];
+      s.total++; total++;
+      if (c.img) { s.withImg++; withImg++; }
+      else { s.missing++; s.missingIds.push(c.id); }
+    });
+    var series = order.map(function (k) { return bySeries[k]; })
+      .sort(function (a, b) { return b.missing - a.missing; });
+    return { total: total, withImg: withImg, missing: total - withImg, series: series };
+  };
+
+  /* ---------- barcode learn-mapping ---------- */
+
+  function normalizeCode(code) {
+    if (code == null) return null;
+    var s = String(code).replace(/[\s-]+/g, "").toUpperCase();
+    if (!/^[A-Z0-9]{4,32}$/.test(s)) return null;
+    return s;
+  }
+  PB.normalizeBarcode = normalizeCode;
+
+  function loadBarcodes() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(BARCODES_KEY) : null;
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.map && o.audit) return o;
+    } catch (e) {}
+    return { map: {}, audit: [] };
+  }
+  function saveBarcodes(o) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(BARCODES_KEY, JSON.stringify(o));
+    } catch (e) {}
+  }
+  function audit(o, entry) {
+    entry.at = new Date().toISOString();
+    o.audit.push(entry);
+    if (o.audit.length > AUDIT_CAP) o.audit = o.audit.slice(-AUDIT_CAP);
+  }
+
+  /* Scan entry point. Known code -> the flavour's fresh card (Buddy
+     opens its tile active). Unknown code -> found:false so Buddy
+     shows the pick-once sheet; invalid code -> ok:false. */
+  PB.findByBarcode = function (code) {
+    var c = normalizeCode(code);
+    if (!c) return { ok: false, found: false, code: code == null ? null : String(code), error: "invalid-code" };
+    var o = loadBarcodes();
+    var rec = o.map[c];
+    if (!rec) return { ok: true, found: false, code: c };
+    var item = catalogItem(rec.itemId);
+    if (!item) return { ok: true, found: false, code: c, staleItemId: rec.itemId };
+    return {
+      ok: true, found: true, code: c, itemId: item.id,
+      assignedAt: rec.at || null,
+      countable: typeof PB.isCountable === "function" ? PB.isCountable(item.id) : true,
+      card: typeof PB.getCountCard === "function" ? PB.getCountCard(item.id) : null,
+      tile: PB.getTileText(item.id)
+    };
+  };
+
+  /* Pick-once save. Reassigning a code to a different flavour is
+     allowed (wrong pick correction) and audited with the previous
+     itemId. Pending flavours may be assigned (the box exists on the
+     shelf) but the result flags countable:false so the tile stays
+     locked until Reddy approves the flavour. */
+  PB.assignBarcode = function (code, itemId, opts) {
+    var c = normalizeCode(code);
+    if (!c) return { ok: false, error: "invalid-code" };
+    var item = catalogItem(itemId);
+    if (!item) return { ok: false, error: "unknown-item", itemId: itemId };
+    var o = loadBarcodes();
+    var prev = o.map[c] ? o.map[c].itemId : null;
+    o.map[c] = { itemId: item.id, at: new Date().toISOString() };
+    audit(o, { action: prev == null ? "assign" : "reassign", code: c,
+               itemId: item.id, prevItemId: prev,
+               by: (opts && opts.by) || "reddy" });
+    saveBarcodes(o);
+    return {
+      ok: true, code: c, itemId: item.id, prevItemId: prev,
+      countable: typeof PB.isCountable === "function" ? PB.isCountable(item.id) : true,
+      tile: PB.getTileText(item.id)
+    };
+  };
+
+  PB.unassignBarcode = function (code, opts) {
+    var c = normalizeCode(code);
+    if (!c) return { ok: false, error: "invalid-code" };
+    var o = loadBarcodes();
+    var prev = o.map[c] ? o.map[c].itemId : null;
+    if (prev == null) return { ok: true, code: c, removed: false };
+    delete o.map[c];
+    audit(o, { action: "unassign", code: c, itemId: null, prevItemId: prev,
+               by: (opts && opts.by) || "reddy" });
+    saveBarcodes(o);
+    return { ok: true, code: c, removed: true, prevItemId: prev };
+  };
+
+  PB.getBarcodesForItem = function (itemId) {
+    var id = Number(itemId), o = loadBarcodes(), out = [];
+    Object.keys(o.map).forEach(function (code) {
+      if (Number(o.map[code].itemId) === id) out.push(code);
+    });
+    return out.sort();
+  };
+
+  PB.getBarcodeStats = function () {
+    var o = loadBarcodes(), items = {}, mapped = 0, pendingMapped = 0;
+    Object.keys(o.map).forEach(function (code) {
+      mapped++;
+      items[o.map[code].itemId] = 1;
+      if (typeof PB.isCountable === "function" && !PB.isCountable(o.map[code].itemId)) pendingMapped++;
+    });
+    return {
+      mappedCodes: mapped,
+      mappedItems: Object.keys(items).length,
+      pendingMappedCodes: pendingMapped,
+      catalogItems: PB.catalog.length,
+      auditEntries: o.audit.length
+    };
+  };
+
+  PB.getBarcodeAudit = function () { return loadBarcodes().audit.slice(); };
+
+  PB.BARCODE_LAYER_VERSION = "1.11";
 })();
