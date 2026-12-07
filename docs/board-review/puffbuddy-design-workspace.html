@@ -58,22 +58,33 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .pane-body{padding:16px}
 /* Phone mock */
 .phone-wrap{display:flex;justify-content:center;padding:6px 0 4px}
-.phone{width:100%;max-width:390px;background:#fff;color:#111;border:1.5px solid #111;border-radius:28px;overflow:hidden;overflow:clip;box-shadow:0 12px 32px rgba(0,0,0,.12)}
+/* Fixed-height phone shell: the top (app bar, banner/header, search or
+   brand chips) and the bottom tab bar never move. Only the list between
+   them scrolls, so switching Review <-> Count or tapping a brand cannot
+   shift the layout or change the page height. */
+.phone{width:100%;max-width:390px;height:min(780px,calc(100svh - 20px));min-height:560px;display:flex;flex-direction:column;background:#fff;color:#111;border:1.5px solid #111;border-radius:28px;overflow:hidden;overflow:clip;box-shadow:0 12px 32px rgba(0,0,0,.12)}
 @media(prefers-color-scheme:dark){.phone{border-color:#444;box-shadow:0 12px 32px rgba(0,0,0,.5)}}
-.phone-top{padding:14px 16px 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee}
+.phone [hidden]{display:none !important}
+.phone-top{flex:none;height:54px;padding:0 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee}
 .phone-top strong{font-size:20px;letter-spacing:-.03em}
 .phone-top span{font-size:12px;color:#666;font-weight:600}
-.progress{height:6px;background:#eee;margin:0 16px;border-radius:999px;overflow:hidden}
-.progress i{display:block;height:100%;width:2%;background:#111}
-.progress-label{padding:6px 16px 10px;font-size:12px;color:#666;display:flex;justify-content:space-between}
-.black-banner{background:#0a0a0a;color:#fff;padding:16px;display:flex;gap:14px;align-items:center}
-.black-banner .thumb{width:64px;height:64px;background:#fff;border-radius:10px;display:grid;place-items:center;font-size:22px;flex-shrink:0}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+.pinned-head{flex:none}
+.screen-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-bottom:12px}
+/* Same-height toolbar under the banner on both pages: search on Review,
+   brand chips on Count — the list starts at the same line either way. */
+.toolbar{flex:none;height:64px;padding:10px 12px;display:flex;align-items:center}
+.toolbar>*{flex:1;min-width:0}
+.black-banner{flex:none;height:112px;background:#0a0a0a;color:#fff;padding:16px;display:flex;gap:14px;align-items:flex-start}
+.black-banner .thumb{width:64px;height:64px;background:#fff;color:#111;border-radius:10px;display:grid;place-items:center;font-size:22px;flex-shrink:0;text-align:center;line-height:1.05}
+.black-banner .thumb b{font-size:20px;letter-spacing:-.02em}
+.black-banner .thumb small{display:block;font-size:8px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#666;margin-top:2px}
 .black-banner h3{margin:0;font-size:22px;letter-spacing:-.02em;line-height:1}
 .black-banner p{margin:4px 0 0;color:#a3a3a3;font-size:13px}
 .toggle-row{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#d4d4d4}
 .toggle{width:40px;height:22px;background:#333;border-radius:999px;position:relative;flex-shrink:0}
 .toggle::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;background:#fff;border-radius:50%}
-.search{margin:12px 12px 4px;background:#f3f4f6;border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 12px}
+.search{height:44px;background:#f3f4f6;border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 12px}
 .search input{flex:1;border:0;background:transparent;padding:12px 0;font-size:14px;outline:none;color:#111;min-height:44px}
 .search input::placeholder{color:#9aa0a6}
 .group-label{padding:14px 16px 6px;font-size:11px;letter-spacing:.08em;font-weight:800;color:#6b7280;text-transform:uppercase}
@@ -111,14 +122,14 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .done-bar button{background:#fff;color:#000;border:0;border-radius:999px;padding:7px 12px;font-weight:800;min-height:36px}
 .helper{font-size:13px;color:var(--muted);line-height:1.5}
 /* Bottom tab bar (WhatsApp-style) */
-.tab-bar{display:flex;border-top:1px solid #e5e7eb;background:#fff;padding:6px 4px 10px;margin-top:4px}
+.tab-bar{flex:none;display:flex;border-top:1px solid #e5e7eb;background:#fff;padding:6px 4px 10px}
 .tab-btn{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px 2px;color:#8a8f98;font-size:11px;font-weight:600;min-height:52px;border-radius:10px}
 .tab-btn .tab-ico{position:relative;width:52px;height:28px;display:grid;place-items:center;border-radius:999px}
 .tab-btn svg{width:22px;height:22px;display:block}
 .tab-btn.active{color:#111;font-weight:800}
 .tab-btn.active .tab-ico{background:#ececec}
 .tab-badge{position:absolute;top:-3px;right:2px;background:#111;color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;min-width:18px;text-align:center}
-.tab-screen{padding:26px 20px 30px;text-align:center}
+.tab-screen{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:26px 20px 30px;text-align:center}
 .tab-screen .ts-ico{width:56px;height:56px;margin:0 auto 12px;background:#111;color:#fff;border-radius:16px;display:grid;place-items:center}
 .tab-screen .ts-ico svg{width:28px;height:28px}
 .tab-screen h3{margin:0;font-size:20px;letter-spacing:-.02em}
@@ -128,13 +139,16 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .tab-screen .ts-row span{color:#6b7280;font-weight:600;font-size:12.5px}
 .tab-screen .ts-back{margin-top:18px;font-size:12.5px;color:#6b7280}
 /* Count flow (opened from the Count tab): one row per item, Medusa-style */
-.crumb-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:12px 14px 2px}
-.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-size:13px;font-weight:700;color:#6b7280;min-width:0}
-.crumbs button{border:0;background:transparent;padding:4px 2px;min-height:32px;font-weight:700;font-size:13px;color:#6b7280}
+/* One fixed-height row at the top of every Count view — breadcrumb on the
+   left, count or the Low stock toggle on the right — so the tiles/rows
+   below start at the same line in every view. */
+.crumb-row{height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px}
+.crumbs{display:flex;flex-wrap:nowrap;align-items:center;gap:1px;font-size:12.5px;font-weight:700;color:#6b7280;min-width:0;overflow:hidden;white-space:nowrap}
+.crumbs button{border:0;background:transparent;padding:4px 1px;min-height:32px;font-weight:700;font-size:12.5px;color:#6b7280;white-space:nowrap}
 .crumbs .sep{color:#c4c7cc;font-weight:600}
-.crumbs .cur{color:#111;padding:4px 2px}
-.prod-count{font-size:12.5px;font-weight:700;color:#6b7280;white-space:nowrap;padding-top:6px}
-.count-list{padding:10px 12px 14px;display:grid;gap:10px}
+.crumbs .cur{color:#111;padding:4px 2px;overflow:hidden;text-overflow:ellipsis}
+.prod-count{font-size:12.5px;font-weight:700;color:#6b7280;white-space:nowrap}
+.count-list{padding:8px 12px 14px;display:grid;gap:10px}
 .cat-tile{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:1px solid #eeeeee;border-radius:14px;padding:12px;text-align:left;color:#111}
 .cat-thumb{width:52px;height:52px;border-radius:9px;background:#f6f6f4;border:1px solid #eee;display:grid;place-items:center;font-weight:900;font-size:12px;flex-shrink:0;text-align:center;line-height:1.1;padding:2px}
 .cat-img{width:52px;height:52px;border-radius:9px;object-fit:contain;background:#fff;border:1px solid #eee;flex-shrink:0}
@@ -143,13 +157,9 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .cat-main span{display:block;margin-top:3px;font-size:12.5px;color:#6b7280}
 .cat-chev{font-size:22px;color:#9aa0a6;flex-shrink:0}
 .cat-tile.off{opacity:.45}
-/* Count header: countable and pending are always shown separately */
-.count-progress{padding:10px 16px 4px}
-.count-progress .cp-line{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;color:#111}
-.count-progress .cp-line span:last-child{color:#6b7280;font-weight:600;text-align:right}
-.count-progress .cp-bar{height:6px;background:#eee;border-radius:999px;overflow:hidden;margin-top:7px}
-.count-progress .cp-bar i{display:block;height:100%;width:1.2%;background:#111;border-radius:999px}
-.count-progress .cp-note{margin:6px 0 0;font-size:12px;color:#6b7280}
+/* Count header: the same black tile as Review's New flavours banner, same
+   height, in the same place. Countable and pending shown separately. */
+.count-banner .save-note{margin-top:10px;font-size:13px;font-weight:600;color:#d4d4d4}
 /* Continue: work in progress, tap to jump straight back in */
 .continue-wrap{padding:12px 12px 2px}
 .continue-label{font-size:11px;letter-spacing:.08em;font-weight:800;color:#6b7280;text-transform:uppercase;margin:0 4px 8px}
@@ -167,13 +177,12 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .confirm-actions button{flex:1;border-radius:10px;padding:11px;font-weight:800;font-size:14px;min-height:44px}
 .confirm-cancel{background:#fff;color:#111;border:1.5px solid #d1d5db}
 .confirm-go{background:#111;color:#fff;border:1.5px solid #111}
-/* Brand switcher: jump brands without losing your place */
-.brand-switch{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0}
-.brand-switch button{border:1px solid #e5e7eb;background:#fff;color:#444;border-radius:999px;padding:6px 9px;font-weight:700;font-size:12px;min-height:36px}
+/* Brand filter chips: pinned in the toolbar on every Count view, one row,
+   equal widths — they never appear, disappear, wrap or move. */
+.brand-switch{display:flex;gap:6px}
+.brand-switch button{flex:1;min-width:0;border:1px solid #e5e7eb;background:#fff;color:#444;border-radius:999px;padding:6px 4px;font-weight:700;font-size:12px;min-height:44px;white-space:nowrap}
 .brand-switch button.active{background:#111;color:#fff;border-color:#111}
-.flav-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px 0}
-.flav-tools .fvr-label{font-size:11px;letter-spacing:.08em;font-weight:800;color:#6b7280;text-transform:uppercase}
-.low-toggle{display:flex;align-items:center;gap:8px;border:0;background:transparent;padding:6px 0;min-height:44px;font-weight:700;font-size:13px;color:#111}
+.low-toggle{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:6px 0;min-height:44px;font-weight:700;font-size:12.5px;color:#111;white-space:nowrap;flex-shrink:0}
 .low-toggle .switch{width:42px;height:24px;border-radius:999px;background:#d1d5db;position:relative;flex-shrink:0;transition:background .15s}
 .low-toggle .switch::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .15s}
 .low-toggle[aria-checked="true"] .switch{background:#111}
@@ -216,7 +225,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
 /* Bottom summary bar: appears once anything is counted (full or partial),
    on every Count view. Flavours to order + estimated cost at best prices,
    then Wholesale to decide suppliers. No per-item prices on Count itself. */
-.count-summary{position:sticky;bottom:10px;z-index:6;margin:10px 12px 12px;background:#111;color:#fff;border-radius:14px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.count-summary{flex:none;margin:10px 12px 12px;background:#111;color:#fff;border-radius:14px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 .count-summary[hidden]{display:none}
 .cs-main{min-width:0}
 .cs-main b{display:block;font-size:15.5px;line-height:1.2;letter-spacing:-.01em}
@@ -308,7 +317,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
       <div class="pane-head">
         <div>
           <h2>Design UI — your words, in visual form</h2>
-          <p><b>Your ask:</b> make the review list feel like Medusa. So this redesign takes PuffBuddy’s “New flavours to review” and rebuilds it in Medusa’s compact row style — same flavours, same data, far less scrolling. Count now lives in the <b>bottom tab bar</b> and opens with <b>Continue</b> — work in progress listed first, tap to jump straight back in, counts saved as you go. Progress is out of the <b>611 countable</b>, with the <b>88 pending</b> shown separately. From there you walk category → brand → product line → flavours, switching brands freely without losing your place — <b>one row per item</b>, like Medusa, <b>no search and no Sort/Filter pill on Count</b>, just the single <b>Low stock only</b> toggle. Each flavour is one <b>Medusa-compact row, about 76px</b> — small photo, name, and a single <b>ADD +</b> on the right that swaps in place for the compact <b>HAND and ORDER steppers</b>, both inside the same row so it never grows (minus stops at zero, never deletes). Finished flavours <b>sink to the bottom greyed out</b>, same size, so what's left stays in focus. <b>Start fresh</b> sits separate on the Count home, behind a confirm. Once anything is counted — a full count or just part of one — a <b>bottom summary bar</b> shows how many flavours are to order and the <b>estimated cost at best prices</b>, with a <b>Wholesale</b> button to go decide suppliers; the Count rows themselves stay quantities-only, with no per-item prices. Ordered / blocker / savings decisions live in <b>Wholesale</b>, not on Count.</p>
+          <p><b>Your ask:</b> make the review list feel like Medusa. So this redesign takes PuffBuddy’s “New flavours to review” and rebuilds it in Medusa’s compact row style — same flavours, same data, far less scrolling. Count now lives in the <b>bottom tab bar</b> and opens with <b>Continue</b> — work in progress listed first, tap to jump straight back in, counts saved as you go. The header counts out of the <b>611 countable</b>, with the <b>88 pending</b> shown separately. <b>Steady layout on both pages:</b> no progress bar on Review — the black New flavours tile sticks to the top, then search, then the list lines up below; Count gets the same pinned top, with the brand chips (Foger · Geek Bar · Fifty Bar · Lost Mary) staying put while you drill in. Only the list below scrolls, so switching pages or tapping a brand never jumps the screen. From there you walk category → brand → product line → flavours, switching brands freely without losing your place — <b>one row per item</b>, like Medusa, <b>no search and no Sort/Filter pill on Count</b>, just the single <b>Low stock only</b> toggle. Each flavour is one <b>Medusa-compact row, about 76px</b> — small photo, name, and a single <b>ADD +</b> on the right that swaps in place for the compact <b>HAND and ORDER steppers</b>, both inside the same row so it never grows (minus stops at zero, never deletes). Finished flavours <b>sink to the bottom greyed out</b>, same size, so what's left stays in focus. <b>Start fresh</b> sits separate on the Count home, behind a confirm. Once anything is counted — a full count or just part of one — a <b>bottom summary bar</b> shows how many flavours are to order and the <b>estimated cost at best prices</b>, with a <b>Wholesale</b> button to go decide suppliers; the Count rows themselves stay quantities-only, with no per-item prices. Ordered / blocker / savings decisions live in <b>Wholesale</b>, not on Count.</p>
         </div>
         <span class="badge">Proposal</span>
       </div>
@@ -317,23 +326,27 @@ button{font:inherit;cursor:pointer;min-height:44px}
           <div class="phone" aria-label="Phone mockup of redesigned review list">
             <div class="phone-top"><strong>PuffBuddy</strong><span>● Saved</span></div>
 
-            <div id="screenReview">
-            <div class="progress" style="margin-top:12px"><i></i></div>
-            <div class="progress-label"><span id="filledLabel">0 of 699 filled</span><span id="remainingLabel">88 to review</span></div>
-            <div class="black-banner">
-              <div class="thumb">✦</div>
-              <div style="flex:1;min-width:0">
-                <h3>New flavours</h3>
-                <p id="bannerSub">88 awaiting approval · from Dec 6 Ludicrous check</p>
-                <div class="toggle-row"><span class="toggle" aria-hidden="true"></span> Show OUT flavours too</div>
+            <div id="screenReview" class="screen">
+            <!-- Pinned top: no progress bar — the New flavours tile sticks to
+                 the top, then search, then the list lines up below. -->
+            <div class="pinned-head">
+              <div class="black-banner">
+                <div class="thumb">✦</div>
+                <div style="flex:1;min-width:0">
+                  <h3>New flavours</h3>
+                  <p id="bannerSub">88 awaiting approval · from Dec 6 Ludicrous check</p>
+                  <div class="toggle-row"><span class="toggle" aria-hidden="true"></span> Show OUT flavours too</div>
+                </div>
+              </div>
+              <div class="toolbar">
+                <div class="search">
+                  <span aria-hidden="true">⌕</span>
+                  <input id="flavourSearch" type="search" placeholder="Start typing a flavour or brand…" aria-label="Search flavours in mockup">
+                </div>
               </div>
             </div>
 
-            <div class="search">
-              <span aria-hidden="true">⌕</span>
-              <input id="flavourSearch" type="search" placeholder="Start typing a flavour or brand…" aria-label="Search flavours in mockup">
-            </div>
-
+            <div class="screen-scroll" id="reviewScroll">
             <div id="reviewList">
               <div class="group-label group-head"><span>Foger · Bit 35K (2)</span><button class="group-select" data-group="bit35k" data-short="Bit 35K" data-label="Foger · Bit 35K">Select all · Bit 35K</button></div>
 
@@ -381,18 +394,32 @@ button{font:inherit;cursor:pointer;min-height:44px}
 
             <div class="phone-footer">
               <div class="sort-pill"><span>≡ &nbsp;Sort</span><span>≡ &nbsp;Filter</span></div>
-              <p class="helper" style="text-align:center;margin:10px 4px 0">Try it: tap <b>Count</b> in the bottom tab bar — categories, brands, lines and flavours are one per row, and tapping a flavour turns ADD into In hand / To order inside the same fixed-size row. Back here, tick a checkbox for bulk approve, or use the bottom tabs to jump to Wholesale, Suppliers or Settings.</p>
+              <p class="helper" style="text-align:center;margin:10px 4px 0">Try it: tap <b>Count</b> in the bottom tab bar — the top stays put, only the list below changes. Categories, brands, lines and flavours are one per row, the brand chips stay pinned while you drill in, and tapping a flavour turns ADD into In hand / To order inside the same fixed-size row. Back here, tick a checkbox for bulk approve, or use the bottom tabs to jump to Wholesale, Suppliers or Settings.</p>
             </div>
+            </div><!-- /reviewScroll -->
             </div><!-- /screenReview -->
 
-            <div id="screenCount" hidden>
-              <!-- Count header: progress out of the 611 countable, 88 pending kept separate.
-                   No search and no Sort/Filter pill anywhere on Count. -->
-              <div class="count-progress">
-                <div class="cp-line"><span id="countProgressLabel">0 of 611 counted</span><span>88 pending · not countable yet</span></div>
-                <div class="cp-bar" aria-hidden="true"><i id="countProgressBar"></i></div>
-                <p class="cp-note">Counts save as you go — leave any time, Continue brings you back.</p>
+            <div id="screenCount" class="screen" hidden>
+              <!-- Pinned top, same shape as Review: black header tile sticking
+                   to the top (611 countable, 88 pending kept separate), then
+                   the brand filter chips — pinned on every Count view, so
+                   tapping a brand like Foger never moves the top. No search
+                   and no Sort/Filter pill anywhere on Count. -->
+              <div class="pinned-head">
+                <div class="black-banner count-banner">
+                  <div class="thumb"><span><b>611</b><small>countable</small></span></div>
+                  <div style="flex:1;min-width:0">
+                    <h3 id="countProgressLabel">0 of 611 counted</h3>
+                    <p>88 pending · not countable yet</p>
+                    <div class="save-note">Counts save as you go</div>
+                  </div>
+                </div>
+                <div class="toolbar">
+                  <div class="brand-switch" id="brandSwitch" aria-label="Switch brand — your count is kept"></div>
+                </div>
               </div>
+
+              <div class="screen-scroll" id="countScroll">
 
               <!-- Count opens with Continue, then categories -->
               <div class="count-view" id="countCats">
@@ -473,20 +500,18 @@ button{font:inherit;cursor:pointer;min-height:44px}
               <div class="count-view" id="countFlavours" hidden>
                 <div class="crumb-row">
                   <nav class="crumbs" aria-label="Breadcrumb"><button data-go="cats">Count</button><span class="sep">›</span><button data-go="lines" id="crumbFlavBrand">Foger</button><span class="sep">›</span><span class="cur" id="crumbLine">Foger Bit 35K</span></nav>
-                  <span class="prod-count" id="flavCount"></span>
-                </div>
-                <div class="brand-switch" id="brandSwitch" aria-label="Switch brand — your count is kept"></div>
-                <div class="flav-tools">
-                  <span class="fvr-label">Flavours</span>
                   <button class="low-toggle" id="lowToggle" role="switch" aria-checked="false"><span>Low stock only</span><span class="switch" aria-hidden="true"></span></button>
                 </div>
                 <div id="flavRows"></div>
                 <p class="helper" id="flavMore" style="text-align:center;margin:2px 12px 0"></p>
               </div>
 
-              <!-- Bottom summary bar: shown once anything is counted, full or
-                   partial, on every Count view — flavours to order, estimated
-                   cost at best prices, and the way on to Wholesale. -->
+              </div><!-- /countScroll -->
+
+              <!-- Bottom summary bar: pinned above the tab bar, shown once
+                   anything is counted, full or partial, on every Count view —
+                   flavours to order, estimated cost at best prices, and the
+                   way on to Wholesale. -->
               <div class="count-summary" id="countSummaryBar" hidden>
                 <div class="cs-main">
                   <b id="csOrder">0 flavours to order</b>
@@ -553,7 +578,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
         <div class="anatomy">
           <h4>What I borrowed from Medusa, exactly</h4>
           <div class="anatomy-grid">
-            <div><b>Top</b>Search first, black category banner, product count — from your Disposables screenshot</div>
+            <div><b>Top</b>Black tile pinned to the top, then search on Review / brand chips on Count, then the list — no progress bar, nothing jumps when you switch pages or tap a brand</div>
             <div><b>Row</b>Small photo left, bold name, grey brand line, price + IN STOCK underneath — from the Fifty Bar flavour list</div>
             <div><b>Bottom</b>Floating Sort | Filter pill on Review, as in the Medusa shots — but <b>not on Count</b>, where the single Low stock toggle is the only control. Below it, a WhatsApp-style tab bar — Review · Count · Wholesale · Suppliers · Settings — always in thumb reach</div>
           </div>
@@ -648,9 +673,9 @@ button{font:inherit;cursor:pointer;min-height:44px}
           <p>Keep PuffBuddy black-and-white and photo-led. Make Review look like Medusa’s flavour list, and keep Count’s fixed steppers like a counting app.</p>
           <ol>
             <li>Review: compact Medusa rows (left side) — 6–7 per screen</li>
-            <li>Header: black banner + count + search, like Disposables</li>
+            <li>Header: black tile pinned to the top on both pages — New flavours + search on Review, 611 countable / 88 pending + brand chips on Count. No progress bar, no layout jump when switching pages or tapping a brand; only the list below scrolls</li>
             <li>Review keeps the floating Sort | Filter pill; Count has no search and no pill — just the Low stock toggle. Bottom tab bar stays put, actions never move</li>
-            <li>Count: opens with Continue (work in progress, tap to jump back in; counts save as you go), progress out of 611 countable with 88 pending separate, then category → brand → product line → flavours — switch brands freely, place kept. Medusa-compact flavour rows, about 76px each, where ADD + swaps in place for the compact HAND and ORDER steppers inside the same row; finished rows sink greyed to the bottom. Start fresh is separate, behind a confirm, and keeps history and approvals. Once anything is counted — full or partial — a bottom summary bar shows flavours to order and the estimated cost at best prices, with a Wholesale button to decide suppliers; Count rows stay quantities-only, no per-item prices</li>
+            <li>Count: opens with Continue (work in progress, tap to jump back in; counts save as you go), header counts out of 611 countable with 88 pending separate, then category → brand → product line → flavours — switch brands freely from the pinned chips, place kept. Medusa-compact flavour rows, about 76px each, where ADD + swaps in place for the compact HAND and ORDER steppers inside the same row; finished rows sink greyed to the bottom. Start fresh is separate, behind a confirm, and keeps history and approvals. Once anything is counted — full or partial — a bottom summary bar shows flavours to order and the estimated cost at best prices, with a Wholesale button to decide suppliers; Count rows stay quantities-only, no per-item prices</li>
             <li>Wholesale: the ordered / blocker / savings decisions live there, not on Count</li>
           </ol>
         </div>
@@ -691,7 +716,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
       document.querySelectorAll('.mobile-tabs button').forEach(function(b){b.classList.toggle('active', (v==='refs'? 'refs':'design')===b.dataset.mobile)});
     }
   }
-  document.querySelectorAll('.view-switch button').forEach(function(b){b.addEventListener('click',function(){setView(b.dataset.view); window.scrollTo({top:0,behavior:'smooth'})})});
+  document.querySelectorAll('.view-switch button').forEach(function(b){b.addEventListener('click',function(){setView(b.dataset.view)})});
   document.querySelectorAll('.mobile-tabs button').forEach(function(b){b.addEventListener('click',function(){
     document.querySelectorAll('.mobile-tabs button').forEach(function(x){x.classList.toggle('active',x===b)});
     var isRefs=b.dataset.mobile==='refs';
@@ -705,11 +730,10 @@ button{font:inherit;cursor:pointer;min-height:44px}
   // Review interactions (single + bulk)
   var remaining=88, approved=0, removed=0, history=[];
   var acted={}, selected={};
-  var remLabel=document.getElementById('remainingLabel'), bannerSub=document.getElementById('bannerSub'), appEl=document.getElementById('approvedCount'), remEl=document.getElementById('removedCount'), toast=document.getElementById('toast');
+  var bannerSub=document.getElementById('bannerSub'), appEl=document.getElementById('approvedCount'), remEl=document.getElementById('removedCount'), toast=document.getElementById('toast');
   function showToast(msg){toast.textContent=msg;toast.classList.add('show');setTimeout(function(){toast.classList.remove('show')},2200)}
   var tabBadge=document.getElementById('tabBadge');
   function updateCounts(){
-    remLabel.textContent=remaining+' to review';
     bannerSub.textContent=remaining+' awaiting approval · from Dec 6 Ludicrous check';
     appEl.textContent=approved; remEl.textContent=removed;
     if(tabBadge){tabBadge.textContent=remaining; tabBadge.style.display=remaining>0?'':'none';}
@@ -863,15 +887,16 @@ button{font:inherit;cursor:pointer;min-height:44px}
     'sppod|Cool Mint':{inn:1,ord:0,done:true,doneSeq:2}
   };
   var lineTouched={sppod:1}, touchSeq=1, nextDoneSeq=3;
-  var currentBrand='foger', currentLine=null, activeKey=null, lowOnly=false;
+  var currentBrand='foger', currentLine=null, activeKey=null, lowOnly=false, currentCountView='cats';
+  var countScroll=document.getElementById('countScroll');
   var flavRows=document.getElementById('flavRows'), crumbLine=document.getElementById('crumbLine'),
       crumbBrand=document.getElementById('crumbBrand'), crumbFlavBrand=document.getElementById('crumbFlavBrand'),
-      flavCount=document.getElementById('flavCount'), flavMore=document.getElementById('flavMore'),
+      flavMore=document.getElementById('flavMore'),
       summaryBar=document.getElementById('countSummaryBar'), csOrder=document.getElementById('csOrder'),
       csEstimate=document.getElementById('csEstimate'), csCounted=document.getElementById('csCounted'),
       lowToggle=document.getElementById('lowToggle'),
       continueList=document.getElementById('continueList'),
-      progressLabel=document.getElementById('countProgressLabel'), progressBarEl=document.getElementById('countProgressBar'),
+      progressLabel=document.getElementById('countProgressLabel'),
       startFreshBtn=document.getElementById('startFreshBtn'), startFreshConfirm=document.getElementById('startFreshConfirm');
   function ensureCount(key,f){
     var k=key+'|'+f;
@@ -892,7 +917,6 @@ button{font:inherit;cursor:pointer;min-height:44px}
   function refreshProgress(){
     var n=countedTotal();
     progressLabel.textContent=n+' of 611 counted';
-    progressBarEl.style.width=Math.max(1.2, n/611*100)+'%';
     startFreshBtn.disabled=(n===0);
     refreshCountSummary();
   }
@@ -918,9 +942,16 @@ button{font:inherit;cursor:pointer;min-height:44px}
       continueList.appendChild(btn);
     });
   }
+  // Steady layout: the header tile and brand chips live outside the
+  // scrolling list, so they cannot move. Switching views only swaps the
+  // list below them and puts that list back at its top — the phone, the
+  // tab bar and the page around them stay exactly where they were.
   function showCount(view){
+    currentCountView=view;
     screenReview.hidden=true; screenPh.hidden=true; screenCount.hidden=false;
     Object.keys(countViews).forEach(function(k){countViews[k].hidden=(k!==view);});
+    countScroll.scrollTop=0;
+    syncBrandSwitch();
     if(view==='cats'){ startFreshConfirm.hidden=true; renderContinue(); refreshProgress(); }
   }
   // Bottom summary bar: hidden until anything is counted — a full count or
@@ -1060,21 +1091,31 @@ button{font:inherit;cursor:pointer;min-height:44px}
     var el=rowEl(f);
     if(el){ setAction(el,f,true); syncItem(f); }
   }
+  // Brand chips are built once and stay pinned in the toolbar on every
+  // Count view; switching views only re-highlights them, never rebuilds
+  // or moves them.
   function renderBrandSwitch(){
     var wrap=document.getElementById('brandSwitch');
     wrap.innerHTML='';
     Object.keys(brandData).forEach(function(b){
       var btn=document.createElement('button');
-      btn.type='button'; btn.textContent=brandData[b].label;
-      btn.classList.toggle('active', b===currentBrand);
-      btn.setAttribute('aria-pressed', b===currentBrand?'true':'false');
+      btn.type='button'; btn.textContent=brandData[b].label; btn.dataset.brandChip=b;
       btn.addEventListener('click',function(){
-        if(b===currentBrand)return;
+        if(b===currentBrand && (currentCountView==='lines' || currentCountView==='flavours'))return;
         var from=brandData[currentBrand].label, kept=countedTotal()>0;
         openBrand(b);
         showToast('Switched to '+brandData[b].label+(kept?' — your '+from+' count is kept':''));
       });
       wrap.appendChild(btn);
+    });
+    syncBrandSwitch();
+  }
+  function syncBrandSwitch(){
+    var inBrand=(currentCountView==='lines' || currentCountView==='flavours');
+    document.querySelectorAll('[data-brand-chip]').forEach(function(btn){
+      var on=inBrand && btn.dataset.brandChip===currentBrand;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on?'true':'false');
     });
   }
   function renderFlavours(key){
@@ -1083,9 +1124,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
     var d=lineData[key];
     crumbLine.textContent=d.title.replace(brandData[d.brand].label+' ','');
     crumbFlavBrand.textContent=brandData[d.brand].label;
-    flavCount.textContent=d.totalLabel;
-    flavMore.textContent=d.more;
-    renderBrandSwitch();
+    flavMore.textContent=d.totalLabel+' · '+d.more;
     flavRows.innerHTML='';
     d.flavours.forEach(function(f,i){
       ensureCount(key,f);
@@ -1183,6 +1222,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
     document.querySelector('[data-tab="wholesale"]').click();
     showToast('Wholesale — decide suppliers for this count');
   });
+  renderBrandSwitch();
   renderContinue(); refreshProgress();
   // Lightbox
   var lb=document.getElementById('lightbox'), lbImg=document.getElementById('lbImg'), lbCap=document.getElementById('lbCap');
