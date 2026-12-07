@@ -12,8 +12,8 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.7, 1074 lines, sha256
-  `cb670663a5f0087afd5ab0391242af377f0d092d5092ce1ba2cbd3a94be25c82`
+  Version 1.8, 1218 lines, sha256
+  `085cacc2bfc065a35800a07126142e7400e12adddb66fcba6f16c46aa635ff4e`
   (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
   updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
@@ -151,6 +151,31 @@ cells, blockers first, expandable rows).
   `getSupplierOptions`, `selectSupplier`, `adjustIn`, `adjustOrd`, `setIn`, `setOrd`,
   `formatQty`; cards also carry `ord` / `chosenSupplier` fields.
 
+### Approval lifecycle (v1.8, Reddy's rules 2026-12-07)
+
+- Rules: only Reddy approves; Remove = reject pending (excluded from the
+  app, catalog data kept); approved flavours with counts are archived
+  (counts frozen out of totals, history intact), never silently deleted;
+  every action audited (who/when).
+- `PB.getApprovalState(id)` / `PB.isCountable(id)` /
+  `PB.getApprovalSummary()` ({countable, pending, rejected, archived,
+  catalogTotal}) / `PB.getApprovalAudit(id?)`.
+- `PB.approveItem(id,{by,note})` (syncs engine approveItem),
+  `PB.rejectItem(id,{by,reason})` (engine removeItem + audit),
+  `PB.archiveItem(id,{by,reason})` (freezes inHand/boxes into the
+  overlay, clears live counts), `PB.restoreItem(id)` (unarchive with
+  counts restored; rejected restore needs engine un-remove support).
+- Gating: cards carry `approvalState` + `countable`; pending flavours
+  stay visible but locked; archived/rejected leave Count/Verify/By
+  Supplier/totals/blockers. Brand stats and Count groups report
+  countable totals with `pending` separate ("n of 611" + 88 pending).
+  Extension setters (setOrd/setIn/adjust*/assignSupplier) refuse
+  uncountable flavours. Engine ask: guard archived like pending in
+  setBoxes/setSupplierOverride.
+- Overlay: localStorage `puffbuddy.approvals.v1` (audit + archived/
+  rejected records); engine approved/removed sets stay authoritative
+  for pending state.
+
 Chip behavior mirrors engine `supplierLine()`: effective supplier (assigned, else best
 row; OUT still informs), "No snapshot" when no supplier row exists, LOW shown as
 "● LOW ≤qty", plus `assigned` / `needsSupplier` / `stale` / `checkedAt`.
@@ -191,7 +216,12 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
   viewer timezone (Dec 3 seed → "Checked Dec 3", 3 days old on Dec 6 CST),
   columns ×4 + series coverage, blocker/reason labels, guard blocks on real
   data and mutates nothing, force-load backs up, restore returns real boxes
-  and removes demo batches/drafts. Live-extension total: **221 checks**.
+  and removes demo batches/drafts.
+- v1.8 approval lifecycle: **30/30 pass** on the Dec 7 build (699 catalog)
+  — summary 611 countable / 88 pending, pending locked out of ordering,
+  approve syncs engine, reject excludes + audits, archive freezes counts
+  with history preserved, restore returns counts, audit trail complete.
+  Live-extension total: **251 checks**.
 - v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
   after taps/assigns matches the list card, OUT assign rejected, groups sum
   to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
