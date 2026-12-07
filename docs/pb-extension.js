@@ -1,5 +1,17 @@
 /*
  * PuffBuddy — PB extension: Verify matrix + By Supplier (Kenna, Data Engine)
+ * v1.7 (2026-12-06) — snapshot honesty + demo-data guard. Verify matrix and
+ * send blockers gain a snapshot block {snapshotAt, checkedLabel "Checked
+ * Dec 3", ageDays, isStale, banner}; cells gain checkedAt, snapshotState
+ * (found/not-found) and snapshotLabel ("Not found Dec 3" — a missing row
+ * means "not in the Dec 3 check", not "supplier doesn't carry it");
+ * decisions/blockers gain blockerLabel/reasonLabel in the same honest
+ * wording; matrix gains columns[] (always all 4 suppliers) and each series
+ * gains supplierCoverage so the UI renders every column instead of hiding
+ * empty ones. PB.loadDemoData(opts) now refuses to touch a browser that
+ * already holds real counts/orders (returns {blocked:true,...}, mutates
+ * nothing); {force:true} backs up state+orders first and
+ * PB.restoreDemoBackup() puts them back. Additive over v1.6.
  * v1.6 (2026-12-06) — PB.loadDemoData(): deterministic example data across
  * all 4 suppliers for testing in a fresh browser/profile (working counts,
  * saved + placed drafts, a received order, a sent order with one unassigned
@@ -80,6 +92,46 @@
   function statusDisplay(status, qty) {
     if (status === "LOW") return "● LOW" + (qty != null ? " ≤" + qty : "");
     return status;
+  }
+  /* v1.7 snapshot honesty: a missing snapshot row means "not found in the
+     last supplier check", never "this supplier doesn't carry it". Labels
+     carry the check date so staleness is always visible in the UI. */
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function shortDate(ts) {
+    if (ts == null) return "—";
+    var d = new Date(ts);
+    return MONTHS[d.getMonth()] + " " + d.getDate();
+  }
+  function snapshotInfo() {
+    var fr = PB.getSupplierFreshness();
+    var at = fr.snapshotAt;
+    /* Calendar-day age in the viewer's timezone: a Dec 3 evening check
+       reads "3 days old" on Dec 6, matching how the date is spoken. */
+    var ageDays = null;
+    if (at != null) {
+      var a = new Date(at), b = new Date();
+      var da = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+      var db = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+      ageDays = Math.max(0, Math.round((db - da) / 86400000));
+    }
+    var checkedLabel = at == null ? "Not checked yet" : "Checked " + shortDate(at);
+    var isStale = fr.suppliers.some(function (s) { return s.isStale; });
+    var banner = at == null ? "No supplier check on file yet"
+      : "Supplier data checked " + shortDate(at) + (ageDays > 0
+        ? " · " + ageDays + (ageDays === 1 ? " day" : " days") + " old — prices and stock may have changed"
+        : " · today");
+    return {
+      snapshotAt: at, snapshotAtLabel: fr.snapshotAtLabel,
+      checkedLabel: checkedLabel, shortDate: shortDate(at),
+      ageDays: ageDays, isStale: isStale, banner: banner
+    };
+  }
+  function blockerLabelFor(reason, snap) {
+    var when = snap && snap.snapshotAt != null ? snap.shortDate : null;
+    if (reason === "no-snapshot") return when ? "Not found in the " + when + " check at any supplier" : "No supplier check on file";
+    if (reason === "all-out") return when ? "Out of stock at every supplier (" + when + " check)" : "Out of stock at every supplier";
+    if (reason === "no-price") return when ? "Found " + when + " but no price listed" : "Found but no price listed";
+    return null;
   }
   function onOrderMap() {
     if (typeof PB.onOrderIndex !== "function") return new Map();
@@ -289,6 +341,9 @@
       cards = cards.filter(function (cd) { return cd.counted && !cd.onOrder; });
     }
     var brandMap = {}, brandOrder = [], totalItems = 0, decisionList = [];
+    var snap = snapshotInfo();
+    var columnCarried = {};
+    MATRIX_ORDER.forEach(function (id) { columnCarried[id] = 0; });
     cards.forEach(function (card) {
       var b = brandMap[card.brand];
       if (!b) { b = brandMap[card.brand] = { brand: card.brand, seriesMap: {}, seriesOrder: [] }; brandOrder.push(card.brand); }
@@ -304,10 +359,15 @@
         if (o.supplierId === card.chosenSupplierId) assignedOffer = o;
         var isBest = !!(best && o.supplierId === best.supplierId);
         var isAssigned = o.supplierId === card.chosenSupplierId;
+        if (o.carried) columnCarried[o.supplierId]++;
         cells[o.supplierId] = {
           supplierId: o.supplierId, name: o.name, carried: o.carried,
           status: o.status, statusLabel: o.statusLabel, qty: o.qty,
           pricePerBox: o.pricePerBox, priceLabel: o.priceLabel, stale: o.stale,
+          checkedAt: o.checkedAt != null ? o.checkedAt : null,
+          snapshotState: o.carried ? "found" : "not-found",
+          snapshotLabel: o.carried ? snap.checkedLabel
+            : (snap.snapshotAt != null ? "Not found " + snap.shortDate : "Not checked yet"),
           active: isAssigned,
           disabled: !o.selectable, // OUT / not carried / no price: grayed, not tappable
           isBest: isBest,
@@ -333,6 +393,7 @@
         priority: priority,
         needsDecision: priority === 0 || priority === 1,
         blockerReason: blockerReason,
+        blockerLabel: blockerLabelFor(blockerReason, snap),
         bestSupplierId: best ? best.supplierId : null,
         assignedSupplierId: card.chosenSupplierId || null,
         savingsPerBox: savingsPerBox,
@@ -372,8 +433,27 @@
         });
       });
     });
+    /* v1.7: every series reports coverage for ALL four suppliers so the UI
+       renders all four columns; an empty column reads "Not found <date>"
+       via the cells' snapshotLabel instead of disappearing. */
+    brandOrder.forEach(function (bk) {
+      var b = brandMap[bk];
+      b.seriesOrder.forEach(function (sk) {
+        var s = b.seriesMap[sk];
+        s.itemCount = s.items.length;
+        s.supplierCoverage = MATRIX_ORDER.map(function (id) {
+          var n = 0;
+          s.items.forEach(function (it) { if (it.cells[id] && it.cells[id].carried) n++; });
+          return { supplierId: id, name: supById(id).name, carriedInSeries: n, totalInSeries: s.items.length };
+        });
+      });
+    });
     return {
       suppliers: MATRIX_ORDER.map(function (id) { return supById(id); }),
+      columns: MATRIX_ORDER.map(function (id) {
+        return { supplierId: id, name: supById(id).name, carriedTotal: columnCarried[id], totalItems: totalItems };
+      }),
+      snapshot: snap,
       totalItems: totalItems,
       scope: showAll ? "all" : "counted",
       decisionCounts: decisionCounts,
@@ -757,6 +837,7 @@
      UI should warn (not silently send) when blockers exist. */
   PB.getSendBlockers = function () {
     var oo = onOrderMap();
+    var snap = snapshotInfo();
     var blockers = [], pricedBoxes = 0, pricedCost = 0;
     sortCatalog(PB.catalog.slice()).forEach(function (c) {
       var e = PB.get(c.id);
@@ -770,6 +851,7 @@
       blockers.push({
         itemId: c.id, flavorName: c.flavorName, subtitle: subtitle(c),
         boxes: e.boxes, units: PB.units(c.id), reason: reason,
+        reasonLabel: blockerLabelFor(reason, snap),
         offers: allOffers(c)
       });
     });
@@ -778,7 +860,8 @@
       blockerBoxes: blockers.reduce(function (s, b) { return s + b.boxes; }, 0),
       pricedBoxes: pricedBoxes,
       pricedCost: Math.round(pricedCost * 100) / 100,
-      pricingComplete: blockers.length === 0
+      pricingComplete: blockers.length === 0,
+      snapshot: snap
     };
   };
 
@@ -849,14 +932,78 @@
     });
     return { snapshotAt: snapshotAt, snapshotAtLabel: dlabel(snapshotAt), suppliers: suppliers };
   };
+  /* v1.7: one-call snapshot banner data for Verify/Settings headers. */
+  PB.getSnapshotInfo = snapshotInfo;
 
-  /* Demo/test seed (v1.6): deterministic example data across all 4 suppliers
-     so a fresh browser/profile shows a populated app for testing. Picks items
-     by supplier state (priced, savings, LOW, all-out, no-snapshot) rather than
-     hard-coded ids. Creates: working counts, a saved draft, a placed draft,
-     a received order, and a sent order containing one unassigned line (for
-     the repair flow). UI: call from a "Load demo data" button. */
-  PB.loadDemoData = function () {
+  /* Demo-data guard (v1.7): loadDemoData writes through the live setters
+     and placeOrder({type:"all"}), so on a browser holding real counts it
+     would overwrite in-hand/boxes on picked items, sweep any open order
+     into demo batches, and add demo units to in-hand. The guard refuses
+     unless the browser is empty; {force:true} backs up state + orders
+     first, and restoreDemoBackup() puts the real data back. */
+  var DEMO_BACKUP_KEY = "puffbuddy.demoBackup.v1";
+  var ENGINE_STATE_KEY = "puffbuddy.state.v1"; // engine persistence key
+  var _demoBackup = null;
+  function deepCopy(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  PB.getDemoDataGuard = function () {
+    var filled = PB.getTotals().filledItems || 0;
+    var batches = (PB.getState && PB.getState().batches) || [];
+    var drafts = Object.keys(loadOrders().orders || {}).length;
+    var has = filled > 0 || batches.length > 0 || drafts > 0;
+    return {
+      hasRealData: has, filledItems: filled, sentOrders: batches.length, drafts: drafts,
+      message: has
+        ? "This browser already has real counts or orders, so demo data was not loaded. Open the preview in a fresh or private tab for demo data — or force-load to back up and replace, then restore."
+        : "This browser is empty — demo data can load safely."
+    };
+  };
+  function backupForDemo() {
+    var st = (PB.getState && PB.getState()) || { items: {}, batches: [] };
+    var bk = { at: Date.now(), items: deepCopy(st.items || {}), batches: deepCopy(st.batches || []), orders: deepCopy(loadOrders()) };
+    _demoBackup = bk;
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(DEMO_BACKUP_KEY, JSON.stringify(bk)); } catch (e) {}
+    return bk;
+  }
+  PB.restoreDemoBackup = function () {
+    var bk = _demoBackup;
+    if (!bk) {
+      try {
+        var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(DEMO_BACKUP_KEY) : null;
+        if (raw) bk = JSON.parse(raw);
+      } catch (e) {}
+    }
+    if (!bk) return { ok: false, error: "no demo backup found" };
+    var st = PB.getState();
+    st.items = deepCopy(bk.items || {});
+    st.batches = deepCopy(bk.batches || []);
+    saveOrders(deepCopy(bk.orders || { seq: 0, orders: {}, batchMeta: {} }));
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(ENGINE_STATE_KEY, JSON.stringify({ version: st.version || 1, items: st.items, batches: st.batches }));
+      }
+    } catch (e) {}
+    /* Same-value setter so the engine re-saves and the UI re-renders. */
+    var first = PB.catalog[0];
+    if (first) PB.setInHand(first.id, PB.get(first.id).inHand);
+    return { ok: true, restoredAt: Date.now(), backupAt: bk.at };
+  };
+
+  /* Demo/test seed (v1.6, guarded in v1.7): deterministic example data
+     across all 4 suppliers so a fresh browser/profile shows a populated
+     app for testing. Picks items by supplier state (priced, savings, LOW,
+     all-out, no-snapshot) rather than hard-coded ids. Creates: working
+     counts, a saved draft, a placed draft, a received order, and a sent
+     order containing one unassigned line (for the repair flow). UI: call
+     from a "Load demo data" button; on {blocked:true} show guard.message
+     and offer force-load (backs up first) or a fresh tab. */
+  PB.loadDemoData = function (opts) {
+    opts = opts || {};
+    var guard = PB.getDemoDataGuard();
+    var backupAt = null;
+    if (guard.hasRealData) {
+      if (!opts.force) return { blocked: true, reason: "existing-data", guard: guard };
+      backupAt = backupForDemo().at;
+    }
     function pick(pred, n, used) {
       var out = [];
       for (var i = 0; i < PB.catalog.length && out.length < n; i++) {
@@ -911,6 +1058,8 @@
     if (noSnap[1]) PB.setBoxes(noSnap[1].id, 2);
     priced.slice(0, 4).forEach(function (c, i) { PB.setInHand(c.id, 6 + i); });
     return {
+      blocked: false,
+      backupAt: backupAt,
       receivedOrderId: b1 ? b1.id : null,
       sentOrderId: b2 ? b2.id : null,
       savedDraftId: dSaved ? dSaved.orderId : null,
@@ -921,5 +1070,5 @@
 
   PB.MATRIX_ORDER = MATRIX_ORDER;
   PB.formatMoney = money;
-  PB.EXTENSION_VERSION = "1.6";
+  PB.EXTENSION_VERSION = "1.7";
 })();
