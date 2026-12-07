@@ -12,8 +12,8 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.6, 925 lines, sha256
-  `45faae5cc3603b1fcb5e487eb5ebb7785fc53c6e7f897a08455e2e165c905aec`
+  Version 1.7, 1074 lines, sha256
+  `cb670663a5f0087afd5ab0391242af377f0d092d5092ce1ba2cbd3a94be25c82`
   (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
   updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
@@ -113,14 +113,40 @@ cells, blockers first, expandable rows).
   quiet check) | 'no-supplier' (amber send-guard flag). The full `chip` data
   remains for detail views.
 
-### Demo seed (v1.6)
+### Demo seed (v1.6, guarded in v1.7)
 
-- `PB.loadDemoData()` — deterministic example data for testing in a fresh
+- `PB.loadDemoData(opts)` — deterministic example data for testing in a fresh
   browser/profile (app state is per-browser localStorage, so a new tab/device
   starts empty). Creates working counts (priced, savings, LOW, all-out,
   no-snapshot cases), a saved draft, a placed draft, a received order, and a
   sent order with one unassigned line for the repair flow; returns the ids +
   blocker count. UI: wire a "Load demo data" button (Settings) to it.
+- **Guard (v1.7):** the loader writes through live setters +
+  `placeOrder({type:"all"})`, so on a browser holding real counts/orders it
+  returns `{blocked: true, reason: "existing-data", guard}` and mutates
+  nothing. `PB.getDemoDataGuard()` → `{hasRealData, filledItems, sentOrders,
+  drafts, message}`. `loadDemoData({force: true})` backs up state + orders
+  first (`puffbuddy.demoBackup.v1`, returns `backupAt`);
+  `PB.restoreDemoBackup()` restores them. Button UX: on blocked, show
+  `guard.message` and offer fresh-tab or force-load + restore.
+
+### Snapshot honesty (v1.7)
+
+- `PB.getSnapshotInfo()` / `matrix.snapshot` / send-blockers `snapshot`:
+  `{snapshotAt, snapshotAtLabel, checkedLabel: "Checked Dec 3", shortDate,
+  ageDays (calendar days, viewer timezone), isStale, banner}` — render the
+  banner or checkedLabel atop Verify/Settings.
+- `matrix.columns`: always 4 `{supplierId, name, carriedTotal, totalItems}`;
+  `series.supplierCoverage`: 4 × `{supplierId, name, carriedInSeries,
+  totalInSeries}` + `series.itemCount`. Render all four columns always.
+- Cells gain `checkedAt`, `snapshotState` (found/not-found),
+  `snapshotLabel` ("Checked Dec 3" / "Not found Dec 3") — a missing row
+  means "not in the Dec 3 check", not "not carried"; render
+  `snapshotLabel` for `state: "no-data"` cells.
+- `decision.blockerLabel` and blocker `reasonLabel`: honest text per
+  reason (no-snapshot → "Not found in the Dec 3 check at any supplier";
+  all-out → "Out of stock at every supplier (Dec 3 check)"; no-price →
+  "Found Dec 3 but no price listed").
 - Aliases for the standalone names: `getBrands`, `search`, `getCountItems`,
   `getSupplierOptions`, `selectSupplier`, `adjustIn`, `adjustOrd`, `setIn`, `setOrd`,
   `formatQty`; cards also carry `ord` / `chosenSupplier` fields.
@@ -161,6 +187,11 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
 - v1.6 demo seed: **12/12 pass** — history covers all four statuses, sent demo
   order has an unassigned line + priced lines, multiple suppliers used,
   blockers/savings/exceptions present for UI testing.
+- v1.7 snapshot honesty + demo guard: **24/24 pass** — checkedLabel/age in
+  viewer timezone (Dec 3 seed → "Checked Dec 3", 3 days old on Dec 6 CST),
+  columns ×4 + series coverage, blocker/reason labels, guard blocks on real
+  data and mutates nothing, force-load backs up, restore returns real boxes
+  and removes demo batches/drafts. Live-extension total: **221 checks**.
 - v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
   after taps/assigns matches the list card, OUT assign rejected, groups sum
   to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
