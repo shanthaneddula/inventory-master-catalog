@@ -12,8 +12,9 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.9, 1518 lines, sha256
-  `c53213f83b854e70fd2a32985c491e663faae203795c57617946e3f405e3b77d`
+  Version 1.10, 1760 lines, sha256
+  `c5cfc856cd0f91e7fade451e63a74e8651eb17839c46c9e6d4c1dba51ab5dcb8`
+  (v1.9 was 1518 lines, sha256 c53213f8…77d)
   (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
   updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
@@ -243,6 +244,20 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
   with other counts and remainders preserved, direct send + selection
   clear, per-supplier browse view (in-stock/all-carried/needs filters,
   shelf-count reference, line totals). Live-extension total: **276 checks**.
+- v1.10 count finish-line: **33/33 pass** on the Dec 7 build —
+  `markChecked` finishes 0/0 as checked-zero (done + explicit zeros,
+  progress/totals/groups count it), `clearCount` reopens, partial
+  flavours lead `getNextToCount` for Continue, pending flavours
+  refuse both calls, `getCostBarData` prices per flavour at best
+  prices (Berry Bliss Pod $85 best vs $87.50 assigned) with
+  "· N unpriced" labelling and boxes wording, Verify rows carry
+  done/checkedZero at priority 3, decisions distinguish
+  Reddy-assigned from suggested-best (`assignedByReddy` /
+  `suggestedSupplierId`), snapshot info carries mixed-date
+  range labels + per-supplier dates, demo guard still blocks
+  over checked counts. All 18 suites green (536 checks incl.
+  merged variants). Version string `"1.10"` — compare as
+  string, never parseFloat.
 - v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
   after taps/assigns matches the list card, OUT assign rejected, groups sum
   to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
@@ -267,5 +282,39 @@ grayed; tapping Ludicrous assigns + adds 1 box.
 5. By Supplier: third tab, wholesaler dropdown, `getBySupplier`; steppers sync all tabs
    through `window.PB`.
 6. Push to Reddy's preview link and reply with the link + any contract friction.
+7. Count finish-line (v1.10): ✓ Checked / Done call `markChecked`;
+   done rows grey with explicit `IN n · ORD n` + EDIT; Continue via
+   `getNextToCount`; cost bar renders `getCostBarData().estCostBestLabel`
+   verbatim (per-flavour best prices, unpriced labelled, boxes).
+   Verify renders `suggested-best` as a suggestion (never an
+   assignment or order total), all four columns with per-supplier
+   not-found dates + range banner, blockers first, 611-basis brand
+   headers. See `docs/v110-note-for-buddy.md` sections 5–6.
 
 Repo writes beyond this branch need Reddy's approval. — Kenna, for Reddy
+
+### Count finish-line + cost-bar data (v1.10, 2026-12-07)
+
+- `PB.markChecked(id)` finishes a flavour (undecided counts → explicit
+  0; real counts preserved); `PB.clearCount(id)` reopens to untouched.
+  Cards gain `done` / `checkedZero` / `needsCheck` / `partial`;
+  groups/stats/totals gain done counts; filters `{onlyDone}`,
+  `{onlyUnchecked}`, `{onlyRemaining}`. Verify items gain
+  done/checkedZero (priority 3, no decision).
+- `PB.getCountProgress(filter?)` / `PB.getNextToCount(filter?)` back
+  Continue (partial flavours first).
+- `PB.getCostBarData()`: `estCostBestLabel` prices every ordered
+  flavour at its own best selectable price, appends "· N unpriced";
+  quantities in boxes. `estCostAssigned` also provided.
+- Verify decisions gain `assignedByReddy` / `suggestedSupplierId` /
+  `assignmentState` — a best-price fallback is a suggestion, never
+  Reddy's assignment, and must not total into an order.
+- Snapshot honesty: `getSnapshotInfo()` gains `rangeLabel`
+  ("Checked Dec 3–6"), `supplierDates`, `oldestAgeDays`, `mixedDates`;
+  not-found cells use their own supplier's date.
+- Buddy fold-in: quiet:true batching in bulk setters + wholesale
+  audit overlay (`PB.getWholesaleAudit(supplierId?)`,
+  `puffbuddy.wholesale.audit.v1`).
+- Tests: v1.10 36/36; all suites green. Wiring note:
+  `docs/v110-note-for-buddy.md`. Version string "1.10" — never
+  parseFloat it.
