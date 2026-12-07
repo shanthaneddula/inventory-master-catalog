@@ -178,33 +178,41 @@ button{font:inherit;cursor:pointer;min-height:44px}
 .low-toggle .switch::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .15s}
 .low-toggle[aria-checked="true"] .switch{background:#111}
 .low-toggle[aria-checked="true"] .switch::after{transform:translateX(18px)}
-#flavRows{padding:8px 0 2px}
-.done-divider{padding:10px 16px 6px;font-size:11px;letter-spacing:.08em;font-weight:800;color:#9aa0a6;text-transform:uppercase}
-/* Fixed-size flavour row: tapping never changes the row, only what is inside it.
-   The action zone keeps its width too, so nothing else in the row moves. */
-.cnt-row{display:flex;gap:6px;height:116px;padding:10px 8px;margin:0 8px 8px;background:#fff;border:1px solid #eeeeee;border-radius:14px;align-items:center;overflow:hidden;cursor:pointer}
-.prod-img{width:44px;height:44px;border-radius:9px;object-fit:contain;background:#fff;border:1px solid #eee;flex-shrink:0}
+/* Medusa-compact flavour list: one flat list, ~76px per flavour.
+   Small photo left, name + stock line, ADD + on the right. Tapping ADD
+   swaps it in place for the compact HAND and ORDER steppers — both fit
+   inside the same 76px row, so the row never grows. */
+#flavRows{margin:8px 8px 2px;background:#fff;border:1px solid #eeeeee;border-radius:14px;overflow:hidden}
+.done-divider{padding:8px 12px 6px;background:#fafafa;border-bottom:1px solid #f0f0ee;font-size:11px;letter-spacing:.08em;font-weight:800;color:#9aa0a6;text-transform:uppercase}
+.cnt-row{display:flex;gap:10px;height:76px;padding:6px 10px;background:#fff;border-bottom:1px solid #f0f0ee;align-items:center;overflow:hidden;cursor:pointer}
+.cnt-row:last-child{border-bottom:0}
+.prod-img{width:48px;height:48px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid #eee;flex-shrink:0}
 .cnt-main{flex:1;min-width:0}
-.cnt-main b{display:block;font-size:14px;line-height:1.15;overflow-wrap:break-word}
-.cnt-meta{display:block;margin-top:4px;font-size:11.5px;line-height:1.35;color:#6b7280}
+.cnt-main b{display:block;font-size:15px;line-height:1.15;overflow-wrap:break-word}
+.cnt-meta{display:block;margin-top:2px;font-size:12px;line-height:1.3;color:#6b7280}
+.cnt-meta:empty{display:none}
 .cnt-meta.low{color:#92400e;font-weight:700}
 .cnt-meta.counted{color:#137333;font-weight:700}
-.cnt-row.is-active{border-color:#111;box-shadow:inset 0 0 0 1px #111;background:#f7f7f5}
+.cnt-row.is-active{background:#f7f7f5}
 /* Done rows sink to the bottom, greyed out, same size — never hidden */
-.cnt-row.is-done{background:#f0f0ee;border-color:#e3e3e0;color:#6b7280}
+.cnt-row.is-done{background:#f0f0ee;color:#6b7280}
 .cnt-row.is-done .prod-img{filter:grayscale(1);opacity:.55}
 .cnt-row.is-done .cnt-main b{color:#6b7280}
-.flav-action{flex-shrink:0;width:155px;display:flex;align-items:center;justify-content:flex-end}
-.add-pill{border:1px solid #d9d9d6;background:#fff;color:#111;border-radius:8px;padding:10px 14px;font-weight:800;font-size:13px;letter-spacing:.04em;min-width:88px;min-height:44px;white-space:nowrap}
+.flav-action{flex-shrink:0;width:104px;display:flex;align-items:center;justify-content:flex-end}
+.cnt-row.is-active .flav-action{width:136px}
+.add-pill{display:flex;align-items:center;justify-content:space-between;width:100%;height:38px;border:1px solid #d9d9d6;background:#fff;color:#333;border-radius:7px;padding:0 12px;font-weight:700;font-size:13px;letter-spacing:.06em;min-height:38px;white-space:nowrap}
+.add-pill .add-plus{font-size:17px;font-weight:600;line-height:1}
+.add-pill.is-edit{justify-content:center;color:#6b7280}
 .cnt-row.is-done .add-pill{background:#f0f0ee;color:#6b7280}
-/* Medusa-style +/− steppers: 44px targets, minus stops at zero, never deletes */
-.stepper-pair{display:grid;gap:6px}
-.stepper-row{display:flex;align-items:center;gap:3px}
-.stepper-row .step-label{width:36px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;text-align:right}
-.stepper{display:flex;align-items:stretch;border:1.5px solid #111;border-radius:10px;overflow:hidden;background:#fff}
-.stepper button{width:44px;height:44px;min-height:44px;border:0;background:#fff;color:#111;font-size:20px;font-weight:800;line-height:1;padding:0}
+/* Compact HAND / ORDER steppers: two 30px rows inside the 76px flavour
+   row. Minus stops at zero, never deletes. */
+.stepper-pair{display:grid;gap:4px;width:100%}
+.stepper-row{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.stepper-row .step-label{width:36px;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;text-align:right}
+.stepper{display:flex;align-items:stretch;height:30px;border:1px solid #111;border-radius:7px;overflow:hidden;background:#fff}
+.stepper button{width:32px;height:30px;min-height:30px;border:0;background:#fff;color:#111;font-size:17px;font-weight:800;line-height:1;padding:0}
 .stepper button:disabled{color:#c4c7cc;cursor:default}
-.stepper .step-val{width:22px;display:grid;place-items:center;font-size:16px;font-weight:800;color:#111;border-left:1px solid #eee;border-right:1px solid #eee}
+.stepper .step-val{width:24px;display:grid;place-items:center;font-size:14.5px;font-weight:800;color:#111;border-left:1px solid #eee;border-right:1px solid #eee}
 /* Bottom summary bar: appears once anything is counted (full or partial),
    on every Count view. Flavours to order + estimated cost at best prices,
    then Wholesale to decide suppliers. No per-item prices on Count itself. */
@@ -300,7 +308,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
       <div class="pane-head">
         <div>
           <h2>Design UI — your words, in visual form</h2>
-          <p><b>Your ask:</b> make the review list feel like Medusa. So this redesign takes PuffBuddy’s “New flavours to review” and rebuilds it in Medusa’s compact row style — same flavours, same data, far less scrolling. Count now lives in the <b>bottom tab bar</b> and opens with <b>Continue</b> — work in progress listed first, tap to jump straight back in, counts saved as you go. Progress is out of the <b>611 countable</b>, with the <b>88 pending</b> shown separately. From there you walk category → brand → product line → flavours, switching brands freely without losing your place — <b>one row per item</b>, like Medusa, <b>no search and no Sort/Filter pill on Count</b>, just the single <b>Low stock only</b> toggle. Tap a flavour and the row stays the same size — <b>ADD</b> swaps for Medusa-style <b>+/− steppers</b> (In hand, To order; minus stops at zero, never deletes). Tap the row again when done and it <b>sinks to the bottom greyed out</b>, same size, so what's left stays in focus. <b>Start fresh</b> sits separate on the Count home, behind a confirm. Once anything is counted — a full count or just part of one — a <b>bottom summary bar</b> shows how many flavours are to order and the <b>estimated cost at best prices</b>, with a <b>Wholesale</b> button to go decide suppliers; the Count rows themselves stay quantities-only, with no per-item prices. Ordered / blocker / savings decisions live in <b>Wholesale</b>, not on Count.</p>
+          <p><b>Your ask:</b> make the review list feel like Medusa. So this redesign takes PuffBuddy’s “New flavours to review” and rebuilds it in Medusa’s compact row style — same flavours, same data, far less scrolling. Count now lives in the <b>bottom tab bar</b> and opens with <b>Continue</b> — work in progress listed first, tap to jump straight back in, counts saved as you go. Progress is out of the <b>611 countable</b>, with the <b>88 pending</b> shown separately. From there you walk category → brand → product line → flavours, switching brands freely without losing your place — <b>one row per item</b>, like Medusa, <b>no search and no Sort/Filter pill on Count</b>, just the single <b>Low stock only</b> toggle. Each flavour is one <b>Medusa-compact row, about 76px</b> — small photo, name, and a single <b>ADD +</b> on the right that swaps in place for the compact <b>HAND and ORDER steppers</b>, both inside the same row so it never grows (minus stops at zero, never deletes). Finished flavours <b>sink to the bottom greyed out</b>, same size, so what's left stays in focus. <b>Start fresh</b> sits separate on the Count home, behind a confirm. Once anything is counted — a full count or just part of one — a <b>bottom summary bar</b> shows how many flavours are to order and the <b>estimated cost at best prices</b>, with a <b>Wholesale</b> button to go decide suppliers; the Count rows themselves stay quantities-only, with no per-item prices. Ordered / blocker / savings decisions live in <b>Wholesale</b>, not on Count.</p>
         </div>
         <span class="badge">Proposal</span>
       </div>
@@ -613,7 +621,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
             <div>
               <h4>Counting apps <span>· OpticCount pattern</span></h4>
               <p>Counting apps keep <b>one row per item and a fixed − / + stepper</b> that never moves as you work down a shelf. You already asked for this in Count — fixed tiles, tap to focus, next tile scrolls into place.</p>
-              <div class="borrow"><b>Borrow for PuffBuddy:</b> keep actions in the exact same spot on every row. In Review that’s Approve / Remove on the right; in Count the flavour row never changes size — ADD swaps for the In hand / To order +/− steppers inside the same row, and a finished flavour sinks greyed to the bottom instead of hiding.</div>
+              <div class="borrow"><b>Borrow for PuffBuddy:</b> keep actions in the exact same spot on every row. In Review that’s Approve / Remove on the right; in Count each flavour is one Medusa-compact row of about 76px — ADD + swaps in place for the compact HAND and ORDER steppers inside the same row, and a finished flavour sinks greyed to the bottom instead of hiding.</div>
             </div>
           </article>
 
@@ -642,7 +650,7 @@ button{font:inherit;cursor:pointer;min-height:44px}
             <li>Review: compact Medusa rows (left side) — 6–7 per screen</li>
             <li>Header: black banner + count + search, like Disposables</li>
             <li>Review keeps the floating Sort | Filter pill; Count has no search and no pill — just the Low stock toggle. Bottom tab bar stays put, actions never move</li>
-            <li>Count: opens with Continue (work in progress, tap to jump back in; counts save as you go), progress out of 611 countable with 88 pending separate, then category → brand → product line → flavours — switch brands freely, place kept. Fixed-size flavour row where ADD swaps for the In hand / To order +/− steppers; finished rows sink greyed to the bottom. Start fresh is separate, behind a confirm, and keeps history and approvals. Once anything is counted — full or partial — a bottom summary bar shows flavours to order and the estimated cost at best prices, with a Wholesale button to decide suppliers; Count rows stay quantities-only, no per-item prices</li>
+            <li>Count: opens with Continue (work in progress, tap to jump back in; counts save as you go), progress out of 611 countable with 88 pending separate, then category → brand → product line → flavours — switch brands freely, place kept. Medusa-compact flavour rows, about 76px each, where ADD + swaps in place for the compact HAND and ORDER steppers inside the same row; finished rows sink greyed to the bottom. Start fresh is separate, behind a confirm, and keeps history and approvals. Once anything is counted — full or partial — a bottom summary bar shows flavours to order and the estimated cost at best prices, with a Wholesale button to decide suppliers; Count rows stay quantities-only, no per-item prices</li>
             <li>Wholesale: the ordered / blocker / savings decisions live there, not on Count</li>
           </ol>
         </div>
@@ -946,10 +954,10 @@ button{font:inherit;cursor:pointer;min-height:44px}
     var c=ensureCount(currentLine,f), active=(activeKey===currentLine+'|'+f);
     var meta=el.querySelector('.cnt-meta');
     if(active){
-      meta.textContent=(el.dataset.low==='true' ? 'Low stock · ' : '')+'tap the row again when done';
+      meta.textContent=(el.dataset.low==='true' ? 'Low stock' : '');
       meta.className='cnt-meta'+(el.dataset.low==='true'?' low':'');
     }else if(c.done && isCounted(c)){
-      meta.textContent='✓ Done · In hand '+c.inn+' · Order '+c.ord;
+      meta.textContent='✓ Done · Hand '+c.inn+' · Order '+c.ord;
       meta.className='cnt-meta counted';
     }else{
       meta.textContent=(el.dataset.low==='true' ? 'Low stock' : 'In stock');
@@ -990,15 +998,21 @@ button{font:inherit;cursor:pointer;min-height:44px}
     zone.innerHTML='';
     if(!active){
       var btn=document.createElement('button');
-      btn.type='button'; btn.className='add-pill';
-      btn.textContent=(c.done && isCounted(c)) ? 'EDIT' : 'ADD +';
+      btn.type='button';
+      if(c.done && isCounted(c)){
+        btn.className='add-pill is-edit';
+        btn.textContent='EDIT';
+      }else{
+        btn.className='add-pill';
+        btn.innerHTML='<span>ADD</span><span class="add-plus" aria-hidden="true">+</span>';
+      }
       btn.setAttribute('aria-label',((c.done && isCounted(c))?'Edit count for ':'Count ')+f);
       btn.addEventListener('click',function(e){ e.stopPropagation(); activate(f); });
       zone.appendChild(btn);
       return;
     }
-    // ADD swaps for Medusa-style +/− steppers, inside the same fixed-size row.
-    // Minus goes down to zero and stops — it never deletes the flavour.
+    // ADD + swaps in place for the compact HAND and ORDER steppers, both
+    // inside the same ~76px row. Minus stops at zero — never deletes.
     var pair=document.createElement('div'); pair.className='stepper-pair';
     pair.addEventListener('click',function(e){ e.stopPropagation(); });
     [['Hand','In hand','inn'],['Order','To order','ord']].forEach(function(field){
