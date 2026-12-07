@@ -1069,12 +1069,26 @@ td.mx-sticky{cursor:pointer}
      assumed: in-hand counts, hold flags, supplier overrides and the sent
      batch history are untouched. Sent lines already have boxes null
      (placeOrder zeroes them), so this can only touch the open order. */
+  /* One order truth (Dec 7): "Clear order" clears the order everywhere —
+     boxes, supplier picks and Wholesale ticks — otherwise the ticked order
+     survives while Verify says nothing is on order. Supplier picks are
+     cleared on open lines only: sent lines keep theirs (their order record).
+     In-hand, holds, history and approvals survive, as before. (The
+     extension call is runtime-guarded like pickMatrixCell.) */
   function clearOrderBoxes() {
     let n = 0;
+    const onOrder = onOrderIndex();
     catalog.forEach(c => {
       const e = state.items[c.id];
-      if (e && e.boxes) { e.boxes = null; e.updatedAt = Date.now(); n++; }
+      if (!e) return;
+      let changed = false;
+      if (e.boxes) { e.boxes = null; changed = true; n++; }
+      if (!onOrder.has(c.id) && e.supplier) { e.supplier = null; changed = true; }
+      if (changed) e.updatedAt = Date.now();
     });
+    if (typeof window !== 'undefined' && window.PB && typeof window.PB.clearWholesaleSelection === 'function') {
+      window.PB.clearWholesaleSelection();
+    }
     scheduleSave(); emit();
     return n;
   }
@@ -1528,8 +1542,9 @@ td.mx-sticky{cursor:pointer}
       }
       html.push(`<button type="button" class="linklike" data-verify-group>${mode === 'brand' ? 'Group by Wholesaler' : 'Group by Brand'}</button>`);
       // P1.9 — Clear/Reset order: two-step inline confirm (no modal). The
-      // reset itself is clearOrderBoxes() below: boxes only, everything
-      // else survives. Only rendered while there is an open order.
+      // reset itself is clearOrderBoxes() below: boxes, supplier picks and
+      // Wholesale ticks (one order truth, Dec 7). In-hand, holds, history
+      // and approvals survive. Only rendered while there is an open order.
       html.push(`<button type="button" class="linklike" data-clear-order>Clear order</button>`);
     }
 
@@ -2053,6 +2068,27 @@ function consolidateSuppliers() {
       ? best.supplier.id : 'none';
     if (e.supplier !== v) { e.supplier = v; e.updatedAt = Date.now(); }
     if (v === 'none') needs++; else covered++;
+  }
+  /* One order truth (Dec 7): consolidation decides the supplier for every
+     line, so it ticks the same lines into the Wholesale selection — otherwise
+     Verify and Wholesale disagree about what is on order. Lines forced to
+     'none' are unticked. (Extension calls are runtime-guarded: the engine
+     loads before the extension, but consolidation only ever runs on a tap,
+     long after both blocks loaded. setWholesaleTick mirrors back to the same
+     override, so this cannot loop.) */
+  if (typeof window !== 'undefined' && window.PB && typeof window.PB.setWholesaleTick === 'function') {
+    const sel = (typeof window.PB.getWholesaleSelection === 'function') ? window.PB.getWholesaleSelection() : {};
+    for (const c of lines) {
+      const boxes = get(c.id).boxes || 0;
+      const ov = entry(c.id).supplier;
+      if (ov && ov !== 'none') {
+        window.PB.setWholesaleTick(ov, c.id, boxes);
+      } else {
+        for (const sid of Object.keys(sel)) {
+          if (sel[sid] && sel[sid][c.id] != null) window.PB.setWholesaleTick(sid, c.id, 0);
+        }
+      }
+    }
   }
   scheduleSave(); emit();
   return { supplier: best.supplier, covered, needs };
@@ -2948,6 +2984,14 @@ document.addEventListener('click', ev => {
     saveApprovals(o);
     if (typeof PB.setBoxes === "function") PB.setBoxes(id, 0, { quiet: true });
     if (typeof PB.setInHand === "function") PB.setInHand(id, null, { quiet: true });
+    /* One order truth (Dec 7): an archived flavour leaves every order path,
+       including a Wholesale tick — otherwise its boxes keep totalling into
+       Wholesale while Verify/Suppliers never show it. Cleared directly
+       (not via setWholesaleTick, which refuses archived items); the engine
+       override stays frozen in the entry so restore keeps the assignment. */
+    var ws = loadWholesale();
+    Object.keys(ws.selection).forEach(function (sid) { delete ws.selection[sid][id]; });
+    saveWholesale(ws);
     return { ok: true, state: "archived" };
   };
   PB.restoreItem = function (itemId, opts) {
@@ -2961,6 +3005,13 @@ document.addEventListener('click', ev => {
       saveApprovals(o);
       if (typeof PB.setInHand === "function" && rec.frozenInHand != null) PB.setInHand(id, rec.frozenInHand, { quiet: true });
       if (typeof PB.setBoxes === "function" && rec.frozenBoxes) PB.setBoxes(id, rec.frozenBoxes, { quiet: true });
+      /* One order truth (Dec 7): the frozen override comes back with the
+         counts, so the tick comes back too — otherwise Verify shows the
+         restored line assigned while Wholesale shows it unticked. */
+      if (rec.frozenBoxes) {
+        var ov = PB.get(id).supplier;
+        if (ov && ov !== "none") PB.setWholesaleTick(ov, id, rec.frozenBoxes);
+      }
       return { ok: true, state: "approved" };
     }
     if (o.rejected[id]) return { ok: false, error: "rejected flavours need engine restore support (removedIds) — ask Buddy to add un-remove" };
@@ -3305,6 +3356,14 @@ document.addEventListener('click', ev => {
     if (opts.autoBox !== false && (PB.get(itemId).boxes || 0) === 0 && typeof PB.setBoxes === "function") {
       PB.setBoxes(itemId, 1);
     }
+    /* One order truth (Dec 7): a Verify assignment is an order decision, so
+       it ticks the same line into the Wholesale selection — otherwise Verify
+       and Wholesale disagree about what is on order. autoBox:false
+       (PB.selectSupplier) assigns without creating an order: it ticks only
+       when there are boxes to order. (setWholesaleTick mirrors back to the
+       same override, so this cannot loop.) */
+    var tickBoxes = PB.get(itemId).boxes || 0;
+    if (tickBoxes > 0) PB.setWholesaleTick(supplierId, itemId, tickBoxes);
     return true;
   };
 
@@ -4065,6 +4124,30 @@ document.addEventListener('click', ev => {
       o.selection[supplierId][itemId] = Math.floor(boxes);
     }
     saveWholesale(o);
+    /* One order truth (Dec 7): the Wholesale tick IS the order decision, so
+       it mirrors into the engine override that Verify / Suppliers / totals
+       read — otherwise a tick is invisible outside Wholesale. Only a
+       selectable supplier mirrors (carried, in stock, priced): a blocked
+       tick (OUT / no price / not carried) stays recorded in Wholesale but
+       assigns nothing in Verify. Ticking a line with ORD 0 also orders the
+       ticked boxes (same auto-add as PB.assignSupplier), so the line shows
+       up in Verify / the cost bar instead of living only in Wholesale.
+       Untick clears the override only when it still points at this
+       supplier, so a different pick is never clobbered. */
+    var c = PB.byId.get(Number(itemId));
+    if (c && typeof PB.setSupplierOverride === "function") {
+      if (boxes != null && boxes > 0) {
+        if (offerRow(c, sup).selectable) {
+          PB.setSupplierOverride(itemId, supplierId);
+          if ((PB.get(itemId).boxes || 0) === 0 && typeof PB.setBoxes === "function") {
+            PB.setBoxes(itemId, Math.floor(boxes));
+          }
+        }
+      } else {
+        var cur = (typeof PB.assignedSupplier === "function") ? PB.assignedSupplier(itemId) : null;
+        if (cur && cur.override && cur.supplier.id === supplierId) PB.setSupplierOverride(itemId, null);
+      }
+    }
     return { ok: true, ticked: tickedOf(o.selection, itemId) };
   };
   PB.tickWholesaleGroup = function (supplierId, group, on) {
@@ -4206,6 +4289,14 @@ document.addEventListener('click', ev => {
     store.batchMeta[batch.id] = meta;
     saveOrders(store);
     /* Wholesale audit: maker + approver Reddy (Buddy). */ wholesaleAudit("wholesale-send", supplierId, lines, { by: "Reddy", approver: "Reddy", orderId: batch.id, note: "Wholesale order sent · " + sup.name }); PB.clearWholesaleSelection(supplierId);
+    /* One order truth (Dec 7): the selection for this supplier is cleared
+       above, but a partially-sent line still has boxes left on order with
+       its override — re-tick the remainder so Verify and Wholesale keep
+       agreeing about what is still to order. */
+    lines.forEach(function (l) {
+      var remain = (before[l.itemId] || 0) - l.boxes;
+      if (remain > 0) PB.setWholesaleTick(supplierId, l.itemId, remain);
+    });
     return { ok: true, order: shapeBatch(batch, meta) };
   };
 
@@ -4493,7 +4584,7 @@ document.addEventListener('click', ev => {
   function freshConfirmHTML() {
     return `<div class="fresh-confirm" role="group" aria-label="Start fresh count">
       <div class="fresh-confirm-title">Start fresh?</div>
-      <div class="fresh-confirm-text">Clears in-hand, to-order and holds. History and approvals stay.</div>
+      <div class="fresh-confirm-text">Clears in-hand, to-order, holds and wholesale picks. History and approvals stay.</div>
       <div class="fresh-confirm-row">
         <button type="button" class="adv-btn" data-fresh-confirm>Clear my count</button>
         <button type="button" class="adv-btn ghost" data-fresh-cancel>Keep counting</button>
@@ -4562,6 +4653,10 @@ document.addEventListener('click', ev => {
     if (freshYes) {
       confirmingFresh = false;
       if (typeof PB.clearCounts === 'function') PB.clearCounts();
+      /* One order truth (Dec 7): Start fresh clears the Wholesale picks too —
+         otherwise the ticked order survives while every other screen says
+         nothing is on order. */
+      if (typeof PB.clearWholesaleSelection === 'function') PB.clearWholesaleSelection();
       showToast('Fresh count started — history and approvals kept.');
       return;
     }
@@ -5755,6 +5850,20 @@ document.addEventListener('click', ev => {
     if (sup && !sup.disabled) {
       const v = sup.getAttribute('data-sheet-sup');
       PB.setSupplierOverride(sheetItemId, v === '' ? null : v);
+      /* One order truth (Dec 7): a supplier pick in the sheet is an order
+         decision, so it ticks the same line into Wholesale; "Use best"
+         (v === '') withdraws the pick and unticks it. */
+      if (typeof PB.setWholesaleTick === 'function') {
+        if (v) {
+          const sb = (PB.get(sheetItemId).boxes || 0);
+          PB.setWholesaleTick(v, sheetItemId, sb > 0 ? sb : 1);
+        } else {
+          const sel = (typeof PB.getWholesaleSelection === 'function') ? PB.getWholesaleSelection() : {};
+          Object.keys(sel).forEach(function (sid) {
+            if (sel[sid] && sel[sid][sheetItemId] != null) PB.setWholesaleTick(sid, sheetItemId, 0);
+          });
+        }
+      }
       closeSheet();
       return;
     }
