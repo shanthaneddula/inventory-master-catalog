@@ -12,8 +12,8 @@ functions; state changes go through PB calls only.
   (snapshot loaded), before `pb-wiring`. Attaches to the existing `window.PB` using only
   its public API — same state shape (`state.items[id] = {inHand, boxes, hold, supplier,
   updatedAt}`) and snapshot format (`{status: IN|LOW|OUT, qty, pricePerBox, checkedAt}`).
-  Version 1.8, 1218 lines, sha256
-  `085cacc2bfc065a35800a07126142e7400e12adddb66fcba6f16c46aa635ff4e`
+  Version 1.9, 1518 lines, sha256
+  `c53213f83b854e70fd2a32985c491e663faae203795c57617946e3f405e3b77d`
   (v1.3 adds `getCountCard` + `getCountGroups` for Count targeted tile
   updates; additive over v1.2 — see `docs/count-rewire-note-for-buddy.md`).
 - `docs/pb-data.js` — standalone PB for the main `docs/index.html` build (reads embedded
@@ -176,6 +176,21 @@ cells, blockers first, expandable rows).
   rejected records); engine approved/removed sets stay authoritative
   for pending state.
 
+### Wholesale manual selection (v1.9, Reddy's no-split rule 2026-12-07)
+
+- Rule: NO automatic split. Reddy ticks lines into each supplier's
+  order and sets quantities; the app shows subtotals + a one-supplier
+  comparison but never moves a line itself.
+- `PB.getWholesaleMatrix()` (brand→series→items, 4 supplier cells,
+  ticked state), `PB.setWholesaleTick(supId,id,boxes)` (moves line),
+  `PB.tickWholesaleGroup(supId,{brand,series},on)`,
+  `PB.getWholesaleTotals()` (per-supplier subtotals + blocked lines +
+  bestSingle comparison), `PB.saveWholesaleOrders()` (supplier-scoped
+  drafts), `PB.sendWholesaleOrder(supId,{sendAnyway})` (places exactly
+  the ticked lines; other counts preserved; blocked lines need
+  sendAnyway). Selection persists in `puffbuddy.wholesale.v1`.
+  Full spec: `docs/wholesale-spec-for-buddy.md`.
+
 Chip behavior mirrors engine `supplierLine()`: effective supplier (assigned, else best
 row; OUT still informs), "No snapshot" when no supplier row exists, LOW shown as
 "● LOW ≤qty", plus `assigned` / `needsSupplier` / `stale` / `checkedAt`.
@@ -222,6 +237,12 @@ prototype: counts `foger-shelf-count-static-v1`, touched `...-touched`, picks
   approve syncs engine, reject excludes + audits, archive freezes counts
   with history preserved, restore returns counts, audit trail complete.
   Live-extension total: **251 checks**.
+- v1.9 wholesale manual selection: **25/25 pass** on the Dec 7 build —
+  tick/move/untick, group tick, subtotals + best-single comparison,
+  blocked-line send guard, supplier-scoped draft sends only its lines
+  with other counts and remainders preserved, direct send + selection
+  clear, per-supplier browse view (in-stock/all-carried/needs filters,
+  shelf-count reference, line totals). Live-extension total: **276 checks**.
 - v1.3 Count helpers: **25/25 pass** on the real engine — single-card refresh
   after taps/assigns matches the list card, OUT assign rejected, groups sum
   to 611 (Foger 218), group filled agrees with `getBrandStats`, filters pass
