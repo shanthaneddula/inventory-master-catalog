@@ -174,15 +174,48 @@
       gap: 8px;
     }
 
+    .scan-video-wrap {
+      position: relative;
+      margin-top: 8px;
+      border-radius: 12px;
+      overflow: hidden;
+    }
     .scan-video-box {
       display: none;
       width: 100%;
       max-height: 210px;
       object-fit: cover;
       border-radius: 12px;
-      margin-top: 8px;
       border: 2px solid var(--blue-primary);
       background: #000;
+    }
+    /* Scan-frame overlay: shows Reddy where to hold the barcode. The decode
+       crop (getScanCropRect) is mapped from this exact frame, so what he
+       sees is what gets decoded. */
+    .scan-frame {
+      display: none;
+      position: absolute;
+      left: 8%;
+      top: 28%;
+      width: 84%;
+      height: 44%;
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      border-radius: 10px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+    .scan-video-wrap.on .scan-frame { display: block; }
+    .scan-frame-label {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -22px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #FFFFFF;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
     }
 
     /* Green flash on a successful camera decode — visible with sound off. */
@@ -1249,7 +1282,10 @@
         />
         <button id="btn-camera-scan" class="btn-cam-scan" type="button">Camera Scan</button>
       </div>
-      <video id="scan-video" class="scan-video-box" playsinline muted></video>
+      <div class="scan-video-wrap" id="scan-video-wrap">
+        <video id="scan-video" class="scan-video-box" playsinline muted></video>
+        <div class="scan-frame" id="scan-frame"><span class="scan-frame-label">Put the barcode inside the frame</span></div>
+      </div>
       <div class="scan-status-line">
         <span id="scan-status">USB scanner &amp; camera ready — scan or type a code</span>
       </div>
@@ -2369,8 +2405,21 @@
     // 4. BARCODE / USB HID / CAMERA SCANNER & VARIANCE CARD
     // =========================================================
     let scanBuffer = '';
-    let zxingReader = null; // ZXing fallback reader (iOS has no BarcodeDetector)
     let zxingTimer = null; // ZXing decode loop timer
+    let scanLoopRunning = false; // true only while a decode loop is actually running
+    let scanHealthTimer = null; // camera health-check timer after start
+    let zxingBusy = false; // true while a ZXing decode attempt is in flight
+    let zxingTickCount = 0; // ZXing attempts since the loop started
+    let zxingMultiReader = null; // low-level reader for cropped-frame decode
+    let zxingHints = null; // hints map, passed to one-shot decode() per attempt
+    // Deskew angles, tried one per tick in rotation: a tilted barcode is
+    // deskewed when the angle is within ~10 degrees of its tilt (verified
+    // statically: a 30-degree tilt decodes at deskew 20-40 degrees).
+    const scanDeskewAngles = [15, -15, 30, -30, 45, -45, 90, -90];
+    let scanDeskewIndex = 0;
+    let scanCropCanvas = null; // reusable canvas for the crop decode
+    let scanDeskewCanvas = null; // reusable canvas for deskewed-crop decode
+    let scanFullCanvas = null; // reusable canvas for the full-frame fallback
     let lastKeyTime = 0;
     let cameraStream = null;
     let scanRafId = null;
@@ -2724,15 +2773,144 @@
       wrap.classList.add('visible');
     }
 
+    // Fresh scan: clear the previous scan's leftovers so the screen shows
+    // only the live camera — no stale code, status, sheet, or result card.
+    function clearScanResults() {
+      const inputEl = document.getElementById('barcode-input');
+      if (inputEl) inputEl.value = '';
+      hideLearnPicker();
+      if (state.scannedItemId) { state.scannedItemId = null; saveState(); }
+      const wrap = document.getElementById('scan-result-wrap');
+      if (wrap) wrap.classList.remove('visible');
+      const statusEl = document.getElementById('scan-status');
+      if (statusEl) { statusEl.textContent = ''; statusEl.style.color = ''; }
+    }
+
+    // --- Cropped-frame decode -------------------------------------------
+    // The on-screen scan frame is mapped to video pixels so the decode runs
+    // on the region Reddy is actually pointing at. The video uses
+    // object-fit: cover, so the mapping honours the computed fit instead of
+    // assuming the whole frame is visible.
+    function getScanCropRect(vw, vh) {
+      const videoEl = document.getElementById('scan-video');
+      const frameEl = document.getElementById('scan-frame');
+      if (!videoEl || !frameEl || !vw || !vh) return null;
+      const el = videoEl.getBoundingClientRect();
+      const fr = frameEl.getBoundingClientRect();
+      if (!el.width || !el.height || !fr.width || !fr.height) return null;
+      const fit = (window.getComputedStyle(videoEl).objectFit || 'cover').toLowerCase();
+      let sx, sy, sw, sh;
+      if (fit === 'contain') {
+        const scale = Math.min(el.width / vw, el.height / vh);
+        const offX = (el.width - vw * scale) / 2, offY = (el.height - vh * scale) / 2;
+        sx = (fr.left - el.left - offX) / scale; sy = (fr.top - el.top - offY) / scale;
+        sw = fr.width / scale; sh = fr.height / scale;
+      } else if (fit === 'fill') {
+        sx = (fr.left - el.left) / (el.width / vw); sy = (fr.top - el.top) / (el.height / vh);
+        sw = fr.width / (el.width / vw); sh = fr.height / (el.height / vh);
+      } else { // cover (and anything else): scale to fill, centre-cropped
+        const scale = Math.max(el.width / vw, el.height / vh);
+        const offX = (el.width - vw * scale) / 2, offY = (el.height - vh * scale) / 2;
+        sx = (fr.left - el.left - offX) / scale; sy = (fr.top - el.top - offY) / scale;
+        sw = fr.width / scale; sh = fr.height / scale;
+      }
+      const x = Math.max(0, Math.min(vw - 1, sx)), y = Math.max(0, Math.min(vh - 1, sy));
+      const w = Math.max(1, Math.min(vw - x, sw)), h = Math.max(1, Math.min(vh - y, sh));
+      return { sx: x, sy: y, sw: w, sh: h };
+    }
+    // One decode attempt on a canvas: Hybrid binarizer first, then
+    // GlobalHistogram on NotFound — the same two-binarizer sequence
+    // BrowserCodeReader.decode uses on the full frame.
+    // One decode attempt on a canvas, via one-shot decode() on the shared
+    // reader. NOTE: do NOT use decodeWithState() here. It is the continuous-
+    // decoding entry point; on a reused reader it is meant for successive
+    // frames of one stream, not for one-shot attempts on different canvases
+    // (crop / full frame / deskew). One-shot decode() re-sets the hints per
+    // call and starts clean — verified headless: the shared reader via
+    // decode() decoded a deskewed canvas that tryDecodeCanvas (broken
+    // `reader` reference) returned null for.
+    function tryDecodeCanvas(canvas) {
+      for (const Bin of [ZXing.HybridBinarizer, ZXing.GlobalHistogramBinarizer]) {
+        try {
+          const src = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+          const bmp = new ZXing.BinaryBitmap(new Bin(src));
+          const result = zxingMultiReader.decode(bmp, zxingHints);
+          if (result) return result.getText();
+        } catch (_) { /* try the next binarizer */ }
+      }
+      return null;
+    }
+    // Crop first (matches the on-screen frame), full-frame fallback every
+    // 3rd attempt for codes held outside the frame.
+    function tryDecodeScanFrame() {
+      const videoEl = document.getElementById('scan-video');
+      const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
+      if (!vw || !vh) return null;
+      zxingTickCount++;
+      window.__scanAttempts = (window.__scanAttempts || 0) + 1;
+      let cropW = 0, cropH = 0;
+      const crop = getScanCropRect(vw, vh);
+      if (crop) {
+        if (!scanCropCanvas) scanCropCanvas = document.createElement('canvas');
+        cropW = Math.min(Math.round(crop.sw), 1200);
+        cropH = Math.max(1, Math.round(cropW * crop.sh / crop.sw));
+        scanCropCanvas.width = cropW; scanCropCanvas.height = cropH;
+        const ctx = scanCropCanvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(videoEl, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cropW, cropH);
+        const hit = tryDecodeCanvas(scanCropCanvas);
+        if (hit) { window.__scanCropHits = (window.__scanCropHits || 0) + 1; return hit; }
+      }
+      if (zxingTickCount % 3 === 0) {
+        if (!scanFullCanvas) scanFullCanvas = document.createElement('canvas');
+        const fw = Math.min(vw, 1280);
+        const fh = Math.max(1, Math.round(fw * vh / vw));
+        scanFullCanvas.width = fw; scanFullCanvas.height = fh;
+        const fctx = scanFullCanvas.getContext('2d', { willReadFrequently: true });
+        fctx.drawImage(videoEl, 0, 0, fw, fh);
+        const hit = tryDecodeCanvas(scanFullCanvas);
+        if (hit) { window.__scanFullHits = (window.__scanFullHits || 0) + 1; return hit; }
+      }
+      // Deskew attempt, one angle per tick, cycling through the list:
+      // a barcode tilted ~30 degrees (like the one in Reddy's screenshot)
+      // does not decode straight — verified statically, the tilted test
+      // image only decodes when the canvas is rotated. One angle per tick
+      // keeps every tick fast (~60 ms) so the loop and the 5 s hint never
+      // stall; a full cycle is 8 ticks (~2 s), so a tilted code lands in
+      // ~2 s worst case.
+      if (cropW > 0) {
+        const deg = scanDeskewAngles[scanDeskewIndex % scanDeskewAngles.length];
+        scanDeskewIndex++;
+        if (!scanDeskewCanvas) scanDeskewCanvas = document.createElement('canvas');
+        const rad = deg * Math.PI / 180;
+        const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+        const dw = Math.ceil(cropW * cos + cropH * sin);
+        const dh = Math.ceil(cropW * sin + cropH * cos);
+        scanDeskewCanvas.width = dw; scanDeskewCanvas.height = dh;
+        const dctx = scanDeskewCanvas.getContext('2d', { willReadFrequently: true });
+        dctx.fillStyle = '#fff'; dctx.fillRect(0, 0, dw, dh);
+        dctx.translate(dw / 2, dh / 2); dctx.rotate(rad);
+        dctx.drawImage(scanCropCanvas, -cropW / 2, -cropH / 2);
+        const hit = tryDecodeCanvas(scanDeskewCanvas);
+        if (hit) { window.__scanDeskewHits = (window.__scanDeskewHits || 0) + 1; return hit; }
+      }
+      return null;
+    }
+
     function stopCameraScan() {
       const videoEl = document.getElementById('scan-video');
       const camBtn = document.getElementById('btn-camera-scan');
+      const wrapEl = document.getElementById('scan-video-wrap');
       clearScanHint();
       scanDecoded = false;
+      scanLoopRunning = false;
+      if (scanHealthTimer) { clearTimeout(scanHealthTimer); scanHealthTimer = null; }
       if (scanRafId) cancelAnimationFrame(scanRafId);
       scanRafId = null;
       if (zxingTimer) { clearTimeout(zxingTimer); zxingTimer = null; }
-      zxingReader = null; // reader holds no stream/loop (decodeOnce is driven by zxingTick)
+      zxingMultiReader = null;
+      zxingHints = null;
+      zxingBusy = false;
+      zxingTickCount = 0;
       if (cameraStream) {
         cameraStream.getTracks().forEach(t => t.stop());
         cameraStream = null;
@@ -2740,7 +2918,9 @@
       if (videoEl) {
         videoEl.style.display = 'none';
         videoEl.srcObject = null;
+        try { videoEl.load(); } catch (e) {} // reset the element for reuse on iOS
       }
+      if (wrapEl) wrapEl.classList.remove('on');
       if (camBtn) {
         camBtn.textContent = 'Camera Scan';
         camBtn.classList.remove('active');
@@ -2788,7 +2968,9 @@
 
       camBtn.addEventListener('click', async () => {
         ensureScanAudio(); // user gesture: unlocks the beep on iOS
-        if (cameraStream) {
+        // Stop only when a decode loop is actually running. If a stream is
+        // left over from a failed start, this tap starts fresh instead.
+        if (cameraStream && scanLoopRunning) {
           stopCameraScan();
           return;
         }
@@ -2798,13 +2980,19 @@
 
     // Camera start is a top-level function so "Cancel · scan again" can
     // restart scanning after an unknown-code sheet.
-    async function startCameraScan() {
+    async function startCameraScan(retryCount) {
       const inputEl = document.getElementById('barcode-input');
       const camBtn = document.getElementById('btn-camera-scan');
       const videoEl = document.getElementById('scan-video');
+      const wrapEl = document.getElementById('scan-video-wrap');
       const statusEl = document.getElementById('scan-status');
+      retryCount = retryCount || 0;
+      // A stream left over from a failed start is dead: drop it so this tap
+      // starts fresh instead of acting as Stop.
+      if (cameraStream && !scanLoopRunning) stopCameraScan();
       if (cameraStream) return;
       ensureScanAudio();
+      clearScanResults(); // fresh scan: no stale code, status, sheet, or card
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         statusEl.textContent = 'Camera unavailable in this browser — tap input to scan or type code.';
         inputEl.focus();
@@ -2819,15 +3007,22 @@
       }
       try {
         cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false
         });
+        // Stream acquired. Show the video, then arm WITHOUT waiting on
+        // play(): on iOS play() can hang after a re-acquire, and gating the
+        // loop on it left the button saying "Camera Scan" with a dead
+        // stream behind it. The health check below reports a dead video.
         videoEl.srcObject = cameraStream;
         videoEl.style.display = 'block';
-        await videoEl.play();
+        if (wrapEl) wrapEl.classList.add('on');
+        const playP = videoEl.play();
+        if (playP && playP.catch) playP.catch(() => {});
         camBtn.textContent = 'Stop Camera';
         camBtn.classList.add('active');
         scanDecoded = false;
+        scanLoopRunning = true;
         statusEl.textContent = useNativeDetector ? 'Scanning… point the camera at a barcode' : 'Scanning… (on-device decoder) point the camera at a barcode';
         statusEl.style.color = '';
         // Still-trying hint: if nothing decodes in ~5 s, say so.
@@ -2845,7 +3040,7 @@
           });
 
           const tick = async () => {
-            if (!cameraStream || scanDecoded) return;
+            if (!cameraStream || !scanLoopRunning || scanDecoded) return;
             try {
               const codes = await detector.detect(videoEl);
               if (codes.length > 0 && codes[0].rawValue) {
@@ -2865,33 +3060,78 @@
           // for a 'playing' event that never fires again because the page
           // already played the video above, so its loop silently never starts
           // (verified in headless: video playing, status set, zero decodes).
-          // Instead drive decodeOnce() ourselves, like the native tick loop.
+          // Instead drive decode attempts ourselves, ~150 ms apart with a
+          // busy flag so attempts never overlap. The crop attempt matches
+          // the on-screen frame.
+          //
+          // NO TRY_HARDER, anywhere: measured headless, a failed attempt on
+          // a blank frame costs ~652 ms with TRY_HARDER vs ~61 ms without
+          // (it scans every row + retries rotated). With TRY_HARDER the loop
+          // starved to <1 attempt/s, delayed the 5 s hint to ~8 s, and a
+          // 4-angle deskew phase blocked the thread for ~6 s. Tilt is
+          // handled by the deskew angles instead (see tryDecodeScanFrame):
+          // verified statically, a 30-degree tilt decodes at deskew 20-40
+          // degrees with plain hints, so a 15-degree angle grid covers
+          // tilts to ~55 degrees plus vertical (90).
           const hints = new Map();
           hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
             ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
             ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.EAN_13,
             ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39
           ]);
-          zxingReader = new ZXing.BrowserMultiFormatReader(hints, 500);
-          const zxingTick = async () => {
-            if (!cameraStream || scanDecoded) return;
-            try {
-              const result = await zxingReader.decodeOnce(videoEl, false, false);
-              if (result) {
-                const detected = result.getText();
-                inputEl.value = detected;
-                scanFeedback(detected);
-                setTimeout(() => { stopCameraScan(); handleBarcodeScan(detected, true); }, 400);
-                return;
-              }
-            } catch (_) {
-              // No barcode in this frame yet — try the next one.
+          // Low-level reader for the cropped-frame attempts. (ZXing's
+          // decode() already tries Hybrid then GlobalHistogram binarizers —
+          // tryDecodeCanvas mirrors that sequence for the crop.)
+          zxingMultiReader = new ZXing.MultiFormatReader();
+          zxingMultiReader.setHints(hints);
+          zxingHints = hints;
+          zxingTickCount = 0;
+          zxingBusy = false;
+          const zxingTick = () => {
+            if (!cameraStream || !scanLoopRunning || scanDecoded) return;
+            if (zxingBusy) { zxingTimer = setTimeout(zxingTick, 150); return; }
+            zxingBusy = true;
+            let detected = null;
+            try { detected = tryDecodeScanFrame(); } catch (_) { detected = null; }
+            zxingBusy = false;
+            if (detected) {
+              inputEl.value = detected;
+              scanFeedback(detected);
+              setTimeout(() => { stopCameraScan(); handleBarcodeScan(detected, true); }, 400);
+              return;
             }
-            zxingTimer = setTimeout(zxingTick, 400);
+            if (!cameraStream || !scanLoopRunning || scanDecoded) return;
+            zxingTimer = setTimeout(zxingTick, 150);
           };
           zxingTick();
         }
+
+        // Health check ~1 s after arming: if the track is dead or no frames
+        // flow, retry acquisition once; otherwise tell him to tap again.
+        if (scanHealthTimer) clearTimeout(scanHealthTimer);
+        scanHealthTimer = setTimeout(() => {
+          scanHealthTimer = null;
+          if (!cameraStream || !scanLoopRunning || scanDecoded) return;
+          const track = cameraStream.getVideoTracks()[0];
+          const live = !!(track && track.readyState === 'live');
+          const flowing = videoEl.videoWidth > 0 && videoEl.videoHeight > 0;
+          if (live && flowing) return; // healthy
+          stopCameraScan();
+          if (retryCount < 1) { startCameraScan(retryCount + 1); return; }
+          statusEl.textContent = "Camera didn't start — tap Camera Scan again.";
+          statusEl.style.color = '';
+        }, 1000);
       } catch (err) {
+        // A failed start must not leave a leaked stream behind: the next tap
+        // would otherwise act as Stop instead of starting the camera.
+        if (cameraStream) {
+          try { cameraStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+          cameraStream = null;
+        }
+        scanLoopRunning = false;
+        if (scanHealthTimer) { clearTimeout(scanHealthTimer); scanHealthTimer = null; }
+        camBtn.textContent = 'Camera Scan';
+        camBtn.classList.remove('active');
         statusEl.textContent = `Camera unavailable (${err.message}).`;
       }
     }
