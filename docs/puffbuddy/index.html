@@ -185,6 +185,141 @@
       background: #000;
     }
 
+    /* Green flash on a successful camera decode — visible with sound off. */
+    .scan-video-box.scanned {
+      border-color: var(--green-text);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.55), 0 0 18px rgba(22, 163, 74, 0.45);
+    }
+
+    .scan-hint {
+      margin-top: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Unknown-barcode sheet: two choices, then the matching sub-view. */
+    .learn-picker-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .unknown-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .unknown-choice {
+      font-family: inherit;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid var(--blue-primary);
+      background: var(--blue-primary);
+      color: #FFFFFF;
+    }
+
+    .unknown-choice.secondary {
+      background: var(--bg-card);
+      color: var(--blue-primary);
+    }
+
+    .unknown-choice.ghost {
+      background: transparent;
+      border-color: var(--border-hairline);
+      color: var(--text-secondary);
+    }
+
+    .learn-new-note {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 2px 0 10px;
+    }
+
+    /* Review list for scanned-new products awaiting approval. */
+    .pending-review {
+      margin-top: 8px;
+      background: #FFF7E6;
+      border: 1px solid #F0C36B;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .pending-review-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .pending-review-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 2px 0 4px;
+    }
+
+    .pending-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 8px;
+      margin-top: 6px;
+    }
+
+    .pending-row.flash {
+      outline: 2px solid var(--blue-primary);
+      background: #EFF6FF;
+    }
+
+    .pending-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pending-name-input {
+      width: 100%;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 4px 6px;
+      background: transparent;
+      box-sizing: border-box;
+    }
+
+    .pending-name-input:focus {
+      border-color: var(--blue-primary);
+      background: #FFFFFF;
+      outline: none;
+    }
+
+    .pending-code {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      padding-left: 6px;
+    }
+
+    .pending-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
     /* Barcode learn picker (unknown code -> pick flavour once) */
     .learn-picker {
       margin-top: 8px;
@@ -1118,12 +1253,32 @@
       <div class="scan-status-line">
         <span id="scan-status">USB scanner &amp; camera ready — scan or type a code</span>
       </div>
+      <div id="scan-hint" class="scan-hint" style="display:none">Hold steady · move closer · more light</div>
 
       <div id="learn-picker" class="learn-picker" style="display:none">
-        <div class="learn-picker-title" id="learn-picker-title">Unknown code — pick the flavour once to learn it</div>
-        <input id="learn-search" class="scan-input" type="text" autocomplete="off" placeholder="Search flavour, brand, or series..." />
-        <div id="learn-results" class="learn-results"></div>
-        <button class="btn-mini-outline" type="button" onclick="cancelLearn()" style="margin-top: 8px;">Cancel</button>
+        <div class="learn-picker-title" id="learn-picker-title">Barcode not found</div>
+        <div class="learn-picker-sub" id="learn-picker-sub">This code isn’t in your catalog yet.</div>
+        <div id="unknown-choices" class="unknown-actions">
+          <button class="unknown-choice" type="button" onclick="showAssignView()">Assign to existing product</button>
+          <button class="unknown-choice secondary" type="button" onclick="showAddNewView()">Add as new product</button>
+          <button class="unknown-choice ghost" type="button" onclick="cancelScanAgain()">Cancel · scan again</button>
+        </div>
+        <div id="learn-assign-wrap" style="display:none">
+          <input id="learn-search" class="scan-input" type="text" autocomplete="off" placeholder="Search flavour, brand, or series..." />
+          <div id="learn-results" class="learn-results"></div>
+          <button class="btn-mini-outline" type="button" onclick="cancelLearn()" style="margin-top: 8px;">Cancel</button>
+        </div>
+        <div id="learn-new-wrap" style="display:none">
+          <div class="learn-new-note">New product “<span id="learn-new-name"></span>” — no brand, no price, no photo. It waits in Review until you approve it; it can’t be counted or ordered before that.</div>
+          <button class="unknown-choice" type="button" onclick="confirmAddNewProduct()">Add as new product</button>
+          <button class="unknown-choice ghost" type="button" onclick="showUnknownSheet(pendingLearnCode)" style="margin-top: 8px;">Back</button>
+        </div>
+      </div>
+
+      <div id="pending-review" class="pending-review" style="display:none">
+        <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span></div>
+        <div class="pending-review-sub">Not counted and not in Wholesale until you approve them. Tap the name to rename.</div>
+        <div id="pending-list"></div>
       </div>
 
       <div class="brand-pills-row" id="count-brand-pills"></div>
@@ -2096,6 +2251,53 @@
     ];
 
     // =========================================================
+    // 1b. SCANNED-NEW PRODUCTS (PENDING APPROVAL)
+    // =========================================================
+    // A barcode that matches nothing can be added as a NEW product. It lives
+    // here — NOT in the 611 — until Reddy approves it in Review. Pending items
+    // are never countable and never appear in Wholesale. Approved items join
+    // CATALOG at boot under "Scanned products / Unassigned" with no brand,
+    // no price and no photo (nothing is invented for them).
+    const PENDING_KEY = 'puffbuddy_scanned_pending_v1';
+    const APPROVED_KEY = 'puffbuddy_scanned_approved_v1';
+    function loadJsonKey(key) {
+      try { return JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (e) { return []; }
+    }
+    let scannedPending = loadJsonKey(PENDING_KEY);
+    let scannedApproved = loadJsonKey(APPROVED_KEY);
+    function saveScannedStores() {
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify(scannedPending)); } catch (e) {}
+      try { localStorage.setItem(APPROVED_KEY, JSON.stringify(scannedApproved)); } catch (e) {}
+    }
+    function scannedItemShape(rec) {
+      return { id: rec.id, barcode: rec.code, sku: null, name: rec.name, posQty: null, img: '',
+        hand: 0, order: 0,
+        stock: { aws: null, xpress: null, fs: null, ludicrous: null },
+        ref: { aws: null, xpress: null, fs: null, ludicrous: null },
+        prices: { aws: null, xpress: null, fs: null, ludicrous: null } };
+    }
+    function mergeApprovedScanned() {
+      if (!scannedApproved.length) return;
+      let brand = CATALOG.find(b => b.brandId === 'scanned');
+      if (!brand) {
+        brand = { brandId: 'scanned', brandName: 'Scanned products',
+          series: [{ seriesId: 'scanned-unassigned', seriesName: 'Unassigned', items: [] }] };
+        CATALOG.push(brand);
+      }
+      const series = brand.series[0];
+      for (const rec of scannedApproved) {
+        if (!series.items.some(it => it.id === rec.id)) series.items.push(scannedItemShape(rec));
+      }
+    }
+    function findPendingByCode(rawCode) {
+      const target = normalizeCode(rawCode);
+      if (!target) return null;
+      return scannedPending.find(r => normalizeCode(r.code) === target)
+        || scannedPending.find(r => learnMap[target] === r.id) || null;
+    }
+    mergeApprovedScanned();
+
+    // =========================================================
     // 2. PERSISTENT STATE (LOCALSTORAGE)
     // =========================================================
     const STORAGE_KEY = 'puffbuddy_unified_scanner_v2';
@@ -2210,44 +2412,235 @@
     let pendingLearnCode = null;
     let lastScannedCode = null;
 
-    function handleBarcodeScan(rawCode) {
+    // --- Scan confirmation: beep + green flash + vibration (where supported).
+    // Fires on every successful DECODE (known and unknown codes alike) — the
+    // trigger is the decode, not a catalog match. iOS Safari has no Vibration
+    // API, so on Reddy's iPhone the confirmation is beep + flash only.
+    let scanAudioCtx = null;
+    let scanDecoded = false;
+    let scanHintTimer = null;
+    function ensureScanAudio() {
+      try {
+        if (!scanAudioCtx) scanAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (scanAudioCtx.state === 'suspended') scanAudioCtx.resume();
+      } catch (e) { scanAudioCtx = null; }
+    }
+    function playScanBeep() {
+      try {
+        if (!scanAudioCtx) return false;
+        if (scanAudioCtx.state === 'suspended') scanAudioCtx.resume();
+        const t = scanAudioCtx.currentTime;
+        const osc = scanAudioCtx.createOscillator();
+        const gain = scanAudioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.2, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        osc.connect(gain); gain.connect(scanAudioCtx.destination);
+        osc.start(t); osc.stop(t + 0.15);
+        window.__scanBeepCount = (window.__scanBeepCount || 0) + 1;
+        return true;
+      } catch (e) { return false; }
+    }
+    function clearScanHint() {
+      if (scanHintTimer) { clearTimeout(scanHintTimer); scanHintTimer = null; }
+      const h = document.getElementById('scan-hint');
+      if (h) h.style.display = 'none';
+    }
+    function scanFeedback(code) {
+      scanDecoded = true;
+      clearScanHint();
+      playScanBeep();
+      try {
+        if (navigator.vibrate) { navigator.vibrate(100); window.__scanVibrateAttempted = true; }
+        else { window.__scanVibrateAttempted = false; }
+      } catch (e) { window.__scanVibrateAttempted = false; }
+      const statusEl = document.getElementById('scan-status');
+      if (statusEl) { statusEl.textContent = `Scanned: ${code}`; statusEl.style.color = 'var(--green-text)'; }
+      const videoEl = document.getElementById('scan-video');
+      if (videoEl && videoEl.style.display !== 'none') {
+        videoEl.classList.add('scanned');
+        setTimeout(() => videoEl.classList.remove('scanned'), 600);
+      }
+    }
+
+    function escHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function handleBarcodeScan(rawCode, fromCamera) {
       const cleaned = String(rawCode || '').trim();
       const statusEl = document.getElementById('scan-status');
       if (!cleaned) return;
 
       const match = findCatalogItemByCode(cleaned);
-      if (!match) {
-        pendingLearnCode = cleaned;
-        statusEl.textContent = `No item matched "${cleaned}" — pick the flavour below to learn it once`;
-        statusEl.style.color = 'var(--red-text)';
-        showLearnPicker(cleaned);
+      // Manual / HID scans beep too — but only for code-like input (digits).
+      // Typed flavour names don't beep. Camera scans already beeped in the
+      // decode loop, so fromCamera skips it here (no double beep).
+      const viaLearn = !!learnMap[normalizeCode(cleaned)];
+      if (!fromCamera && /^[0-9][0-9\- ]*$/.test(cleaned) && (viaLearn || !match)) scanFeedback(cleaned);
+
+      if (match) {
+        hideLearnPicker();
+        lastScannedCode = learnMap[normalizeCode(cleaned)] === match.item.id ? cleaned : null;
+        statusEl.textContent = `Matched: ${match.brand.brandName} · ${match.item.name}`;
+        statusEl.style.color = 'var(--green-text)';
+
+        state.selectedBrandId = match.brand.brandId;
+        state.scannedItemId = match.item.id;
+        state.expandedItemId = match.item.id;
+        saveState();
+        renderCountScreen();
         return;
       }
 
-      hideLearnPicker();
-      lastScannedCode = learnMap[normalizeCode(cleaned)] === match.item.id ? cleaned : null;
-      statusEl.textContent = `Matched: ${match.brand.brandName} · ${match.item.name}`;
-      statusEl.style.color = 'var(--green-text)';
+      // Code learned to a product that is still awaiting approval: open Review.
+      const pending = findPendingByCode(cleaned);
+      if (pending) {
+        hideLearnPicker();
+        statusEl.textContent = `Scanned: ${cleaned} — awaiting your approval in Review`;
+        statusEl.style.color = 'var(--green-text)';
+        openPendingReview(pending.id);
+        return;
+      }
 
-      state.selectedBrandId = match.brand.brandId;
-      state.scannedItemId = match.item.id;
-      state.expandedItemId = match.item.id;
-      saveState();
-      renderCountScreen();
+      pendingLearnCode = cleaned;
+      statusEl.textContent = `Scanned: ${cleaned} — not in catalog`;
+      statusEl.style.color = 'var(--red-text)';
+      showUnknownSheet(cleaned);
+    }
+
+    function showUnknownSheet(code) {
+      if (!code) return;
+      pendingLearnCode = code;
+      document.getElementById('learn-picker-title').textContent = `Barcode ${code} not found`;
+      document.getElementById('learn-picker-sub').textContent = 'This code isn’t in your catalog yet.';
+      document.getElementById('unknown-choices').style.display = 'flex';
+      document.getElementById('learn-assign-wrap').style.display = 'none';
+      document.getElementById('learn-new-wrap').style.display = 'none';
+      document.getElementById('learn-picker').style.display = 'block';
+    }
+
+    function showAssignView() {
+      document.getElementById('unknown-choices').style.display = 'none';
+      document.getElementById('learn-new-wrap').style.display = 'none';
+      document.getElementById('learn-assign-wrap').style.display = 'block';
+      document.getElementById('learn-search').value = '';
+      renderLearnResults('');
+      document.getElementById('learn-search').focus();
+    }
+
+    function showAddNewView() {
+      document.getElementById('unknown-choices').style.display = 'none';
+      document.getElementById('learn-assign-wrap').style.display = 'none';
+      document.getElementById('learn-new-name').textContent = `Scanned product ${pendingLearnCode}`;
+      document.getElementById('learn-new-wrap').style.display = 'block';
+    }
+
+    function cancelScanAgain() {
+      hideLearnPicker();
+      const statusEl = document.getElementById('scan-status');
+      statusEl.textContent = 'USB scanner & camera ready — scan or type a code';
+      statusEl.style.color = '';
+      startCameraScan();
+    }
+
+    function confirmAddNewProduct() {
+      if (!pendingLearnCode) return;
+      const code = pendingLearnCode;
+      const rec = { id: 'scan-' + Date.now().toString(36), code, name: 'Scanned product ' + code,
+        createdAt: Date.now(), pendingApproval: true };
+      scannedPending.push(rec);
+      saveScannedStores();
+      learnMap[normalizeCode(code)] = rec.id;
+      try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
+      hideLearnPicker();
+      const statusEl = document.getElementById('scan-status');
+      statusEl.textContent = 'Added as new product — awaiting your approval in Review';
+      statusEl.style.color = 'var(--green-text)';
+      openPendingReview(rec.id);
     }
 
     function showLearnPicker(code) {
-      document.getElementById('learn-picker-title').textContent = `Unknown code "${code}" — pick the flavour once to learn it`;
-      document.getElementById('learn-search').value = '';
-      renderLearnResults('');
-      document.getElementById('learn-picker').style.display = 'block';
-      document.getElementById('learn-search').focus();
+      showUnknownSheet(code);
     }
 
     function hideLearnPicker() {
       pendingLearnCode = null;
       const p = document.getElementById('learn-picker');
       if (p) p.style.display = 'none';
+      const c = document.getElementById('unknown-choices'); if (c) c.style.display = 'none';
+      const a = document.getElementById('learn-assign-wrap'); if (a) a.style.display = 'none';
+      const n = document.getElementById('learn-new-wrap'); if (n) n.style.display = 'none';
+    }
+
+    // --- Review: scanned-new products awaiting approval (pendingApproval).
+    // They are NOT in CATALOG, so they can't be counted or ordered and never
+    // appear in Wholesale. Approve moves one into CATALOG (Scanned products /
+    // Unassigned, no price/photo); Remove drops it and un-learns its code.
+    let pendingHighlightId = null;
+    let pendingHighlightTimer = null;
+    function renderPendingReview() {
+      const wrap = document.getElementById('pending-review');
+      if (!wrap) return;
+      const list = document.getElementById('pending-list');
+      if (!scannedPending.length) { wrap.style.display = 'none'; list.innerHTML = ''; return; }
+      wrap.style.display = 'block';
+      document.getElementById('pending-count').textContent = `(${scannedPending.length})`;
+      list.innerHTML = scannedPending.map(r => `
+        <div class="pending-row ${pendingHighlightId === r.id ? 'flash' : ''}" id="pending-row-${r.id}">
+          <div class="flavor-thumb"><span class="no-photo">No photo</span></div>
+          <div class="pending-main">
+            <input class="pending-name-input" type="text" value="${escHtml(r.name)}" onchange="renamePendingItem('${r.id}', this.value)" />
+            <div class="pending-code">Barcode ${escHtml(r.code)} · Scanned ${new Date(r.createdAt).toLocaleDateString()}</div>
+          </div>
+          <div class="pending-actions">
+            <button type="button" class="btn-mini-blue" onclick="approvePendingItem('${r.id}')">Approve</button>
+            <button type="button" class="btn-mini-outline" onclick="removePendingItem('${r.id}')">Remove</button>
+          </div>
+        </div>`).join('');
+    }
+    function openPendingReview(id) {
+      pendingHighlightId = id;
+      if (pendingHighlightTimer) clearTimeout(pendingHighlightTimer);
+      renderCountScreen();
+      const row = document.getElementById('pending-row-' + id);
+      if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      pendingHighlightTimer = setTimeout(() => { pendingHighlightId = null; pendingHighlightTimer = null; renderPendingReview(); }, 2500);
+    }
+    function renamePendingItem(id, name) {
+      const rec = scannedPending.find(r => r.id === id);
+      if (!rec) return;
+      const n = String(name || '').trim();
+      if (!n) return;
+      rec.name = n;
+      saveScannedStores();
+      renderPendingReview();
+    }
+    function approvePendingItem(id) {
+      const i = scannedPending.findIndex(r => r.id === id);
+      if (i < 0) return;
+      const rec = scannedPending.splice(i, 1)[0];
+      rec.pendingApproval = false;
+      rec.approvedAt = Date.now();
+      scannedApproved.push(rec);
+      saveScannedStores();
+      mergeApprovedScanned();
+      state.selectedBrandId = 'scanned';
+      state.scannedItemId = rec.id;
+      state.expandedItemId = rec.id;
+      saveState();
+      renderCountScreen();
+      const statusEl = document.getElementById('scan-status');
+      statusEl.textContent = `Approved: ${rec.name} — now countable under Scanned products`;
+      statusEl.style.color = 'var(--green-text)';
+    }
+    function removePendingItem(id) {
+      scannedPending = scannedPending.filter(r => r.id !== id);
+      for (const k of Object.keys(learnMap)) if (learnMap[k] === id) delete learnMap[k];
+      try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
+      saveScannedStores();
+      renderCountScreen();
     }
 
     function cancelLearn() {
@@ -2334,6 +2727,8 @@
     function stopCameraScan() {
       const videoEl = document.getElementById('scan-video');
       const camBtn = document.getElementById('btn-camera-scan');
+      clearScanHint();
+      scanDecoded = false;
       if (scanRafId) cancelAnimationFrame(scanRafId);
       scanRafId = null;
       if (zxingTimer) { clearTimeout(zxingTimer); zxingTimer = null; }
@@ -2371,6 +2766,7 @@
       // Global listener for rapid USB / Bluetooth HID scanner keystrokes
       window.addEventListener('keydown', (e) => {
         if (state.activeTab !== 'count') return;
+        ensureScanAudio(); // best effort: unlocks the beep for HID scans
         const tag = document.activeElement && document.activeElement.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -2391,90 +2787,113 @@
       });
 
       camBtn.addEventListener('click', async () => {
+        ensureScanAudio(); // user gesture: unlocks the beep on iOS
         if (cameraStream) {
           stopCameraScan();
           return;
         }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          statusEl.textContent = 'Camera unavailable in this browser — tap input to scan or type code.';
-          inputEl.focus();
-          return;
-        }
-        const useNativeDetector = ('BarcodeDetector' in window);
-        const useZxingFallback = !useNativeDetector && typeof window.ZXing !== 'undefined' && typeof window.ZXing.BrowserMultiFormatReader === 'function';
-        if (!useNativeDetector && !useZxingFallback) {
-          statusEl.textContent = 'Camera barcode scan unavailable here — tap input to scan or type code.';
-          inputEl.focus();
-          return;
-        }
-        try {
-          cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false
-          });
-          videoEl.srcObject = cameraStream;
-          videoEl.style.display = 'block';
-          await videoEl.play();
-          camBtn.textContent = 'Stop Camera';
-          camBtn.classList.add('active');
-          statusEl.textContent = useNativeDetector ? 'Scanning… point the camera at a barcode' : 'Scanning… (on-device decoder) point the camera at a barcode';
-
-          if (useNativeDetector) {
-            const detector = new BarcodeDetector({
-              formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39']
-            });
-
-            const tick = async () => {
-              if (!cameraStream) return;
-              try {
-                const codes = await detector.detect(videoEl);
-                if (codes.length > 0 && codes[0].rawValue) {
-                  const detected = codes[0].rawValue;
-                  inputEl.value = detected;
-                  stopCameraScan();
-                  handleBarcodeScan(detected);
-                  return;
-                }
-              } catch (_) {}
-              scanRafId = requestAnimationFrame(tick);
-            };
-            scanRafId = requestAnimationFrame(tick);
-          } else {
-            // ZXing fallback (iOS Safari/Chrome have no BarcodeDetector).
-            // NOTE: do NOT use decodeFromVideoElementContinuously here. It waits
-            // for a 'playing' event that never fires again because the page
-            // already played the video above, so its loop silently never starts
-            // (verified in headless: video playing, status set, zero decodes).
-            // Instead drive decodeOnce() ourselves, like the native tick loop.
-            const hints = new Map();
-            hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
-              ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
-              ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.EAN_13,
-              ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39
-            ]);
-            zxingReader = new ZXing.BrowserMultiFormatReader(hints, 500);
-            const zxingTick = async () => {
-              if (!cameraStream) return;
-              try {
-                const result = await zxingReader.decodeOnce(videoEl, false, false);
-                if (result) {
-                  const detected = result.getText();
-                  inputEl.value = detected;
-                  stopCameraScan();
-                  handleBarcodeScan(detected);
-                  return;
-                }
-              } catch (_) {
-                // No barcode in this frame yet — try the next one.
-              }
-              zxingTimer = setTimeout(zxingTick, 400);
-            };
-            zxingTick();
-          }
-        } catch (err) {
-          statusEl.textContent = `Camera unavailable (${err.message}).`;
-        }
+        startCameraScan();
       });
+    }
+
+    // Camera start is a top-level function so "Cancel · scan again" can
+    // restart scanning after an unknown-code sheet.
+    async function startCameraScan() {
+      const inputEl = document.getElementById('barcode-input');
+      const camBtn = document.getElementById('btn-camera-scan');
+      const videoEl = document.getElementById('scan-video');
+      const statusEl = document.getElementById('scan-status');
+      if (cameraStream) return;
+      ensureScanAudio();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = 'Camera unavailable in this browser — tap input to scan or type code.';
+        inputEl.focus();
+        return;
+      }
+      const useNativeDetector = ('BarcodeDetector' in window);
+      const useZxingFallback = !useNativeDetector && typeof window.ZXing !== 'undefined' && typeof window.ZXing.BrowserMultiFormatReader === 'function';
+      if (!useNativeDetector && !useZxingFallback) {
+        statusEl.textContent = 'Camera barcode scan unavailable here — tap input to scan or type code.';
+        inputEl.focus();
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        videoEl.srcObject = cameraStream;
+        videoEl.style.display = 'block';
+        await videoEl.play();
+        camBtn.textContent = 'Stop Camera';
+        camBtn.classList.add('active');
+        scanDecoded = false;
+        statusEl.textContent = useNativeDetector ? 'Scanning… point the camera at a barcode' : 'Scanning… (on-device decoder) point the camera at a barcode';
+        statusEl.style.color = '';
+        // Still-trying hint: if nothing decodes in ~5 s, say so.
+        clearScanHint();
+        scanHintTimer = setTimeout(() => {
+          if (cameraStream && !scanDecoded) {
+            const h = document.getElementById('scan-hint');
+            if (h) h.style.display = 'block';
+          }
+        }, 5000);
+
+        if (useNativeDetector) {
+          const detector = new BarcodeDetector({
+            formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39']
+          });
+
+          const tick = async () => {
+            if (!cameraStream || scanDecoded) return;
+            try {
+              const codes = await detector.detect(videoEl);
+              if (codes.length > 0 && codes[0].rawValue) {
+                const detected = codes[0].rawValue;
+                inputEl.value = detected;
+                scanFeedback(detected);
+                setTimeout(() => { stopCameraScan(); handleBarcodeScan(detected, true); }, 400);
+                return;
+              }
+            } catch (_) {}
+            scanRafId = requestAnimationFrame(tick);
+          };
+          scanRafId = requestAnimationFrame(tick);
+        } else {
+          // ZXing fallback (iOS Safari/Chrome have no BarcodeDetector).
+          // NOTE: do NOT use decodeFromVideoElementContinuously here. It waits
+          // for a 'playing' event that never fires again because the page
+          // already played the video above, so its loop silently never starts
+          // (verified in headless: video playing, status set, zero decodes).
+          // Instead drive decodeOnce() ourselves, like the native tick loop.
+          const hints = new Map();
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+            ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
+            ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39
+          ]);
+          zxingReader = new ZXing.BrowserMultiFormatReader(hints, 500);
+          const zxingTick = async () => {
+            if (!cameraStream || scanDecoded) return;
+            try {
+              const result = await zxingReader.decodeOnce(videoEl, false, false);
+              if (result) {
+                const detected = result.getText();
+                inputEl.value = detected;
+                scanFeedback(detected);
+                setTimeout(() => { stopCameraScan(); handleBarcodeScan(detected, true); }, 400);
+                return;
+              }
+            } catch (_) {
+              // No barcode in this frame yet — try the next one.
+            }
+            zxingTimer = setTimeout(zxingTick, 400);
+          };
+          zxingTick();
+        }
+      } catch (err) {
+        statusEl.textContent = `Camera unavailable (${err.message}).`;
+      }
     }
 
     // =========================================================
@@ -2550,6 +2969,7 @@
 
     function renderCountScreen() {
       renderScanResultCard();
+      renderPendingReview();
 
       const pillsEl = document.getElementById('count-brand-pills');
       pillsEl.innerHTML = CATALOG.map(b => `
