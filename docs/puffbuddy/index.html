@@ -458,6 +458,18 @@
     }
     .btn-scan-next:active { opacity: 0.85; }
 
+    /* Edit sheet for scanned products (name / brand / series / price / photo). */
+    .scan-tile-head-btns { display: flex; gap: 6px; align-items: flex-start; }
+    .scan-name-editable { cursor: pointer; }
+    .edit-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-top: 10px; }
+    .edit-label .scan-input { margin-top: 4px; }
+    .edit-barcode { font-size: 12px; font-weight: 700; color: var(--text-secondary); margin: 2px 0 4px; }
+    .edit-photo-preview { margin-top: 6px; }
+    .edit-photo-preview .flavor-thumb { width: 72px; height: 72px; }
+    .edit-photo-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .edit-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .edit-photo-error { font-size: 12px; font-weight: 700; color: var(--red-text); margin-top: 6px; display: none; }
+
     .scan-card-header {
       display: flex;
       align-items: flex-start;
@@ -1349,7 +1361,7 @@
 
       <div id="pending-review" class="pending-review" style="display:none">
         <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span></div>
-        <div class="pending-review-sub">Not counted and not in Wholesale until you approve them. Tap the name to rename.</div>
+        <div class="pending-review-sub">Not counted and not in Wholesale until you approve them. Tap the name to rename, or Edit for brand, series, price, and photo.</div>
         <div id="pending-list"></div>
       </div>
 
@@ -1362,12 +1374,15 @@
         <div class="flavor-card-top">
           <div id="scan-res-thumb"></div>
           <div class="flavor-info">
-            <div class="scan-card-title" id="scan-res-name">Item Name</div>
+            <div class="scan-card-title" id="scan-res-name" title="Tap to edit">Item Name</div>
             <div class="scan-card-sub" id="scan-res-meta">Brand · Series</div>
             <div class="scan-card-sub" id="scan-res-price">Best: $0.00</div>
             <div class="scan-card-sub" id="scan-res-pos-line">POS — · Variance — · POS not connected</div>
           </div>
-          <button class="btn-dismiss-scan" type="button" onclick="dismissScanCard()">Done</button>
+          <div class="scan-tile-head-btns">
+            <button class="btn-mini-outline" id="scan-res-edit" type="button" onclick="openEditSheetFromTile()">Edit</button>
+            <button class="btn-dismiss-scan" type="button" onclick="dismissScanCard()">Done</button>
+          </div>
         </div>
         <div class="dual-stepper-grid" style="margin-top: 0; padding-top: 8px;">
           <div class="stepper-box-wrap">
@@ -1391,6 +1406,51 @@
         <div class="found-tile-actions">
           <button type="button" class="btn-scan-next" onclick="scanNextFromTile()">Scan next</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Edit sheet for scanned products (name / brand / series / price / photo).
+         Barcode is shown read-only: it is the product's identity. -->
+    <div id="edit-sheet" class="learn-picker" style="display:none">
+      <div class="learn-picker-title">Edit product</div>
+      <div class="edit-barcode" id="edit-barcode-line">Barcode — · read-only</div>
+      <label class="edit-label">Name
+        <input id="edit-name" class="scan-input" type="text" autocomplete="off" />
+      </label>
+      <label class="edit-label">Brand
+        <select id="edit-brand" class="scan-input" onchange="syncEditBrandCustom()">
+          <option value="foger">Foger</option>
+          <option value="geek-bar">Geek Bar</option>
+          <option value="fifty-bar">Fifty Bar</option>
+          <option value="lost-mary">Lost Mary</option>
+          <option value="scanned">Scanned products</option>
+          <option value="__custom">Other…</option>
+        </select>
+      </label>
+      <label class="edit-label" id="edit-brand-custom-wrap" style="display:none">Custom brand
+        <input id="edit-brand-custom" class="scan-input" type="text" autocomplete="off" placeholder="Brand name" />
+      </label>
+      <label class="edit-label">Series / line
+        <input id="edit-series" class="scan-input" type="text" autocomplete="off" list="edit-series-list" placeholder="e.g. Switch Pro Kit" />
+        <datalist id="edit-series-list"></datalist>
+      </label>
+      <label class="edit-label">Price per box ($)
+        <input id="edit-price" class="scan-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional" />
+      </label>
+      <div class="edit-label">Photo
+        <div id="edit-photo-preview" class="edit-photo-preview"></div>
+        <div class="edit-photo-btns">
+          <button type="button" class="btn-mini-blue" onclick="document.getElementById('edit-photo-camera').click()">Take photo</button>
+          <button type="button" class="btn-mini-outline" onclick="document.getElementById('edit-photo-library').click()">Choose from library</button>
+          <button type="button" class="btn-mini-outline" id="edit-photo-remove" onclick="removeEditPhoto()">Remove photo</button>
+        </div>
+        <input type="file" id="edit-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+        <input type="file" id="edit-photo-library" accept="image/*" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+        <div class="edit-photo-error" id="edit-photo-error"></div>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="unknown-choice" onclick="saveEditSheet()">Save</button>
+        <button type="button" class="unknown-choice ghost" onclick="closeEditSheet()">Cancel</button>
       </div>
     </div>
 
@@ -2325,27 +2385,65 @@
     let scannedPending = loadJsonKey(PENDING_KEY);
     let scannedApproved = loadJsonKey(APPROVED_KEY);
     function saveScannedStores() {
-      try { localStorage.setItem(PENDING_KEY, JSON.stringify(scannedPending)); } catch (e) {}
-      try { localStorage.setItem(APPROVED_KEY, JSON.stringify(scannedApproved)); } catch (e) {}
+      try {
+        localStorage.setItem(PENDING_KEY, JSON.stringify(scannedPending));
+        localStorage.setItem(APPROVED_KEY, JSON.stringify(scannedApproved));
+        return true;
+      } catch (e) { return false; } // e.g. storage full (large photo) — caller warns
     }
     function scannedItemShape(rec) {
-      return { id: rec.id, barcode: rec.code, sku: null, name: rec.name, posQty: null, img: '',
+      return { id: rec.id, barcode: rec.code, sku: null, name: rec.name, posQty: null,
+        img: rec.img || '', userPrice: (typeof rec.price === 'number' && rec.price > 0) ? rec.price : null,
         hand: 0, order: 0,
         stock: { aws: null, xpress: null, fs: null, ludicrous: null },
         ref: { aws: null, xpress: null, fs: null, ludicrous: null },
         prices: { aws: null, xpress: null, fs: null, ludicrous: null } };
     }
-    function mergeApprovedScanned() {
-      if (!scannedApproved.length) return;
-      let brand = CATALOG.find(b => b.brandId === 'scanned');
-      if (!brand) {
-        brand = { brandId: 'scanned', brandName: 'Scanned products',
-          series: [{ seriesId: 'scanned-unassigned', seriesName: 'Unassigned', items: [] }] };
-        CATALOG.push(brand);
+    function slugify(s) {
+      return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
+    }
+
+    // Re-file every approved scanned product into its brand/series group.
+    // Called at boot and after any approve/edit: strips previously merged
+    // scanned items (ids start with 'scan-') from every brand, drops the
+    // now-empty Scanned brand / scan-created series, then re-inserts each
+    // approved record under its own brand + series. A series name that
+    // matches an existing series in that brand files under that series;
+    // otherwise a new series is created. Counts live in state.counts keyed
+    // by item id, so moving groups never loses counts.
+    function rebuildScannedCatalog() {
+      for (const b of CATALOG) {
+        for (const s of b.series) s.items = s.items.filter(it => !String(it.id).startsWith('scan-'));
       }
-      const series = brand.series[0];
+      for (let i = CATALOG.length - 1; i >= 0; i--) {
+        const b = CATALOG[i];
+        b.series = b.series.filter(s => !(String(s.seriesId).startsWith('scan-series-') && !s.items.length));
+        if (b.brandId === 'scanned' && b.series.every(s => !s.items.length)) CATALOG.splice(i, 1);
+      }
       for (const rec of scannedApproved) {
-        if (!series.items.some(it => it.id === rec.id)) series.items.push(scannedItemShape(rec));
+        const item = scannedItemShape(rec);
+        const wantBrandId = rec.brandId || 'scanned';
+        let brand = CATALOG.find(b => b.brandId === wantBrandId);
+        if (!brand) {
+          brand = { brandId: wantBrandId, brandName: rec.brandName || brandDisplayName(wantBrandId), series: [] };
+          CATALOG.push(brand);
+        }
+        const wantSeries = (rec.seriesName || '').trim();
+        let series = null;
+        if (wantSeries && wantSeries.toLowerCase() !== 'unassigned') {
+          series = brand.series.find(s => s.seriesName.toLowerCase() === wantSeries.toLowerCase());
+          if (!series) {
+            series = { seriesId: 'scan-series-' + slugify(brand.brandId + '-' + wantSeries), seriesName: wantSeries, items: [] };
+            brand.series.push(series);
+          }
+        } else {
+          series = brand.series.find(s => s.seriesName.toLowerCase() === 'unassigned');
+          if (!series) {
+            series = { seriesId: brand.brandId === 'scanned' ? 'scanned-unassigned' : 'scan-series-' + slugify(brand.brandId + '-unassigned'), seriesName: 'Unassigned', items: [] };
+            brand.series.push(series);
+          }
+        }
+        if (!series.items.some(it => it.id === rec.id)) series.items.push(item);
       }
     }
     function findPendingByCode(rawCode) {
@@ -2354,7 +2452,7 @@
       return scannedPending.find(r => normalizeCode(r.code) === target)
         || scannedPending.find(r => learnMap[target] === r.id) || null;
     }
-    mergeApprovedScanned();
+    rebuildScannedCatalog();
 
     // =========================================================
     // 2. PERSISTENT STATE (LOCALSTORAGE)
@@ -2530,7 +2628,10 @@
     let learnMap = {};
     try { learnMap = JSON.parse(localStorage.getItem(LEARN_KEY) || '{}') || {}; } catch (e) { learnMap = {}; }
     let pendingLearnCode = null;
-    let lastScannedCode = null;
+    // Raw code as scanned, per item id — so the tile shows the code exactly
+    // as it came off the product (e.g. a leading zero), not the normalized
+    // learn-map key. In-memory only; the learn-map key is the fallback.
+    let scannedCodeByItem = {};
 
     // --- Scan confirmation: beep + green flash + vibration (where supported).
     // Fires on every successful DECODE (known and unknown codes alike) — the
@@ -2602,7 +2703,7 @@
 
       if (match) {
         hideLearnPicker();
-        lastScannedCode = learnMap[normalizeCode(cleaned)] === match.item.id ? cleaned : null;
+        scannedCodeByItem[match.item.id] = cleaned;
         statusEl.textContent = `Matched: ${match.brand.brandName} · ${match.item.name}`;
         statusEl.style.color = 'var(--green-text)';
 
@@ -2669,7 +2770,8 @@
       if (!pendingLearnCode) return;
       const code = pendingLearnCode;
       const rec = { id: 'scan-' + Date.now().toString(36), code, name: 'Scanned product ' + code,
-        createdAt: Date.now(), pendingApproval: true };
+        createdAt: Date.now(), pendingApproval: true,
+        brandId: 'scanned', brandName: 'Scanned products', seriesName: 'Unassigned', price: null, img: '' };
       scannedPending.push(rec);
       saveScannedStores();
       learnMap[normalizeCode(code)] = rec.id;
@@ -2700,6 +2802,13 @@
     // Unassigned, no price/photo); Remove drops it and un-learns its code.
     let pendingHighlightId = null;
     let pendingHighlightTimer = null;
+    function pendingMetaLine(r) {
+      const bits = [];
+      if (r.brandId && r.brandId !== 'scanned') bits.push(brandDisplayName(r.brandId));
+      if (r.seriesName && r.seriesName !== 'Unassigned') bits.push(r.seriesName);
+      if (typeof r.price === 'number' && r.price > 0) bits.push('Price: $' + r.price.toFixed(2) + ' / box');
+      return bits.length ? ' · ' + escHtml(bits.join(' · ')) : '';
+    }
     function renderPendingReview() {
       const wrap = document.getElementById('pending-review');
       if (!wrap) return;
@@ -2709,12 +2818,13 @@
       document.getElementById('pending-count').textContent = `(${scannedPending.length})`;
       list.innerHTML = scannedPending.map(r => `
         <div class="pending-row ${pendingHighlightId === r.id ? 'flash' : ''}" id="pending-row-${r.id}">
-          <div class="flavor-thumb"><span class="no-photo">No photo</span></div>
+          ${r.img ? `<div class="flavor-thumb"><span class="no-photo">No photo</span><img src="${escHtml(r.img)}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div class="flavor-thumb"><span class="no-photo">No photo</span></div>`}
           <div class="pending-main">
             <input class="pending-name-input" type="text" value="${escHtml(r.name)}" onchange="renamePendingItem('${r.id}', this.value)" />
-            <div class="pending-code">Barcode ${escHtml(r.code)} · Scanned ${new Date(r.createdAt).toLocaleDateString()}</div>
+            <div class="pending-code">Barcode ${escHtml(r.code)} · Scanned ${new Date(r.createdAt).toLocaleDateString()}${pendingMetaLine(r)}</div>
           </div>
           <div class="pending-actions">
+            <button type="button" class="btn-mini-outline" onclick="openEditSheet('${r.id}')">Edit</button>
             <button type="button" class="btn-mini-blue" onclick="approvePendingItem('${r.id}')">Approve</button>
             <button type="button" class="btn-mini-outline" onclick="removePendingItem('${r.id}')">Remove</button>
           </div>
@@ -2745,8 +2855,8 @@
       rec.approvedAt = Date.now();
       scannedApproved.push(rec);
       saveScannedStores();
-      mergeApprovedScanned();
-      state.selectedBrandId = 'scanned';
+      rebuildScannedCatalog();
+      state.selectedBrandId = (rec.brandId && CATALOG.some(b => b.brandId === rec.brandId)) ? rec.brandId : 'scanned';
       state.scannedItemId = rec.id;
       state.expandedItemId = rec.id;
       saveState();
@@ -2760,6 +2870,168 @@
       for (const k of Object.keys(learnMap)) if (learnMap[k] === id) delete learnMap[k];
       try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
       saveScannedStores();
+      renderCountScreen();
+    }
+
+    // --- Edit sheet for scanned products ---------------------------------
+    // Scanned products only: the 611 catalog products are not editable on
+    // this page. Edits persist to the same localStorage stores and re-file
+    // an approved product into its brand/series group.
+    function findScannedRec(id) {
+      return scannedPending.find(r => r.id === id) || scannedApproved.find(r => r.id === id) || null;
+    }
+    function brandDisplayName(brandId) {
+      const known = { 'foger': 'Foger', 'geek-bar': 'Geek Bar', 'fifty-bar': 'Fifty Bar', 'lost-mary': 'Lost Mary', 'scanned': 'Scanned products' };
+      if (known[brandId]) return known[brandId];
+      const b = CATALOG.find(x => x.brandId === brandId);
+      return b ? b.brandName : String(brandId || '');
+    }
+    let editTargetId = null;
+    let editPhotoDataUrl = null;
+    let editPhotoRemoved = false;
+    function openEditSheet(itemId) {
+      const rec = findScannedRec(itemId);
+      if (!rec) return; // catalog products are not editable here
+      editTargetId = itemId;
+      editPhotoDataUrl = rec.img || null;
+      editPhotoRemoved = false;
+      document.getElementById('edit-barcode-line').textContent = 'Barcode ' + rec.code + ' · read-only';
+      document.getElementById('edit-name').value = rec.name || '';
+      const knownBrands = ['foger', 'geek-bar', 'fifty-bar', 'lost-mary', 'scanned'];
+      const brandSel = document.getElementById('edit-brand');
+      if (rec.brandId && knownBrands.includes(rec.brandId)) {
+        brandSel.value = rec.brandId;
+        document.getElementById('edit-brand-custom').value = '';
+      } else if (rec.brandId) {
+        brandSel.value = '__custom';
+        document.getElementById('edit-brand-custom').value = rec.brandName || '';
+      } else {
+        brandSel.value = 'scanned';
+        document.getElementById('edit-brand-custom').value = '';
+      }
+      syncEditBrandCustom();
+      document.getElementById('edit-series').value = (rec.seriesName && rec.seriesName !== 'Unassigned') ? rec.seriesName : '';
+      document.getElementById('edit-price').value = (typeof rec.price === 'number' && rec.price > 0) ? rec.price : '';
+      renderEditPhotoPreview();
+      document.getElementById('edit-photo-error').style.display = 'none';
+      refreshEditSeriesSuggestions();
+      document.getElementById('edit-sheet').style.display = 'block';
+      document.getElementById('edit-sheet').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function openEditSheetFromTile() {
+      if (state.scannedItemId) openEditSheet(state.scannedItemId);
+    }
+    function closeEditSheet() {
+      editTargetId = null;
+      document.getElementById('edit-sheet').style.display = 'none';
+    }
+    function syncEditBrandCustom() {
+      const isCustom = document.getElementById('edit-brand').value === '__custom';
+      document.getElementById('edit-brand-custom-wrap').style.display = isCustom ? 'block' : 'none';
+      refreshEditSeriesSuggestions();
+    }
+    function editEffectiveBrandId() {
+      const v = document.getElementById('edit-brand').value;
+      if (v !== '__custom') return v;
+      const custom = document.getElementById('edit-brand-custom').value.trim();
+      return custom ? 'scan-brand-' + slugify(custom) : 'scanned';
+    }
+    function refreshEditSeriesSuggestions() {
+      const brandId = editEffectiveBrandId();
+      const names = new Set();
+      const brand = CATALOG.find(b => b.brandId === brandId);
+      if (brand) brand.series.forEach(s => { if (s.seriesName && s.seriesName !== 'Unassigned') names.add(s.seriesName); });
+      for (const r of [...scannedPending, ...scannedApproved]) {
+        const rid = r.brandId || 'scanned';
+        if (rid === brandId && r.seriesName && r.seriesName !== 'Unassigned') names.add(r.seriesName);
+      }
+      document.getElementById('edit-series-list').innerHTML =
+        [...names].sort().map(n => `<option value="${escHtml(n)}"></option>`).join('');
+    }
+    function renderEditPhotoPreview() {
+      const el = document.getElementById('edit-photo-preview');
+      el.innerHTML = editPhotoDataUrl
+        ? thumbHtml({ img: editPhotoDataUrl })
+        : '<div class="flavor-thumb"><span class="no-photo">No photo</span></div>';
+      document.getElementById('edit-photo-remove').style.display = editPhotoDataUrl ? '' : 'none';
+    }
+    function removeEditPhoto() {
+      editPhotoDataUrl = null;
+      editPhotoRemoved = true;
+      renderEditPhotoPreview();
+    }
+    function showEditPhotoError(msg) {
+      const el = document.getElementById('edit-photo-error');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+    // Photo: downscaled to max 512px JPEG (~40-90KB) before storing, so a
+    // phone photo never blows the ~5MB localStorage budget. Real camera
+    // capture cannot be verified headless; the file input carries
+    // capture="environment" for the rear camera on iPhone.
+    function handleEditPhotoFile(file) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const MAX = 512;
+          const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          URL.revokeObjectURL(url);
+          if (dataUrl.length > 400000) {
+            showEditPhotoError('Photo is still too large after shrinking — try a closer crop.');
+            return;
+          }
+          document.getElementById('edit-photo-error').style.display = 'none';
+          editPhotoDataUrl = dataUrl;
+          editPhotoRemoved = false;
+          renderEditPhotoPreview();
+        } catch (e) {
+          URL.revokeObjectURL(url);
+          showEditPhotoError('Could not read that photo.');
+        }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); showEditPhotoError('Could not read that photo.'); };
+      img.src = url;
+    }
+    function saveEditSheet() {
+      const rec = findScannedRec(editTargetId);
+      if (!rec) { closeEditSheet(); return; }
+      const name = document.getElementById('edit-name').value.trim();
+      if (!name) { document.getElementById('edit-name').focus(); return; }
+      rec.name = name;
+      const brandVal = document.getElementById('edit-brand').value;
+      if (brandVal === '__custom') {
+        const customName = document.getElementById('edit-brand-custom').value.trim();
+        if (customName) { rec.brandId = 'scan-brand-' + slugify(customName); rec.brandName = customName; }
+        else { rec.brandId = 'scanned'; rec.brandName = 'Scanned products'; }
+      } else {
+        rec.brandId = brandVal;
+        rec.brandName = brandDisplayName(brandVal);
+      }
+      const seriesVal = document.getElementById('edit-series').value.trim();
+      rec.seriesName = seriesVal || 'Unassigned';
+      const priceVal = parseFloat(document.getElementById('edit-price').value);
+      rec.price = (isFinite(priceVal) && priceVal > 0) ? Math.round(priceVal * 100) / 100 : null;
+      rec.img = editPhotoRemoved ? '' : (editPhotoDataUrl || '');
+      if (!saveScannedStores()) {
+        const statusEl = document.getElementById('scan-status');
+        statusEl.textContent = 'Couldn’t save — phone storage is full. Try removing the photo.';
+        statusEl.style.color = 'var(--red-text)';
+        return; // keep the sheet open so nothing is lost
+      }
+      if (scannedApproved.some(r => r.id === rec.id)) {
+        rebuildScannedCatalog();
+        state.selectedBrandId = rec.brandId;
+        saveState();
+      }
+      closeEditSheet();
       renderCountScreen();
     }
 
@@ -2808,16 +3080,24 @@
       const c = state.counts[item.id] || { hand: 0, order: 0, checked: false };
       const handQty = typeof c.hand === 'number' ? c.hand : 0;
       const orderQty = typeof c.order === 'number' ? c.order : 0;
-      const best = getBestPrice(item.prices);
 
       // Count-style tile: same 56x56 photo (contain, "No photo" when none),
       // full name, Brand . Series sublabel as the Count tiles.
       document.getElementById('scan-res-thumb').innerHTML = thumbHtml(item);
-      document.getElementById('scan-res-name').textContent = item.name;
-      document.getElementById('scan-res-meta').textContent = lastScannedCode
-        ? `${brand.brandName} · ${series.seriesName} · Code ${lastScannedCode}`
-        : `${brand.brandName} · ${series.seriesName}`;
-      document.getElementById('scan-res-price').textContent = best > 0 ? `Best: $${best.toFixed(2)}` : 'No price yet';
+      const nameEl = document.getElementById('scan-res-name');
+      nameEl.textContent = item.name;
+      const editable = !!findScannedRec(item.id);
+      nameEl.classList.toggle('scan-name-editable', editable);
+      nameEl.onclick = editable ? () => openEditSheet(item.id) : null;
+      document.getElementById('scan-res-edit').style.display = editable ? '' : 'none';
+      // Code belongs to THIS item (its own barcode, else a code learned to
+      // it) — never a stale "last scanned" global, which once showed
+      // another product's code on this tile.
+      const code = codeForItem(item);
+      const metaParts = [brand.brandName, series.seriesName];
+      if (code) metaParts.push('Code ' + code);
+      document.getElementById('scan-res-meta').textContent = metaParts.join(' · ');
+      document.getElementById('scan-res-price').textContent = displayPrice(item);
       // POS stock is UNKNOWN: no POS feed is connected (Clover is parked).
       // Never compute variance against 0 and never show Missing / Over POS.
       document.getElementById('scan-res-pos-line').textContent = 'POS — · Variance — · POS not connected';
@@ -3278,6 +3558,26 @@
       return vals.length ? Math.min(...vals) : 0;
     }
 
+    // Price shown on a tile: a supplier best price when one exists, else
+    // the price Reddy typed in for a scanned product, else "No price yet".
+    // The typed price never enters Wholesale math (no supplier behind it).
+    function displayPrice(item) {
+      const best = getBestPrice(item.prices || {});
+      if (best > 0) return `Best: $${best.toFixed(2)}`;
+      if (typeof item.userPrice === 'number' && item.userPrice > 0) return `Price: $${item.userPrice.toFixed(2)} / box`;
+      return 'No price yet';
+    }
+
+    // The barcode that belongs to THIS item: its own barcode field first
+    // (scanned products carry one), else the raw code as scanned for it,
+    // else a code learned to it.
+    function codeForItem(item) {
+      if (item.barcode) return item.barcode;
+      if (scannedCodeByItem[item.id]) return scannedCodeByItem[item.id];
+      for (const k of Object.keys(learnMap)) if (learnMap[k] === item.id) return k;
+      return null;
+    }
+
     function thumbHtml(it) {
       if (it.img) {
         return `<div class="flavor-thumb"><span class="no-photo">No photo</span><img src="${it.img}" alt="" loading="lazy" onerror="this.remove()"></div>`;
@@ -3312,7 +3612,6 @@
         const cardsHtml = filteredItems.map(it => {
           const c = state.counts[it.id] || { hand: 0, order: 0, checked: false };
           const isExpanded = state.expandedItemId === it.id;
-          const best = getBestPrice(it.prices);
 
           return `
             <div class="flavor-card ${isExpanded ? 'selected' : ''}">
@@ -3321,7 +3620,7 @@
                 <div class="flavor-info">
                   <div class="flavor-name">${it.name}</div>
                   <div class="flavor-meta">
-                    ${best > 0 ? `<span>Best: $${best.toFixed(2)}</span>` : `<span>No price yet</span>`}
+                    <span>${displayPrice(it)}</span>${it.barcode ? `<span>Code ${escHtml(it.barcode)}</span>` : ''}
                     ${(c.hand > 0 || c.order > 0) ? `<span class="badge-counted">Hand ${c.hand} · Order ${c.order}</span>` : ''}
                   </div>
                 </div>
