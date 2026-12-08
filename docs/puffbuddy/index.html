@@ -234,6 +234,45 @@
       gap: 10px;
     }
 
+    /* Product thumbnail (Count list rows, not a tile grid) */
+    .flavor-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      flex-shrink: 0;
+    }
+
+    .flavor-thumb-fallback {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--blue-primary);
+      background: var(--blue-tint);
+    }
+
+    /* Save & Next button (expanded Count card) */
+    .btn-save-next {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: var(--blue-primary);
+      border: none;
+      border-radius: 9px;
+      padding: 0 14px;
+      height: 38px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-save-next:active {
+      background: var(--blue-hover);
+    }
+
     .flavor-info {
       min-width: 0;
       flex: 1;
@@ -784,6 +823,15 @@
         <button class="header-action-btn" onclick="switchTab('wholesale')">Wholesale Matrix →</button>
       </div>
       <div class="brand-pills-row" id="count-brand-pills"></div>
+      <div class="search-input-wrap">
+        <input
+          type="search"
+          id="count-search"
+          class="search-input"
+          placeholder="Search brand, series, or flavor..."
+          oninput="renderCountScreen()"
+        />
+      </div>
     </header>
 
     <div class="subfilter-bar no-select">
@@ -1083,9 +1131,86 @@
       renderCountScreen();
     }
 
+    // Explicit Save: confirm this product's counts (they are already saved
+    // on every tap), then open the next uncounted product in the visible list.
+    function saveAndNext(itemId) {
+      const entry = state.counts[itemId] || { hand: 0, order: 0, checked: false };
+      entry.checked = true;
+      state.counts[itemId] = entry;
+      saveState();
+
+      const visible = getVisibleCountItems();
+      const idx = visible.findIndex(v => v.item.id === itemId);
+      let next = null;
+      for (let i = idx + 1; i < visible.length; i++) {
+        const c = state.counts[visible[i].item.id] || { hand: 0, order: 0, checked: false };
+        if (!c.checked && c.hand === 0 && c.order === 0) { next = visible[i].item.id; break; }
+      }
+      state.expandedItemId = next;
+      saveState();
+      renderCountScreen();
+      if (next) {
+        requestAnimationFrame(() => {
+          const el = document.querySelector(`[data-item-id="${next}"]`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      }
+    }
+
     function getBestPrice(prices) {
       const vals = Object.values(prices).filter(v => typeof v === 'number');
       return vals.length ? Math.min(...vals) : 0;
+    }
+
+    // Verified product photos (repo: docs/assets/img/, served by GitHub Pages).
+    // Only the Foger Kit flavors below have verified photos in the catalog;
+    // every other item uses an initials tile — never a made-up photo.
+    const ITEM_IMAGES = {
+      'fg-1': '../assets/img/kit-watermelon-ice.webp',
+      'fg-2': '../assets/img/kit-blue-razz-ice.webp',
+      'fg-3': '../assets/img/kit-miami-mint.webp'
+    };
+
+    function itemInitials(name) {
+      const words = name.split(/\s+/).filter(Boolean);
+      return ((words[0] || '?')[0] + (words[1] ? words[1][0] : '')).toUpperCase();
+    }
+
+    function thumbHtml(item) {
+      const src = ITEM_IMAGES[item.id];
+      const initials = itemInitials(item.name);
+      if (!src) return `<div class="flavor-thumb flavor-thumb-fallback">${initials}</div>`;
+      return `<img class="flavor-thumb" src="${src}" alt="${item.name}" loading="lazy" onerror="imgFallback(this, '${initials}')" />`;
+    }
+
+    function imgFallback(el, initials) {
+      const d = document.createElement('div');
+      d.className = 'flavor-thumb flavor-thumb-fallback';
+      d.textContent = initials;
+      el.replaceWith(d);
+    }
+
+    // Ordered visible items on the Count screen, honoring brand pills,
+    // the search box, and the low-stock toggle. A search spans all brands.
+    function getVisibleCountItems() {
+      const query = (document.getElementById('count-search').value || '').trim().toLowerCase();
+      const out = [];
+      CATALOG.forEach(b => {
+        b.series.forEach(s => {
+          s.items.forEach(it => {
+            const c = state.counts[it.id] || { hand: 0, order: 0 };
+            if (state.lowStockOnly && c.hand > 1) return;
+            if (query) {
+              const hay = `${b.brandName} ${s.seriesName} ${it.name}`.toLowerCase();
+              if (!hay.includes(query)) return;
+            } else if (b.brandId !== (state.selectedBrandId || CATALOG[0].brandId)) {
+              return;
+            }
+            out.push({ brand: b, series: s, item: it });
+          });
+        });
+      });
+      return out;
     }
 
     function renderCountScreen() {
@@ -1099,25 +1224,38 @@
 
       document.getElementById('low-stock-switch').classList.toggle('on', state.lowStockOnly);
 
+      const searchQuery = (document.getElementById('count-search').value || '').trim();
+      const searching = searchQuery.length > 0;
       const brand = CATALOG.find(b => b.brandId === state.selectedBrandId) || CATALOG[0];
-      document.getElementById('count-breadcrumb').textContent = `Count › ${brand.brandName}`;
+      document.getElementById('count-breadcrumb').textContent = searching
+        ? `Count › Search “${searchQuery}”`
+        : `Count › ${brand.brandName}`;
+
+      const visible = getVisibleCountItems();
+
+      // Group visible items by series, preserving catalog order
+      const groups = [];
+      visible.forEach(v => {
+        const key = `${v.brand.brandId}__${v.series.seriesId}`;
+        let g = groups.find(g => g.key === key);
+        if (!g) { g = { key, brand: v.brand, series: v.series, items: [] }; groups.push(g); }
+        g.items.push(v.item);
+      });
 
       const container = document.getElementById('count-list-container');
-      container.innerHTML = brand.series.map(s => {
-        const filteredItems = s.items.filter(it => {
-          const c = state.counts[it.id] || { hand: 0, order: 0 };
-          return !state.lowStockOnly || c.hand <= 1;
-        });
-        if (!filteredItems.length) return '';
+      if (!groups.length) {
+        container.innerHTML = `<div class="series-group"><div style="padding: 18px 4px; font-size: 13px; font-weight: 600; color: var(--text-secondary);">No products match that search.</div></div>`;
+      } else {
+        container.innerHTML = groups.map(g => {
+          const cardsHtml = g.items.map(it => {
+            const c = state.counts[it.id] || { hand: 0, order: 0, checked: false };
+            const isExpanded = state.expandedItemId === it.id;
+            const best = getBestPrice(it.prices);
 
-        const cardsHtml = filteredItems.map(it => {
-          const c = state.counts[it.id] || { hand: 0, order: 0, checked: false };
-          const isExpanded = state.expandedItemId === it.id;
-          const best = getBestPrice(it.prices);
-
-          return `
-            <div class="flavor-card ${isExpanded ? 'selected' : ''}">
+            return `
+            <div class="flavor-card ${isExpanded ? 'selected' : ''}" data-item-id="${it.id}">
               <div class="flavor-card-top" onclick="expandCountCard('${it.id}')">
+                ${thumbHtml(it)}
                 <div class="flavor-info">
                   <div class="flavor-name">${it.name}</div>
                   <div class="flavor-meta">
@@ -1148,22 +1286,23 @@
                       <button onclick="updateItemCount('${it.id}', 'order', 1)">+</button>
                     </div>
                   </div>
-                  <button class="btn-check-square done" style="height: 38px; width: 38px;" onclick="expandCountCard('${it.id}')">✓</button>
+                  <button class="btn-save-next" onclick="saveAndNext('${it.id}')">Save &amp; Next →</button>
                 </div>
               ` : ''}
             </div>
           `;
-        }).join('');
+          }).join('');
 
-        return `
+          return `
           <div class="series-group">
             <div class="series-heading">
-              <div>${s.seriesName}<span class="series-count-tag">${filteredItems.length} items</span></div>
+              <div>${searching ? `${g.brand.brandName} — ${g.series.seriesName}` : g.series.seriesName}<span class="series-count-tag">${g.items.length} items</span></div>
             </div>
             ${cardsHtml}
           </div>
         `;
-      }).join('');
+        }).join('');
+      }
 
       // Summary Totals
       let flavoursToOrder = 0;
