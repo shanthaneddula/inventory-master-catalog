@@ -421,6 +421,42 @@
       padding: 12px;
       box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
     }
+    /* Found tile (scan -> Count-style tile): big count action + scan next.
+       Photo/name/meta reuse the Count tile classes (.flavor-thumb,
+       .flavor-info, .scan-card-title/.scan-card-sub) so the tile looks
+       like the one in Count. */
+    .btn-scan-plus-one {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: var(--blue-primary);
+      border: none;
+      border-radius: 10px;
+      padding: 13px 14px;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    .btn-scan-plus-one:active { opacity: 0.85; }
+    .found-tile-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-scan-next {
+      flex: 1;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--blue-primary);
+      background: #FFFFFF;
+      border: 1.5px solid var(--blue-primary);
+      border-radius: 10px;
+      padding: 11px 14px;
+      cursor: pointer;
+    }
+    .btn-scan-next:active { opacity: 0.85; }
 
     .scan-card-header {
       display: flex;
@@ -1320,38 +1356,22 @@
       <div class="brand-pills-row" id="count-brand-pills"></div>
     </header>
 
-    <!-- Scanned Item POS Stock vs. Physical Count vs. Variance Card -->
+    <!-- Scanned Item: Count-style found tile (photo, name, HAND/ORDER, +1, Scan next) -->
     <div id="scan-result-wrap" class="scan-result-wrap">
       <div class="scan-result-card">
-        <div class="scan-card-header">
-          <div>
+        <div class="flavor-card-top">
+          <div id="scan-res-thumb"></div>
+          <div class="flavor-info">
             <div class="scan-card-title" id="scan-res-name">Item Name</div>
-            <div class="scan-card-sub" id="scan-res-meta">Brand · Series · UPC</div>
+            <div class="scan-card-sub" id="scan-res-meta">Brand · Series</div>
+            <div class="scan-card-sub" id="scan-res-price">Best: $0.00</div>
+            <div class="scan-card-sub" id="scan-res-pos-line">POS — · Variance — · POS not connected</div>
           </div>
           <button class="btn-dismiss-scan" type="button" onclick="dismissScanCard()">Done</button>
         </div>
-
-        <div class="pos-compare-grid">
-          <div class="metric-tile">
-            <span class="metric-label">POS STOCK</span>
-            <span class="metric-value" id="scan-res-pos">—</span>
-            <span class="metric-sub" style="color: var(--text-secondary);">Not connected</span>
-          </div>
-          <div class="metric-tile">
-            <span class="metric-label">IN HAND</span>
-            <span class="metric-value" id="scan-res-hand">0</span>
-            <span class="metric-sub" style="color: var(--blue-primary);">Physical Count</span>
-          </div>
-          <div class="metric-tile" id="scan-res-var-tile">
-            <span class="metric-label">VARIANCE</span>
-            <span class="metric-value" id="scan-res-var">—</span>
-            <span class="metric-sub" id="scan-res-var-label">POS not connected</span>
-          </div>
-        </div>
-
         <div class="dual-stepper-grid" style="margin-top: 0; padding-top: 8px;">
           <div class="stepper-box-wrap">
-            <span class="stepper-label">PHYSICAL IN HAND</span>
+            <span class="stepper-label">HAND</span>
             <div class="pill-stepper">
               <button type="button" id="scan-hand-minus">−</button>
               <input type="number" id="scan-hand-input" min="0" value="0" />
@@ -1359,14 +1379,17 @@
             </div>
           </div>
           <div class="stepper-box-wrap">
-            <span class="stepper-label">ORDER QTY</span>
+            <span class="stepper-label">ORDER</span>
             <div class="pill-stepper">
               <button type="button" id="scan-order-minus">−</button>
               <input type="number" id="scan-order-input" min="0" value="0" />
               <button type="button" id="scan-order-plus">+</button>
             </div>
           </div>
-          <button type="button" class="btn-check-square done" style="height: 38px; width: 38px;" onclick="dismissScanCard()">✓</button>
+        </div>
+        <button type="button" class="btn-scan-plus-one" id="scan-plus-one">+1 in hand</button>
+        <div class="found-tile-actions">
+          <button type="button" class="btn-scan-next" onclick="scanNextFromTile()">Scan next</button>
         </div>
       </div>
     </div>
@@ -2449,8 +2472,56 @@
         const hit = all.find(x => x.item.id === learnedId);
         if (hit) return hit;
       }
-      // Typing a flavour name still finds it.
-      return all.find(x => x.item.name.toLowerCase().includes(rawCode.trim().toLowerCase())) || null;
+      // Typing a flavour name (or a code) still finds it — indexed search
+      // across brand, series, flavour, SKU, id, and learned codes.
+      const hits = searchCatalogItems(rawCode, 1);
+      return hits.length ? hits[0] : null;
+    }
+
+    // --- Indexed product search ------------------------------------------
+    // Every product search on this page (scan input, assign/learn picker,
+    // Wholesale table) runs through here. Matches across brand, series,
+    // flavour name, SKU, barcode, item id, and learned codes — not just the
+    // flavour name. The query is tokenized (split on spaces; ALL tokens
+    // must match, each token may match a different field); exact matches
+    // rank above prefix matches, prefix above substring. Results carry the
+    // Brand . Series sublabel so duplicate flavour names (Cool Mint x9)
+    // stay distinguishable.
+    function searchCatalogItems(query, limit) {
+      const tokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const all = [];
+      CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => all.push({ brand: b, series: s, item: it }))));
+      const max = (typeof limit === 'number' && limit > 0) ? limit : 8;
+      if (!tokens.length) return all.slice(0, max);
+      const scored = [];
+      for (const x of all) {
+        let learnedCode = '';
+        for (const k of Object.keys(learnMap)) { if (learnMap[k] === x.item.id) { learnedCode = k; break; } }
+        const fields = [
+          x.item.name.toLowerCase(),
+          x.brand.brandName.toLowerCase(),
+          x.series.seriesName.toLowerCase(),
+          String(x.item.sku || '').toLowerCase(),
+          String(x.item.barcode || '').toLowerCase(),
+          String(x.item.id || '').toLowerCase(),
+          learnedCode
+        ].filter(Boolean);
+        let score = 0, ok = true;
+        for (const rawTok of tokens) {
+          const ntok = normalizeCode(rawTok);
+          let best = 0;
+          for (const f of fields) {
+            if (f === rawTok || (ntok && f === ntok)) best = Math.max(best, 3);
+            else if (f.startsWith(rawTok) || (ntok && f.startsWith(ntok))) best = Math.max(best, 2);
+            else if (f.includes(rawTok) || (ntok && f.includes(ntok))) best = Math.max(best, 1);
+          }
+          if (!best) { ok = false; break; }
+          score += best;
+        }
+        if (ok) scored.push({ brand: x.brand, series: x.series, item: x.item, _score: score });
+      }
+      scored.sort((a, b) => b._score - a._score);
+      return scored.slice(0, max);
     }
 
     // On-device barcode learn map: the catalog has NO barcode/UPC fields, so a
@@ -2700,11 +2771,8 @@
     }
 
     function renderLearnResults(q) {
-      const query = (q || '').trim().toLowerCase();
       const box = document.getElementById('learn-results');
-      const all = [];
-      CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => all.push({ brand: b, series: s, item: it }))));
-      const hits = all.filter(x => !query || x.item.name.toLowerCase().includes(query) || x.brand.brandName.toLowerCase().includes(query) || x.series.seriesName.toLowerCase().includes(query)).slice(0, 8);
+      const hits = searchCatalogItems(q, 8);
       box.innerHTML = hits.map(x => `<button type="button" class="learn-result" onclick="learnCodeForItem('${x.item.id}')">${x.item.name} <span>${x.brand.brandName} · ${x.series.seriesName}</span></button>`).join('') || '<div class="learn-none">No flavours match that search.</div>';
     }
 
@@ -2740,22 +2808,19 @@
       const c = state.counts[item.id] || { hand: 0, order: 0, checked: false };
       const handQty = typeof c.hand === 'number' ? c.hand : 0;
       const orderQty = typeof c.order === 'number' ? c.order : 0;
-      // POS stock is UNKNOWN: no POS feed is connected (Clover is parked).
-      // Never compute variance against 0 and never show Missing / Over POS.
+      const best = getBestPrice(item.prices);
 
+      // Count-style tile: same 56x56 photo (contain, "No photo" when none),
+      // full name, Brand . Series sublabel as the Count tiles.
+      document.getElementById('scan-res-thumb').innerHTML = thumbHtml(item);
       document.getElementById('scan-res-name').textContent = item.name;
       document.getElementById('scan-res-meta').textContent = lastScannedCode
         ? `${brand.brandName} · ${series.seriesName} · Code ${lastScannedCode}`
         : `${brand.brandName} · ${series.seriesName}`;
-      document.getElementById('scan-res-pos').textContent = '—';
-      document.getElementById('scan-res-hand').textContent = String(handQty);
-
-      const varTile = document.getElementById('scan-res-var-tile');
-      const varVal = document.getElementById('scan-res-var');
-      const varSub = document.getElementById('scan-res-var-label');
-      varTile.className = 'metric-tile';
-      varVal.textContent = '—';
-      varSub.textContent = 'POS not connected';
+      document.getElementById('scan-res-price').textContent = best > 0 ? `Best: $${best.toFixed(2)}` : 'No price yet';
+      // POS stock is UNKNOWN: no POS feed is connected (Clover is parked).
+      // Never compute variance against 0 and never show Missing / Over POS.
+      document.getElementById('scan-res-pos-line').textContent = 'POS — · Variance — · POS not connected';
 
       const handInput = document.getElementById('scan-hand-input');
       const orderInput = document.getElementById('scan-order-input');
@@ -2770,7 +2835,20 @@
       document.getElementById('scan-order-plus').onclick = () => setItemField(item.id, 'order', orderQty + 1);
       orderInput.onchange = () => setItemField(item.id, 'order', Math.max(0, parseInt(orderInput.value, 10) || 0));
 
+      // Big +1 in hand: the count action for a scanned product. Goes through
+      // the same setItemField store as the Count tiles, so it shows in Count,
+      // the summary bar, and totals.
+      document.getElementById('scan-plus-one').onclick = () => setItemField(item.id, 'hand', handQty + 1);
+
       wrap.classList.add('visible');
+    }
+
+    // Scan next: dismiss the found tile and reopen the camera right away.
+    // startCameraScan re-arms through the restart-robust path (clears stale
+    // state, retries a dead start once).
+    function scanNextFromTile() {
+      dismissScanCard();
+      startCameraScan();
     }
 
     // Fresh scan: clear the previous scan's leftovers so the screen shows
@@ -3392,7 +3470,11 @@
     }
 
     function renderWholesaleTable() {
-      const query = (document.getElementById('wholesale-search').value || '').trim().toLowerCase();
+      const queryRaw = (document.getElementById('wholesale-search').value || '').trim();
+      const query = queryRaw.toLowerCase();
+      // Indexed search: one hit-set for the whole table, so brand / series /
+      // flavour / SKU / code all filter the same way.
+      const hitIds = query ? new Set(searchCatalogItems(queryRaw, 10000).map(h => h.item.id)) : null;
       const sid = state.selectedSupplierId;
       const tableEl = document.getElementById('supplier-table');
       tableEl.classList.toggle('show-checkboxes', Boolean(sid));
@@ -3441,12 +3523,7 @@
       tbodyEl.innerHTML = '';
 
       CATALOG.forEach(brand => {
-        const brandItems = brand.series.flatMap(s => s.items).filter(it =>
-          !query ||
-          brand.brandName.toLowerCase().includes(query) ||
-          it.name.toLowerCase().includes(query) ||
-          brand.series.some(sr => sr.seriesName.toLowerCase().includes(query))
-        );
+        const brandItems = brand.series.flatMap(s => s.items).filter(it => !hitIds || hitIds.has(it.id));
         if (!brandItems.length) return;
 
         const bTr = document.createElement('tr');
@@ -3473,12 +3550,7 @@
         }
 
         brand.series.forEach(series => {
-          const seriesItems = series.items.filter(it =>
-            !query ||
-            brand.brandName.toLowerCase().includes(query) ||
-            series.seriesName.toLowerCase().includes(query) ||
-            it.name.toLowerCase().includes(query)
-          );
+          const seriesItems = series.items.filter(it => !hitIds || hitIds.has(it.id));
           if (!seriesItems.length) return;
 
           const isCollapsed = Boolean(state.collapsedSeries[series.seriesId]);
