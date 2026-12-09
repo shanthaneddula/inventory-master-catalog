@@ -231,7 +231,8 @@
       color: var(--text-secondary);
     }
 
-    /* Unknown-barcode sheet: two choices, then the matching sub-view. */
+    /* Unknown-barcode sheet: three choices — New entry (full page),
+       Assign to existing product, or Ignore (not needed). */
     .learn-picker-sub {
       font-size: 12px;
       font-weight: 600;
@@ -345,6 +346,81 @@
       scroll-margin: 140px 0;
     }
     #edit-sheet { padding-bottom: 24px; }
+
+    /* Full-page new-product entry: the form takes over the screen (own
+       view section, bottom nav hidden) so fields scroll as a normal page
+       and stay visible above the keyboard while typing. */
+    body.np-open .bottom-nav { display: none; }
+    .np-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    #view-new-product #edit-sheet {
+      margin-top: 0;
+      border: none;
+      background: transparent;
+      padding: 12px 16px 32px;
+    }
+    .np-save-error {
+      display: none;
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--red-text);
+    }
+    /* Approval chip: the pending list hides behind a small count. */
+    .pending-chip {
+      margin-top: 8px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      color: #8A6D1B;
+      background: #FFF7E6;
+      border: 1px solid #F0C36B;
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    .pending-close {
+      float: right;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    /* Scan activity log: quiet, collapsed by default. */
+    .activity-log { margin: 14px 0 8px; }
+    .activity-log-toggle {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      padding: 4px 2px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .activity-chevron { display: inline-block; margin-left: 2px; }
+    .activity-list { margin-top: 4px; }
+    .activity-row {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 3px 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     /* Small info buttons: long helper text hides behind a tap instead of
        taking up screen space. Hidden by default; tap again to hide. */
@@ -1384,25 +1460,20 @@
         <div class="learn-picker-title" id="learn-picker-title">Barcode not found</div>
         <div class="learn-picker-sub" id="learn-picker-sub">This code isn’t in your catalog yet.</div>
         <div id="unknown-choices" class="unknown-actions">
-          <button class="unknown-choice" type="button" onclick="showAssignView()">Assign to existing product</button>
-          <button class="unknown-choice secondary" type="button" onclick="showAddNewView()">Add as new product</button>
-          <button class="unknown-choice ghost" type="button" onclick="cancelScanAgain()">Cancel · scan again</button>
+          <button class="unknown-choice" type="button" onclick="openNewEntryFromSheet()">New entry</button>
+          <button class="unknown-choice secondary" type="button" onclick="showAssignView()">Assign to existing product</button>
+          <button class="unknown-choice ghost" type="button" onclick="ignoreScannedCode()">Ignore — not needed</button>
         </div>
         <div id="learn-assign-wrap" style="display:none">
           <input id="learn-search" class="scan-input" type="text" autocomplete="off" placeholder="Search flavour, brand, or series..." />
           <div id="learn-results" class="learn-results"></div>
           <button class="btn-mini-outline" type="button" onclick="cancelLearn()" style="margin-top: 8px;">Cancel</button>
         </div>
-        <div id="learn-new-wrap" style="display:none">
-          <div class="learn-new-note">New product “<span id="learn-new-name"></span>”<button type="button" class="info-btn" data-info-target="learn-new-info" aria-label="About new products">ⓘ</button></div>
-          <div class="learn-new-note info-text" id="learn-new-info">No brand, no price, no photo. It waits in Review until you approve it; it can’t be counted or ordered before that.</div>
-          <button class="unknown-choice" type="button" onclick="confirmAddNewProduct()">Add as new product</button>
-          <button class="unknown-choice ghost" type="button" onclick="showUnknownSheet(pendingLearnCode)" style="margin-top: 8px;">Back</button>
-        </div>
       </div>
 
+      <button id="pending-chip" class="pending-chip" type="button" onclick="togglePendingList()" style="display:none"></button>
       <div id="pending-review" class="pending-review" style="display:none">
-        <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span><button type="button" class="info-btn" data-info-target="pending-review-info" aria-label="About pending products">ⓘ</button></div>
+        <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span><button type="button" class="info-btn" data-info-target="pending-review-info" aria-label="About pending products">ⓘ</button><button type="button" class="pending-close" onclick="closePendingList()" aria-label="Close">✕</button></div>
         <div class="pending-review-sub info-text" id="pending-review-info">Not counted and not in Wholesale until you approve them. Tap the name to rename, or Edit for brand, series, price, and photo.</div>
         <div id="pending-list"></div>
       </div>
@@ -1451,51 +1522,6 @@
       </div>
     </div>
 
-    <!-- Edit sheet for scanned products (name / brand / series / price / photo).
-         Barcode is shown read-only: it is the product's identity. -->
-    <div id="edit-sheet" class="learn-picker" style="display:none">
-      <div class="learn-picker-title">Edit product</div>
-      <div class="edit-barcode" id="edit-barcode-line">Barcode — · read-only</div>
-      <label class="edit-label">Name
-        <input id="edit-name" class="scan-input" type="text" autocomplete="off" />
-      </label>
-      <label class="edit-label">Brand
-        <select id="edit-brand" class="scan-input" onchange="syncEditBrandCustom()">
-          <option value="foger">Foger</option>
-          <option value="geek-bar">Geek Bar</option>
-          <option value="fifty-bar">Fifty Bar</option>
-          <option value="lost-mary">Lost Mary</option>
-          <option value="scanned">Scanned products</option>
-          <option value="__custom">Other…</option>
-        </select>
-      </label>
-      <label class="edit-label" id="edit-brand-custom-wrap" style="display:none">Custom brand
-        <input id="edit-brand-custom" class="scan-input" type="text" autocomplete="off" placeholder="Brand name" />
-      </label>
-      <label class="edit-label">Series / line
-        <input id="edit-series" class="scan-input" type="text" autocomplete="off" list="edit-series-list" placeholder="e.g. Switch Pro Kit" />
-        <datalist id="edit-series-list"></datalist>
-      </label>
-      <label class="edit-label">Price per box ($)
-        <input id="edit-price" class="scan-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional" />
-      </label>
-      <div class="edit-label">Photo
-        <div id="edit-photo-preview" class="edit-photo-preview"></div>
-        <div class="edit-photo-btns">
-          <button type="button" class="btn-mini-blue" onclick="document.getElementById('edit-photo-camera').click()">Take photo</button>
-          <button type="button" class="btn-mini-outline" onclick="document.getElementById('edit-photo-library').click()">Choose from library</button>
-          <button type="button" class="btn-mini-outline" id="edit-photo-remove" onclick="removeEditPhoto()">Remove photo</button>
-        </div>
-        <input type="file" id="edit-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
-        <input type="file" id="edit-photo-library" accept="image/*" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
-        <div class="edit-photo-error" id="edit-photo-error"></div>
-      </div>
-      <div class="edit-actions">
-        <button type="button" class="unknown-choice" onclick="saveEditSheet()">Save</button>
-        <button type="button" class="unknown-choice ghost" onclick="closeEditSheet()">Cancel</button>
-      </div>
-    </div>
-
     <div class="subfilter-bar no-select">
       <span id="count-breadcrumb">Count › Lost Mary</span>
       <label class="toggle-wrap" onclick="toggleLowStock()">
@@ -1505,6 +1531,11 @@
     </div>
 
     <div id="count-list-container"></div>
+
+    <div id="activity-log" class="activity-log" style="display:none">
+      <button type="button" class="activity-log-toggle" onclick="toggleActivityLog()">Recent activity <span id="activity-count"></span><span class="activity-chevron" id="activity-chevron">›</span></button>
+      <div id="activity-list" class="activity-list" style="display:none"></div>
+    </div>
 
     <!-- Docked Flush Summary Bar -->
     <div class="docked-summary-bar no-select">
@@ -1572,6 +1603,66 @@
       </div>
       <button class="btn-cta-blue" id="btn-open-dispatch" onclick="openDispatchModal()">Review Order →</button>
     </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 3: NEW PRODUCT — full-page entry for a scanned product.
+       The form takes over the screen (own view, bottom nav hidden)
+       so every field scrolls as a normal page and stays visible
+       above the keyboard while typing. Opened from "New entry" on
+       the unknown-code sheet, or Edit on a scanned product.
+       ========================================================= -->
+  <section id="view-new-product" class="view-section">
+    <div class="np-header">
+      <h1 class="brand-title" id="np-title">New product</h1>
+      <button class="header-action-btn" type="button" onclick="cancelNewProductPage()">Cancel</button>
+    </div>
+    <!-- New-product form (name / brand / series / price / photo). Barcode
+         is shown read-only: it is the product's identity. The form lives
+         on the full page (VIEW 3) so fields scroll as a normal page. -->
+    <div id="edit-sheet" class="learn-picker" style="display:none">
+      <div class="edit-barcode" id="edit-barcode-line">Barcode — · read-only</div>
+      <label class="edit-label">Name
+        <input id="edit-name" class="scan-input" type="text" autocomplete="off" />
+      </label>
+      <label class="edit-label">Brand
+        <select id="edit-brand" class="scan-input" onchange="syncEditBrandCustom()">
+          <option value="foger">Foger</option>
+          <option value="geek-bar">Geek Bar</option>
+          <option value="fifty-bar">Fifty Bar</option>
+          <option value="lost-mary">Lost Mary</option>
+          <option value="scanned">Scanned products</option>
+          <option value="__custom">Other…</option>
+        </select>
+      </label>
+      <label class="edit-label" id="edit-brand-custom-wrap" style="display:none">Custom brand
+        <input id="edit-brand-custom" class="scan-input" type="text" autocomplete="off" placeholder="Brand name" />
+      </label>
+      <label class="edit-label">Series / line
+        <input id="edit-series" class="scan-input" type="text" autocomplete="off" list="edit-series-list" placeholder="e.g. Switch Pro Kit" />
+        <datalist id="edit-series-list"></datalist>
+      </label>
+      <label class="edit-label">Price per box ($)
+        <input id="edit-price" class="scan-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional" />
+      </label>
+      <div class="edit-label">Photo
+        <div id="edit-photo-preview" class="edit-photo-preview"></div>
+        <div class="edit-photo-btns">
+          <button type="button" class="btn-mini-blue" onclick="document.getElementById('edit-photo-camera').click()">Take photo</button>
+          <button type="button" class="btn-mini-outline" onclick="document.getElementById('edit-photo-library').click()">Choose from library</button>
+          <button type="button" class="btn-mini-outline" id="edit-photo-remove" onclick="removeEditPhoto()">Remove photo</button>
+        </div>
+        <input type="file" id="edit-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+        <input type="file" id="edit-photo-library" accept="image/*" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+        <div class="edit-photo-error" id="edit-photo-error"></div>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="unknown-choice" onclick="saveEditSheet()">Save and exit</button>
+        <button type="button" class="unknown-choice ghost" onclick="closeEditSheet()">Cancel</button>
+      </div>
+      <div class="np-save-error" id="np-save-error"></div>
+    </div>
+
   </section>
 
   <!-- Bottom Navigation -->
@@ -2675,6 +2766,60 @@
     // learn-map key. In-memory only; the learn-map key is the fallback.
     let scannedCodeByItem = {};
 
+    // Codes Reddy said are not needed: remembered so a rescan never
+    // re-prompts for them.
+    const IGNORED_KEY = 'puffbuddy_barcode_ignored_v1';
+    let ignoredMap = {};
+    try { ignoredMap = JSON.parse(localStorage.getItem(IGNORED_KEY) || '{}') || {}; } catch (e) { ignoredMap = {}; }
+    function saveIgnoredMap() {
+      try { localStorage.setItem(IGNORED_KEY, JSON.stringify(ignoredMap)); } catch (e) {}
+    }
+
+    // Scan activity log: every scanned-product event is recorded — when,
+    // what (name + barcode), who (Reddy — the only user right now;
+    // recorded anyway for when the app has accounts), and what changed.
+    // Shown as a compact, collapsed "Recent activity" list at the
+    // bottom of the Count view.
+    const ACTIVITY_KEY = 'puffbuddy_scan_activity_v1';
+    const SCAN_ACTOR = 'Reddy';
+    let scanActivity = loadJsonKey(ACTIVITY_KEY);
+    function saveScanActivity() {
+      try { localStorage.setItem(ACTIVITY_KEY, JSON.stringify(scanActivity.slice(-100))); return true; }
+      catch (e) { return false; }
+    }
+    function logScanActivity(action, rec, detail) {
+      if (!rec) return;
+      scanActivity.push({ at: Date.now(), action, name: rec.name || '', code: rec.code || '', actor: SCAN_ACTOR, detail: detail || '' });
+      if (scanActivity.length > 100) scanActivity = scanActivity.slice(-100);
+      saveScanActivity();
+    }
+    const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed' };
+    let activityLogOpen = false;
+    function toggleActivityLog() {
+      activityLogOpen = !activityLogOpen;
+      renderActivityLog();
+    }
+    function renderActivityLog() {
+      const wrap = document.getElementById('activity-log');
+      if (!wrap) return;
+      if (!scanActivity.length) { wrap.style.display = 'none'; return; }
+      wrap.style.display = 'block';
+      document.getElementById('activity-count').textContent = `(${scanActivity.length})`;
+      document.getElementById('activity-chevron').textContent = activityLogOpen ? '▾' : '›';
+      const list = document.getElementById('activity-list');
+      list.style.display = activityLogOpen ? 'block' : 'none';
+      if (!activityLogOpen) { list.innerHTML = ''; return; }
+      const fmt = (at) => new Date(at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      list.innerHTML = [...scanActivity].reverse().slice(0, 10).map(e => `
+        <div class="activity-row">${escHtml(fmt(e.at))} · ${escHtml(ACTIVITY_VERBS[e.action] || e.action)} “${escHtml(e.name)}”${e.code ? ' · Code ' + escHtml(e.code) : ''} · ${escHtml(e.actor)}${e.detail ? ' — ' + escHtml(e.detail) : ''}</div>`).join('');
+    }
+    function brandSeriesDetail(rec) {
+      const bits = [];
+      if (rec.brandName) bits.push(rec.brandName);
+      if (rec.seriesName && rec.seriesName !== 'Unassigned') bits.push(rec.seriesName);
+      return bits.join(' · ');
+    }
+
     // --- Scan confirmation: beep + green flash + vibration (where supported).
     // Fires on every successful DECODE (known and unknown codes alike) — the
     // trigger is the decode, not a catalog match. iOS Safari has no Vibration
@@ -2743,6 +2888,15 @@
         const infoText = document.getElementById('scan-status-info-text');
         if (infoText) infoText.classList.remove('open');
       }
+    }
+    // Brief confirmation that returns to "Ready to scan" on its own
+    // (save / ignore). A newer status supersedes it — the token guard
+    // means the timer never wipes a status that came after it.
+    let transientStatusToken = 0;
+    function showTransientStatus(text, color, ms) {
+      const token = ++transientStatusToken;
+      setScanStatus(text, color);
+      setTimeout(() => { if (token === transientStatusToken) setScanStatus(SCAN_READY_TEXT); }, ms || 2500);
     }
     // Info buttons: tap to show/hide the hint text behind them. Delegated,
     // so it also covers buttons rendered later.
@@ -2856,7 +3010,7 @@
       const tag = el.tagName;
       if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return false;
       if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file' || el.type === 'button') return false;
-      return !!el.closest('#edit-sheet, #pending-list, #learn-picker, .scan-toolbar, #scan-result-wrap');
+      return !!el.closest('#edit-sheet, #pending-list, #learn-picker, .scan-toolbar, #scan-result-wrap, #view-new-product');
     }
     document.addEventListener('focusin', (e) => {
       const el = e.target;
@@ -2923,6 +3077,15 @@
         return;
       }
 
+      // Code Reddy already said is not needed: never re-prompt for it.
+      if (ignoredMap[normalizeCode(cleaned)]) {
+        hideLearnPicker();
+        const inputEl = document.getElementById('barcode-input');
+        if (inputEl) inputEl.value = '';
+        showTransientStatus(`Ignored: ${cleaned} — not needed`, '');
+        return;
+      }
+
       pendingLearnCode = cleaned;
       setScanStatus(`Scanned: ${cleaned} — not in catalog`, 'var(--red-text)');
       showUnknownSheet(cleaned);
@@ -2935,45 +3098,56 @@
       document.getElementById('learn-picker-sub').textContent = 'This code isn’t in your catalog yet.';
       document.getElementById('unknown-choices').style.display = 'flex';
       document.getElementById('learn-assign-wrap').style.display = 'none';
-      document.getElementById('learn-new-wrap').style.display = 'none';
       document.getElementById('learn-picker').style.display = 'block';
     }
 
     function showAssignView() {
       document.getElementById('unknown-choices').style.display = 'none';
-      document.getElementById('learn-new-wrap').style.display = 'none';
       document.getElementById('learn-assign-wrap').style.display = 'block';
       document.getElementById('learn-search').value = '';
       renderLearnResults('');
       document.getElementById('learn-search').focus();
     }
 
-    function showAddNewView() {
-      document.getElementById('unknown-choices').style.display = 'none';
-      document.getElementById('learn-assign-wrap').style.display = 'none';
-      document.getElementById('learn-new-name').textContent = `Scanned product ${pendingLearnCode}`;
-      document.getElementById('learn-new-wrap').style.display = 'block';
-    }
-
-    function cancelScanAgain() {
-      hideLearnPicker();
-      resetScanField();
-      startCameraScan();
-    }
-
-    function confirmAddNewProduct() {
-      if (!pendingLearnCode) return;
+    // New entry: the full-page form (not the old two-step confirm). The
+    // record is created only when he saves — Cancel discards the draft
+    // and nothing is saved or logged.
+    function openNewEntryFromSheet() {
       const code = pendingLearnCode;
-      const rec = { id: 'scan-' + Date.now().toString(36), code, name: 'Scanned product ' + code,
-        createdAt: Date.now(), pendingApproval: true,
-        brandId: 'scanned', brandName: 'Scanned products', seriesName: 'Unassigned', price: null, img: '' };
-      scannedPending.push(rec);
-      saveScannedStores();
-      learnMap[normalizeCode(code)] = rec.id;
-      try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
+      if (!code) return;
       hideLearnPicker();
-      landOnScannedProduct(rec);
-      resetScanField();
+      newProductDraft = { code };
+      editTargetId = null;
+      editPhotoDataUrl = null;
+      editPhotoRemoved = false;
+      document.getElementById('np-title').textContent = 'New product';
+      document.getElementById('edit-barcode-line').textContent = 'Barcode ' + code + ' · read-only';
+      document.getElementById('edit-name').value = 'Scanned product ' + code;
+      document.getElementById('edit-brand').value = 'scanned';
+      document.getElementById('edit-brand-custom').value = '';
+      syncEditBrandCustom();
+      document.getElementById('edit-series').value = '';
+      document.getElementById('edit-price').value = '';
+      renderEditPhotoPreview();
+      document.getElementById('edit-photo-error').style.display = 'none';
+      showNpSaveError('');
+      refreshEditSeriesSuggestions();
+      showNewProductPage();
+    }
+
+    // Ignore: remember the code so a rescan never re-prompts for it.
+    // The Camera Scan button covers re-scanning; the sheet no longer
+    // carries a cancel-and-rescan choice.
+    function ignoreScannedCode() {
+      const code = pendingLearnCode;
+      if (!code) return;
+      ignoredMap[normalizeCode(code)] = { code, at: Date.now() };
+      saveIgnoredMap();
+      logScanActivity('ignored', { name: 'Scanned product ' + code, code }, 'Not needed');
+      hideLearnPicker();
+      const inputEl = document.getElementById('barcode-input');
+      if (inputEl) inputEl.value = '';
+      showTransientStatus('Ignored — not needed', '');
     }
 
     function showLearnPicker(code) {
@@ -2986,7 +3160,6 @@
       if (p) p.style.display = 'none';
       const c = document.getElementById('unknown-choices'); if (c) c.style.display = 'none';
       const a = document.getElementById('learn-assign-wrap'); if (a) a.style.display = 'none';
-      const n = document.getElementById('learn-new-wrap'); if (n) n.style.display = 'none';
     }
 
     // --- Review: scanned-new products awaiting approval (pendingApproval).
@@ -2995,6 +3168,23 @@
     // Unassigned, no price/photo); Remove drops it and un-learns its code.
     let pendingHighlightId = null;
     let pendingHighlightTimer = null;
+    // The approval list hides behind a small chip ("N awaiting approval")
+    // instead of sitting open on the scan screen. Tapping the chip opens
+    // it; tapping the chip again, the ×, or anywhere outside closes it.
+    let pendingListOpen = false;
+    function togglePendingList() {
+      pendingListOpen = !pendingListOpen;
+      renderPendingReview();
+    }
+    function closePendingList() {
+      pendingListOpen = false;
+      renderPendingReview();
+    }
+    document.addEventListener('click', (e) => {
+      if (!pendingListOpen) return;
+      if (e.target.closest('#pending-review') || e.target.closest('#pending-chip')) return;
+      closePendingList();
+    });
     function pendingMetaLine(r) {
       const bits = [];
       if (r.brandId && r.brandId !== 'scanned') bits.push(brandDisplayName(r.brandId));
@@ -3006,8 +3196,22 @@
       const wrap = document.getElementById('pending-review');
       if (!wrap) return;
       const list = document.getElementById('pending-list');
-      if (!scannedPending.length) { wrap.style.display = 'none'; list.innerHTML = ''; return; }
-      wrap.style.display = 'block';
+      const chip = document.getElementById('pending-chip');
+      if (!scannedPending.length) {
+        pendingListOpen = false;
+        wrap.style.display = 'none';
+        if (chip) chip.style.display = 'none';
+        list.innerHTML = '';
+        return;
+      }
+      if (chip) {
+        chip.style.display = '';
+        chip.textContent = scannedPending.length === 1 ? '1 awaiting approval' : scannedPending.length + ' awaiting approval';
+      }
+      // The list stays hidden behind the chip until he taps it — the big
+      // yellow box no longer sits open on the scan screen.
+      wrap.style.display = pendingListOpen ? 'block' : 'none';
+      if (!pendingListOpen) return;
       document.getElementById('pending-count').textContent = `(${scannedPending.length})`;
       list.innerHTML = scannedPending.map(r => `
         <div class="pending-row ${pendingHighlightId === r.id ? 'flash' : ''}" id="pending-row-${r.id}">
@@ -3024,6 +3228,7 @@
         </div>`).join('');
     }
     function openPendingReview(id) {
+      pendingListOpen = true;
       pendingHighlightId = id;
       if (pendingHighlightTimer) clearTimeout(pendingHighlightTimer);
       renderCountScreen();
@@ -3051,7 +3256,9 @@
       if (!rec) return;
       const n = String(name || '').trim();
       if (!n) return;
+      const oldName = rec.name;
       rec.name = n;
+      logScanActivity('renamed', { name: n, code: rec.code }, '"' + oldName + '" → "' + n + '"');
       saveScannedStores();
       resetScanField();
       // Land back on this product's Review card (highlighted, Approve /
@@ -3076,10 +3283,13 @@
       scannedApproved.push(rec);
       saveScannedStores();
       rebuildScannedCatalog();
+      logScanActivity('approved', rec, brandSeriesDetail(rec));
       landOnScannedProduct(rec);
       resetScanField();
     }
     function removePendingItem(id) {
+      const rec = scannedPending.find(r => r.id === id);
+      if (rec) logScanActivity('removed', rec, '');
       scannedPending = scannedPending.filter(r => r.id !== id);
       for (const k of Object.keys(learnMap)) if (learnMap[k] === id) delete learnMap[k];
       try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
@@ -3104,10 +3314,102 @@
     let editTargetId = null;
     let editPhotoDataUrl = null;
     let editPhotoRemoved = false;
+    // Draft for a brand-new entry: the record is created only on save,
+    // so Cancel discards it with nothing saved and nothing logged.
+    let newProductDraft = null;
+    // The full-page form takes over the screen: Count and Wholesale
+    // hide, the bottom nav hides, and the form scrolls as a normal page
+    // (no sticky header over it) so fields stay visible above the
+    // keyboard while typing — the structural fix for the rename-field
+    // problem.
+    function showNewProductPage() {
+      stopCameraScan();
+      document.getElementById('view-count').classList.remove('active');
+      document.getElementById('view-wholesale').classList.remove('active');
+      document.getElementById('view-new-product').classList.add('active');
+      document.getElementById('edit-sheet').style.display = 'block';
+      document.body.classList.add('np-open');
+      window.scrollTo(0, 0);
+    }
+    function exitNewProductPage() {
+      newProductDraft = null;
+      editTargetId = null;
+      document.getElementById('edit-sheet').style.display = 'none';
+      document.getElementById('view-new-product').classList.remove('active');
+      document.body.classList.remove('np-open');
+      switchTab('count');
+      window.scrollTo(0, 0);
+      const inputEl = document.getElementById('barcode-input');
+      if (inputEl) inputEl.value = '';
+    }
+    // Cancel and exit: discard the draft / any unsaved edits, back to
+    // ready-to-scan. Nothing is saved and nothing is logged.
+    function cancelNewProductPage() {
+      closeEditSheet();
+    }
+    function showNpSaveError(msg) {
+      const el = document.getElementById('np-save-error');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.display = msg ? 'block' : 'none';
+    }
+    // Read the full-page form into a scanned-product record. Returns the
+    // trimmed name, or '' when the name is empty (caller focuses it).
+    function readEditFormInto(rec) {
+      const name = document.getElementById('edit-name').value.trim();
+      if (!name) return '';
+      rec.name = name;
+      const brandVal = document.getElementById('edit-brand').value;
+      if (brandVal === '__custom') {
+        const customName = document.getElementById('edit-brand-custom').value.trim();
+        if (customName) { rec.brandId = 'scan-brand-' + slugify(customName); rec.brandName = customName; }
+        else { rec.brandId = 'scanned'; rec.brandName = 'Scanned products'; }
+      } else {
+        rec.brandId = brandVal;
+        rec.brandName = brandDisplayName(brandVal);
+      }
+      const seriesVal = document.getElementById('edit-series').value.trim();
+      rec.seriesName = seriesVal || 'Unassigned';
+      const priceVal = parseFloat(document.getElementById('edit-price').value);
+      rec.price = (isFinite(priceVal) && priceVal > 0) ? Math.round(priceVal * 100) / 100 : null;
+      rec.img = editPhotoRemoved ? '' : (editPhotoDataUrl || '');
+      return name;
+    }
+    function editChangesDetail(oldRec, rec) {
+      const changed = [];
+      if (oldRec.name !== rec.name) changed.push('Name');
+      if (oldRec.brandId !== rec.brandId) changed.push('Brand');
+      if (oldRec.seriesName !== rec.seriesName) changed.push('Series');
+      if (oldRec.price !== rec.price) changed.push('Price');
+      if (oldRec.img !== rec.img) changed.push('Photo');
+      return changed.length ? changed.join(', ') : 'No changes';
+    }
+    function saveNewProductDraft() {
+      const code = newProductDraft.code;
+      const rec = { id: 'scan-' + Date.now().toString(36), code, createdAt: Date.now(), pendingApproval: true,
+        brandId: 'scanned', brandName: 'Scanned products', seriesName: 'Unassigned', price: null, img: '' };
+      const name = readEditFormInto(rec);
+      if (!name) { document.getElementById('edit-name').focus(); return; }
+      scannedPending.push(rec);
+      if (!saveScannedStores()) {
+        scannedPending.pop();
+        showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
+        return; // keep the page open so nothing is lost
+      }
+      learnMap[normalizeCode(code)] = rec.id;
+      try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
+      logScanActivity('added', rec, brandSeriesDetail(rec));
+      newProductDraft = null;
+      // Save and exit: back to ready-to-scan (no landing on the product).
+      exitNewProductPage();
+      showTransientStatus('Saved: ' + rec.name, 'var(--green-text)');
+    }
     function openEditSheet(itemId) {
       const rec = findScannedRec(itemId);
       if (!rec) return; // catalog products are not editable here
+      newProductDraft = null;
       editTargetId = itemId;
+      document.getElementById('np-title').textContent = 'Edit product';
       editPhotoDataUrl = rec.img || null;
       editPhotoRemoved = false;
       document.getElementById('edit-barcode-line').textContent = 'Barcode ' + rec.code + ' · read-only';
@@ -3129,16 +3431,16 @@
       document.getElementById('edit-price').value = (typeof rec.price === 'number' && rec.price > 0) ? rec.price : '';
       renderEditPhotoPreview();
       document.getElementById('edit-photo-error').style.display = 'none';
+      showNpSaveError('');
       refreshEditSeriesSuggestions();
-      document.getElementById('edit-sheet').style.display = 'block';
-      scrollIntoUsableView(document.getElementById('edit-sheet'), 'smooth');
+      showNewProductPage();
     }
     function openEditSheetFromTile() {
       if (state.scannedItemId) openEditSheet(state.scannedItemId);
     }
     function closeEditSheet() {
-      editTargetId = null;
-      document.getElementById('edit-sheet').style.display = 'none';
+      exitNewProductPage();
+      setScanStatus(SCAN_READY_TEXT);
     }
     function syncEditBrandCustom() {
       const isCustom = document.getElementById('edit-brand').value === '__custom';
@@ -3216,33 +3518,21 @@
       img.src = url;
     }
     function saveEditSheet() {
+      if (newProductDraft) { saveNewProductDraft(); return; }
       const rec = findScannedRec(editTargetId);
       if (!rec) { closeEditSheet(); return; }
-      const name = document.getElementById('edit-name').value.trim();
+      const old = { name: rec.name, brandId: rec.brandId, seriesName: rec.seriesName, price: rec.price, img: rec.img };
+      const name = readEditFormInto(rec);
       if (!name) { document.getElementById('edit-name').focus(); return; }
-      rec.name = name;
-      const brandVal = document.getElementById('edit-brand').value;
-      if (brandVal === '__custom') {
-        const customName = document.getElementById('edit-brand-custom').value.trim();
-        if (customName) { rec.brandId = 'scan-brand-' + slugify(customName); rec.brandName = customName; }
-        else { rec.brandId = 'scanned'; rec.brandName = 'Scanned products'; }
-      } else {
-        rec.brandId = brandVal;
-        rec.brandName = brandDisplayName(brandVal);
-      }
-      const seriesVal = document.getElementById('edit-series').value.trim();
-      rec.seriesName = seriesVal || 'Unassigned';
-      const priceVal = parseFloat(document.getElementById('edit-price').value);
-      rec.price = (isFinite(priceVal) && priceVal > 0) ? Math.round(priceVal * 100) / 100 : null;
-      rec.img = editPhotoRemoved ? '' : (editPhotoDataUrl || '');
       if (!saveScannedStores()) {
-        setScanStatus('Couldn’t save — phone storage is full. Try removing the photo.', 'var(--red-text)');
-        return; // keep the sheet open so nothing is lost
+        showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
+        return; // keep the page open so nothing is lost
       }
       if (scannedApproved.some(r => r.id === rec.id)) rebuildScannedCatalog();
+      logScanActivity('edited', rec, editChangesDetail(old, rec));
+      // Save and exit: back to ready-to-scan (no landing on the product).
       closeEditSheet();
-      resetScanField();
-      landOnScannedProduct(rec);
+      showTransientStatus('Saved: ' + rec.name, 'var(--green-text)');
     }
 
     function cancelLearn() {
@@ -3261,6 +3551,8 @@
       learnMap[normalizeCode(pendingLearnCode)] = itemId;
       try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
       const code = pendingLearnCode;
+      const found = findCatalogItemById(itemId);
+      if (found) logScanActivity('assigned', { name: found.item.name, code }, found.brand.brandName + ' · ' + found.series.seriesName);
       hideLearnPicker();
       handleBarcodeScan(code);
       resetScanField();
@@ -3795,6 +4087,7 @@
     function renderCountScreen() {
       renderScanResultCard();
       renderPendingReview();
+      renderActivityLog();
 
       const pillsEl = document.getElementById('count-brand-pills');
       pillsEl.innerHTML = CATALOG.map(b => `
