@@ -2673,25 +2673,15 @@
       applyPosStatus(item);
     }
 
-    // Look one code up through the Edge Function. Cached per code
-    // (stepper taps re-render the tile constantly and must not stack
-    // calls against a slow sandbox), de-duped while in flight, and
-    // fail-soft on the POS line itself: any error leaves the tile
-    // showing "POS —". The ATTEMPT is never silent, though: its
-    // outcome lands in posStatusByCode (the tile's status line) and
-    // in the persisted last-check record (the Settings line). A
-    // failure is not cached as a result, so re-opening the tile
-    // retries the lookup.
-    async function fetchPosForTile(item, code) {
-      if (!code || !appReady || !sbSession || !activeStore) return;
-      if (posCacheByCode[code] || posInFlight[code]) { applyPosLine(item); return; }
-      posInFlight[code] = true;
-      posStatusByCode[code] = { state: 'loading', error: null, at: Date.now() };
-      if (state.scannedItemId === item.id) applyPosLine(item);
+    // One call to the clover-stock function with the CURRENT session
+    // token and its own 30-second abort. fetchPosForTile wraps this
+    // with session healing (a proactive refresh when the token is
+    // expired or near it, plus one refresh-and-retry on a 401).
+    async function posFetchOnce(code) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 30000);
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 30000);
-        const res = await fetch(SUPABASE_URL + '/functions/v1/clover-stock', {
+        return await fetch(SUPABASE_URL + '/functions/v1/clover-stock', {
           method: 'POST',
           headers: {
             apikey: SUPABASE_ANON_KEY,
@@ -2701,7 +2691,47 @@
           body: JSON.stringify({ code, storeId: activeStore.id }),
           signal: ctrl.signal
         });
+      } finally {
         clearTimeout(timer);
+      }
+    }
+
+    // Look one code up through the Edge Function. Cached per code
+    // (stepper taps re-render the tile constantly and must not stack
+    // calls against a slow sandbox), de-duped while in flight, and
+    // fail-soft on the POS line itself: any error leaves the tile
+    // showing "POS —". The ATTEMPT is never silent, though: its
+    // outcome lands in posStatusByCode (the tile's status line) and
+    // in the persisted last-check record (the Settings line). A
+    // failure is not cached as a result, so re-opening the tile
+    // retries the lookup. The call heals the session the way sbRest
+    // does — it used to be the only Supabase call that sent the
+    // persisted token raw, so on a long-open tab the expired token
+    // died at the function's verify_jwt gate before the handler
+    // (and its clover_debug logging) ever ran.
+    async function fetchPosForTile(item, code) {
+      if (!code || !appReady || !sbSession || !activeStore) return;
+      if (posCacheByCode[code] || posInFlight[code]) { applyPosLine(item); return; }
+      posInFlight[code] = true;
+      posStatusByCode[code] = { state: 'loading', error: null, at: Date.now() };
+      if (state.scannedItemId === item.id) applyPosLine(item);
+      try {
+        // Proactive heal: refresh first when the persisted token is
+        // expired or inside the boot check's 30-second window of
+        // it. A failed refresh falls through — the call below will
+        // 401 and take the reactive path, ending in the visible
+        // session-expired error, exactly as before.
+        if (sbSession.expires_at && sbSession.expires_at < Math.floor(Date.now() / 1000) + 30) {
+          await sbRefreshSession();
+        }
+        let res = await posFetchOnce(code);
+        // Reactive heal: on a 401, refresh once and retry once —
+        // sbRest's rule for every data call. The status stays
+        // 'loading' across the retry and only the final outcome is
+        // recorded (status map + Settings last-check, below).
+        if (res.status === 401 && sbSession && (await sbRefreshSession())) {
+          res = await posFetchOnce(code);
+        }
         if (res.ok) {
           const data = await res.json().catch(() => null);
           if (data && typeof data === 'object' && 'posQty' in data) {
