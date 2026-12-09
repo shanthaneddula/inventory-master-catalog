@@ -1307,6 +1307,35 @@
       flex-shrink: 0;
     }
 
+    /* UI fixes round 1 (#9): the last card of a list must be able to
+       scroll fully clear of the two docked bars (summary 58px + nav
+       60px — the --summary-height / --nav-height constants) plus a
+       ~20px buffer. The padding lives on the list containers
+       themselves, so it holds even when the rest of the view is short
+       (e.g. the approval panel open over a nearly empty list). */
+    #count-list-container,
+    #pending-list,
+    .matrix-scroll-wrapper {
+      padding-bottom: calc(var(--nav-height) + var(--summary-height) + 20px);
+    }
+
+    /* UI fixes round 1 (#8): a product with no price anywhere shows a
+       tappable "No price yet" that jumps to its Wholesale row. */
+    .no-price-link {
+      font: inherit;
+      font-weight: 700;
+      color: var(--blue-primary);
+      background: none;
+      border: none;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+    #supplier-tbody tr.row-flash td {
+      background: #EFF6FF;
+    }
+
     /* Docked Summary Bar */
     .docked-summary-bar {
       position: fixed;
@@ -1575,7 +1604,7 @@
           <div class="flavor-info">
             <div class="scan-card-title" id="scan-res-name" title="Tap to edit">Item Name</div>
             <div class="scan-card-sub" id="scan-res-meta">Brand · Series</div>
-            <div class="scan-card-sub" id="scan-res-price">Best: $0.00</div>
+            <div class="scan-card-sub" id="scan-res-price">Best: $0.00 / box</div>
             <div class="scan-card-sub" id="scan-res-pos-line">POS — · Variance — · POS not connected</div>
           </div>
           <div class="scan-tile-head-btns">
@@ -1585,7 +1614,7 @@
         </div>
         <div class="dual-stepper-grid" style="margin-top: 0; padding-top: 8px;">
           <div class="stepper-box-wrap">
-            <span class="stepper-label">HAND</span>
+            <span class="stepper-label">HAND · units</span>
             <div class="pill-stepper">
               <button type="button" id="scan-hand-minus">−</button>
               <input type="number" id="scan-hand-input" min="0" value="0" />
@@ -1593,7 +1622,7 @@
             </div>
           </div>
           <div class="stepper-box-wrap">
-            <span class="stepper-label">ORDER</span>
+            <span class="stepper-label">ORDER · boxes</span>
             <div class="pill-stepper">
               <button type="button" id="scan-order-minus">−</button>
               <input type="number" id="scan-order-input" min="0" value="0" />
@@ -4087,7 +4116,15 @@
       const metaParts = [brand.brandName, series.seriesName];
       if (code) metaParts.push('Code ' + code);
       document.getElementById('scan-res-meta').textContent = metaParts.join(' · ');
-      document.getElementById('scan-res-price').textContent = displayPrice(item);
+      // Fix #8: with no price anywhere, the tile's price line is the
+      // tappable jump to the product's Wholesale row; otherwise it is
+      // the plain price text (unit included, fix #6).
+      const priceEl = document.getElementById('scan-res-price');
+      if (hasAnyPrice(item)) {
+        priceEl.textContent = displayPrice(item);
+      } else {
+        priceEl.innerHTML = `<button type="button" class="no-price-link" onclick="jumpToWholesale('${item.id}')">No price yet ›</button>`;
+      }
       // POS stock comes from Clover through the clover-stock Edge
       // Function (Round 4): a product with a code looks it up, a
       // product without one keeps the not-connected line. Never
@@ -4561,9 +4598,47 @@
     // The typed price never enters Wholesale math (no supplier behind it).
     function displayPrice(item) {
       const best = getBestPrice(item.prices || {});
-      if (best > 0) return `Best: $${best.toFixed(2)}`;
+      if (best > 0) return `Best: $${best.toFixed(2)} / box`;
       if (typeof item.userPrice === 'number' && item.userPrice > 0) return `Price: $${item.userPrice.toFixed(2)} / box`;
       return 'No price yet';
+    }
+
+    // True when the product has any price at all: a supplier price from
+    // the snapshot, or the price Reddy typed in (display-only).
+    function hasAnyPrice(item) {
+      return getBestPrice(item.prices || {}) > 0
+        || (typeof item.userPrice === 'number' && item.userPrice > 0);
+    }
+
+    // Count-row price slot: the price with its unit (fix #6), or —
+    // when the product has no price anywhere — a tappable "No price
+    // yet" that jumps to the product's Wholesale row (fix #8). Prices
+    // come from the supplier snapshot and are never typed into the
+    // matrix; the jump just shows the product's supplier state.
+    function priceMetaHtml(item) {
+      if (hasAnyPrice(item)) return `<span>${displayPrice(item)}</span>`;
+      return `<button type="button" class="no-price-link" onclick="event.stopPropagation(); jumpToWholesale('${item.id}')">No price yet ›</button>`;
+    }
+
+    // Fix #8: land on this product in the Wholesale matrix — the
+    // view's own search filters to it, its series is expanded if it
+    // was collapsed, and its row is highlighted and scrolled to.
+    function jumpToWholesale(itemId) {
+      const found = findCatalogItemById(itemId);
+      if (!found) return;
+      if (found.series && state.collapsedSeries[found.series.seriesId]) {
+        delete state.collapsedSeries[found.series.seriesId];
+        saveState();
+      }
+      document.getElementById('wholesale-search').value = found.item.name;
+      switchTab('wholesale');
+      requestAnimationFrame(() => {
+        const row = document.querySelector(`#supplier-tbody tr[data-item-id="${found.item.id}"]`);
+        if (row) {
+          row.classList.add('row-flash');
+          row.scrollIntoView({ block: 'center' });
+        }
+      });
     }
 
     // The barcode that belongs to THIS item: its own approved barcode
@@ -4620,7 +4695,7 @@
                 <div class="flavor-info">
                   <div class="flavor-name">${it.name}</div>
                   <div class="flavor-meta">
-                    <span>${displayPrice(it)}</span>${it.barcode ? `<span>Code ${escHtml(it.barcode)}</span>` : ''}
+                    ${priceMetaHtml(it)}${it.barcode ? `<span>Code ${escHtml(it.barcode)}</span>` : ''}
                     ${(c.hand > 0 || c.order > 0) ? `<span class="badge-counted">Hand ${c.hand} · Order ${c.order}</span>` : ''}
                   </div>
                 </div>
@@ -4633,7 +4708,7 @@
               ${isExpanded ? `
                 <div class="dual-stepper-grid">
                   <div class="stepper-box-wrap">
-                    <span class="stepper-label">HAND</span>
+                    <span class="stepper-label">HAND · units</span>
                     <div class="pill-stepper">
                       <button onclick="updateItemCount('${it.id}', 'hand', -1)">−</button>
                       <span>${c.hand}</span>
@@ -4641,7 +4716,7 @@
                     </div>
                   </div>
                   <div class="stepper-box-wrap">
-                    <span class="stepper-label">ORDER</span>
+                    <span class="stepper-label">ORDER · boxes</span>
                     <div class="pill-stepper">
                       <button onclick="updateItemCount('${it.id}', 'order', -1)">−</button>
                       <span>${c.order}</span>
@@ -4896,6 +4971,7 @@
           seriesItems.forEach(item => {
             const bestP = getBestPrice(item.prices);
             const pTr = document.createElement('tr');
+            pTr.setAttribute('data-item-id', item.id);
             const isCheckedForSid = sid ? getWsQty(item.id, sid) > 0 : false;
             const isOosForSid = sid ? typeof item.prices[sid] !== 'number' : false;
 
