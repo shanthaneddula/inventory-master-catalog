@@ -397,6 +397,19 @@
       cursor: pointer;
       padding: 2px 4px;
     }
+    /* Set-aside (rejected / archived) products: collapsed section at
+       the foot of the approval panel — the only way back in. */
+    .set-aside-toggle {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      padding: 8px 2px 2px;
+      cursor: pointer;
+      text-align: left;
+    }
     /* Scan activity log: quiet, collapsed by default. */
     .activity-log { margin: 14px 0 8px; }
     .activity-log-toggle {
@@ -1352,7 +1365,11 @@
       border-top: 1px solid var(--border-hairline);
       z-index: 45;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      /* Five tabs (Count, Wholesale, PO Summary, Reset, Settings):
+         the column count must match the tab count, or the fifth tab
+         wraps below the fixed-height bar and is clipped by the
+         browser chrome. */
+      grid-template-columns: repeat(5, 1fr);
     }
 
     .nav-item {
@@ -1541,6 +1558,10 @@
         <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span><button type="button" class="info-btn" data-info-target="pending-review-info" aria-label="About pending products">ⓘ</button><button type="button" class="pending-close" onclick="closePendingList()" aria-label="Close">✕</button></div>
         <div class="pending-review-sub info-text" id="pending-review-info">Not counted and not in Wholesale until you approve them. Tap the name to rename, or Edit for brand, series, price, and photo.</div>
         <div id="pending-list"></div>
+        <div id="set-aside-wrap" style="display:none">
+          <button type="button" class="set-aside-toggle" onclick="toggleSetAside()">Set aside <span id="set-aside-count"></span><span class="activity-chevron" id="set-aside-chevron">›</span></button>
+          <div id="set-aside-list"></div>
+        </div>
       </div>
 
       <div class="brand-pills-row" id="count-brand-pills"></div>
@@ -2689,7 +2710,7 @@
       const uuid = rec.uuid || (rec.id ? productUuidByLegacy[rec.id] : null) || null;
       sbLogActivity(action, uuid, { name: rec.name || '', code: rec.code || '', detail: detail || '' });
     }
-    const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed', rejected: 'Rejected', archived: 'Archived', code: 'Added code', 'code-removed': 'Removed code' };
+    const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed', rejected: 'Rejected', archived: 'Archived', restored: 'Restored', code: 'Added code', 'code-removed': 'Removed code' };
     let activityLogOpen = false;
     function toggleActivityLog() {
       activityLogOpen = !activityLogOpen;
@@ -3137,16 +3158,24 @@
       const chip = document.getElementById('pending-chip');
       const asgRows = reviewAssignments();
       const totalPending = pendingDbProducts.length + asgRows.length;
-      if (!totalPending) {
+      const asideRows = setAsideRows();
+      if (!totalPending && !asideRows.length) {
         pendingListOpen = false;
         wrap.style.display = 'none';
         if (chip) chip.style.display = 'none';
         list.innerHTML = '';
+        const saList = document.getElementById('set-aside-list');
+        if (saList) saList.innerHTML = '';
         return;
       }
       if (chip) {
         chip.style.display = '';
-        chip.textContent = totalPending === 1 ? '1 awaiting approval' : totalPending + ' awaiting approval';
+        // The chip count is pending-only: set-aside items never
+        // inflate it. With nothing pending, the chip is still the
+        // only way into the panel, so it names the set-aside list.
+        chip.textContent = totalPending
+          ? (totalPending === 1 ? '1 awaiting approval' : totalPending + ' awaiting approval')
+          : (asideRows.length === 1 ? '1 set aside' : asideRows.length + ' set aside');
       }
       // The list stays hidden behind the chip until he taps it — the big
       // yellow box no longer sits open on the scan screen.
@@ -3192,6 +3221,63 @@
         </div>`;
         }).join(''));
       }
+      renderSetAside(asideRows);
+    }
+    // --- Set aside: products retired to 'rejected' or 'archived'.
+    // They stay in the database (nothing is ever deleted) and are
+    // invisible everywhere else; the collapsed section at the foot of
+    // the approval panel is the only place they can be seen — and
+    // Restore is the way back.
+    let setAsideOpen = false;
+    function toggleSetAside() {
+      setAsideOpen = !setAsideOpen;
+      renderPendingReview();
+    }
+    function setAsideRows() {
+      return (dbProductRows || []).filter(r => r.approval_state === 'rejected' || r.approval_state === 'archived');
+    }
+    function renderSetAside(asideRows) {
+      const wrapEl = document.getElementById('set-aside-wrap');
+      if (!wrapEl) return;
+      const listEl = document.getElementById('set-aside-list');
+      if (!asideRows.length) { wrapEl.style.display = 'none'; listEl.innerHTML = ''; return; }
+      wrapEl.style.display = 'block';
+      document.getElementById('set-aside-count').textContent = `(${asideRows.length})`;
+      document.getElementById('set-aside-chevron').textContent = setAsideOpen ? '▾' : '›';
+      listEl.style.display = setAsideOpen ? 'block' : 'none';
+      if (!setAsideOpen) { listEl.innerHTML = ''; return; }
+      listEl.innerHTML = asideRows.map(r => {
+        const bits = [r.brand, (r.series && r.series !== 'Unassigned') ? r.series : '', r.approval_state === 'archived' ? 'Archived' : 'Set aside'].filter(Boolean);
+        return `
+        <div class="pending-row" id="set-aside-row-${r.id}">
+          ${r.photo_url ? `<div class="flavor-thumb"><span class="no-photo">No photo</span><img src="${escHtml(r.photo_url)}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div class="flavor-thumb"><span class="no-photo">No photo</span></div>`}
+          <div class="pending-main">
+            <div class="pending-name-static">${escHtml(r.flavour)}</div>
+            <div class="pending-code">${escHtml(bits.join(' · '))}</div>
+          </div>
+          <div class="pending-actions">
+            <button type="button" class="btn-mini-blue" onclick="restoreSetAsideItem('${r.id}')">Restore</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    // Bring a set-aside product back. A rejected one returns to
+    // Review ('pending') for a fresh decision; an archived one was
+    // approved before, so it returns to 'approved' and is countable
+    // again. The restore is logged like every lifecycle event.
+    async function restoreSetAsideItem(uuid) {
+      const row = (dbProductRows || []).find(r => r.id === uuid);
+      if (!row) return;
+      const wasArchived = row.approval_state === 'archived';
+      try {
+        await sbUpdateProduct(uuid, { approval_state: wasArchived ? 'approved' : 'pending' });
+        logScanActivity('restored', { name: row.flavour, code: row.barcode || '', uuid }, wasArchived ? 'Restored from archived' : 'Restored to Review');
+      } catch (e) { setScanStatus('Could not restore — ' + e.message, 'var(--red-text)'); return; }
+      // Reload from the database so the pending list and the catalog
+      // reflect the new state; keep the panel open on the result.
+      try { await loadAppData(); } catch (e) {}
+      pendingListOpen = true;
+      renderCountScreen();
     }
     function openPendingReview(id) {
       pendingListOpen = true;
