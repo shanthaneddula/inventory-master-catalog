@@ -338,6 +338,14 @@
       outline: none;
     }
 
+    /* Keep the field being typed in visible above the iOS keyboard:
+       the rename input, edit-sheet fields and learn search all re-center
+       into the visual viewport on focus (see ensureFieldVisible). */
+    #edit-sheet input, #edit-sheet select, .pending-name-input, #learn-search, #barcode-input, #scan-hand-input, #scan-order-input {
+      scroll-margin: 140px 0;
+    }
+    #edit-sheet { padding-bottom: 24px; }
+
     .pending-code {
       font-size: 11px;
       font-weight: 600;
@@ -2689,6 +2697,54 @@
       return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    const SCAN_READY_TEXT = 'USB scanner & camera ready — scan or type a code';
+    // Reset the scan field after a scan task completes (save / approve /
+    // assign / cancel) so the next scan starts with an empty field and no
+    // stale "Scanned: ..." status. The landing (landOnScannedProduct) is
+    // the confirmation the user sees instead of the status line.
+    function resetScanField() {
+      const inputEl = document.getElementById('barcode-input');
+      if (inputEl) inputEl.value = '';
+      const statusEl = document.getElementById('scan-status');
+      if (statusEl) { statusEl.textContent = SCAN_READY_TEXT; statusEl.style.color = ''; }
+    }
+
+    // iOS keyboard: when the keyboard opens, the field being typed in can
+    // end up underneath it (Reddy couldn't see what he typed in the Review
+    // rename and the edit sheet). Keep the active field visible: center it
+    // in the *visual* viewport when it gains focus, and re-center whenever
+    // the visual viewport resizes (keyboard opening / closing).
+    function ensureFieldVisible(el) {
+      if (!el || typeof el.getBoundingClientRect !== 'function') return;
+      const vv = window.visualViewport;
+      const vh = vv ? vv.height : window.innerHeight;
+      const vtop = vv ? vv.offsetTop : 0;
+      const rect = el.getBoundingClientRect();
+      if (rect.top >= vtop + 8 && rect.bottom <= vtop + vh - 8) return;
+      const delta = (rect.top + rect.height / 2) - (vtop + vh / 2);
+      window.scrollBy({ top: delta, behavior: 'smooth' });
+    }
+    function fieldNeedsKeyboardHelp(el) {
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return false;
+      if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file' || el.type === 'button') return false;
+      return !!el.closest('#edit-sheet, #pending-list, #learn-picker, .scan-toolbar, #scan-result-wrap');
+    }
+    document.addEventListener('focusin', (e) => {
+      const el = e.target;
+      if (!fieldNeedsKeyboardHelp(el)) return;
+      ensureFieldVisible(el);
+      // The keyboard animates in over ~300 ms on iOS; re-center after it lands.
+      setTimeout(() => ensureFieldVisible(el), 350);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        const el = document.activeElement;
+        if (fieldNeedsKeyboardHelp(el)) ensureFieldVisible(el);
+      });
+    }
+
     function handleBarcodeScan(rawCode, fromCamera) {
       const cleaned = String(rawCode || '').trim();
       const statusEl = document.getElementById('scan-status');
@@ -2712,6 +2768,8 @@
         state.expandedItemId = match.item.id;
         saveState();
         renderCountScreen();
+        const tileWrap = document.getElementById('scan-result-wrap');
+        if (tileWrap) tileWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
 
@@ -2760,9 +2818,7 @@
 
     function cancelScanAgain() {
       hideLearnPicker();
-      const statusEl = document.getElementById('scan-status');
-      statusEl.textContent = 'USB scanner & camera ready — scan or type a code';
-      statusEl.style.color = '';
+      resetScanField();
       startCameraScan();
     }
 
@@ -2777,10 +2833,8 @@
       learnMap[normalizeCode(code)] = rec.id;
       try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
       hideLearnPicker();
-      const statusEl = document.getElementById('scan-status');
-      statusEl.textContent = 'Added as new product — awaiting your approval in Review';
-      statusEl.style.color = 'var(--green-text)';
-      openPendingReview(rec.id);
+      landOnScannedProduct(rec);
+      resetScanField();
     }
 
     function showLearnPicker(code) {
@@ -2838,6 +2892,21 @@
       if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
       pendingHighlightTimer = setTimeout(() => { pendingHighlightId = null; pendingHighlightTimer = null; renderPendingReview(); }, 2500);
     }
+    // Land on a scanned product after a task completes: still pending -> its
+    // Review approval card (highlighted, Approve/Remove visible); countable
+    // -> its Count-style tile (with +1 in hand and Scan next). Never leave
+    // the user on a static screen with no next action after a save.
+    function landOnScannedProduct(rec) {
+      if (!rec) return;
+      if (rec.pendingApproval) { openPendingReview(rec.id); return; }
+      state.selectedBrandId = (rec.brandId && CATALOG.some(b => b.brandId === rec.brandId)) ? rec.brandId : 'scanned';
+      state.scannedItemId = rec.id;
+      state.expandedItemId = rec.id;
+      saveState();
+      renderCountScreen();
+      const wrap = document.getElementById('scan-result-wrap');
+      if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     function renamePendingItem(id, name) {
       const rec = scannedPending.find(r => r.id === id);
       if (!rec) return;
@@ -2845,7 +2914,19 @@
       if (!n) return;
       rec.name = n;
       saveScannedStores();
+      resetScanField();
+      // Land back on this product's Review card (highlighted, Approve /
+      // Remove visible) instead of a re-rendered list with no next action.
+      // The scroll is delayed: the keyboard is collapsing on blur and an
+      // immediate scroll can be overridden by iOS.
+      pendingHighlightId = id;
+      if (pendingHighlightTimer) clearTimeout(pendingHighlightTimer);
       renderPendingReview();
+      pendingHighlightTimer = setTimeout(() => { pendingHighlightId = null; pendingHighlightTimer = null; renderPendingReview(); }, 2500);
+      setTimeout(() => {
+        const row = document.getElementById('pending-row-' + id);
+        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 250);
     }
     function approvePendingItem(id) {
       const i = scannedPending.findIndex(r => r.id === id);
@@ -2856,20 +2937,15 @@
       scannedApproved.push(rec);
       saveScannedStores();
       rebuildScannedCatalog();
-      state.selectedBrandId = (rec.brandId && CATALOG.some(b => b.brandId === rec.brandId)) ? rec.brandId : 'scanned';
-      state.scannedItemId = rec.id;
-      state.expandedItemId = rec.id;
-      saveState();
-      renderCountScreen();
-      const statusEl = document.getElementById('scan-status');
-      statusEl.textContent = `Approved: ${rec.name} — now countable under Scanned products`;
-      statusEl.style.color = 'var(--green-text)';
+      landOnScannedProduct(rec);
+      resetScanField();
     }
     function removePendingItem(id) {
       scannedPending = scannedPending.filter(r => r.id !== id);
       for (const k of Object.keys(learnMap)) if (learnMap[k] === id) delete learnMap[k];
       try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
       saveScannedStores();
+      resetScanField();
       renderCountScreen();
     }
 
@@ -3026,20 +3102,15 @@
         statusEl.style.color = 'var(--red-text)';
         return; // keep the sheet open so nothing is lost
       }
-      if (scannedApproved.some(r => r.id === rec.id)) {
-        rebuildScannedCatalog();
-        state.selectedBrandId = rec.brandId;
-        saveState();
-      }
+      if (scannedApproved.some(r => r.id === rec.id)) rebuildScannedCatalog();
       closeEditSheet();
-      renderCountScreen();
+      resetScanField();
+      landOnScannedProduct(rec);
     }
 
     function cancelLearn() {
       hideLearnPicker();
-      const statusEl = document.getElementById('scan-status');
-      statusEl.textContent = 'USB scanner & camera ready — scan or type a code';
-      statusEl.style.color = '';
+      resetScanField();
     }
 
     function renderLearnResults(q) {
@@ -3055,11 +3126,13 @@
       const code = pendingLearnCode;
       hideLearnPicker();
       handleBarcodeScan(code);
+      resetScanField();
     }
 
     function dismissScanCard() {
       state.scannedItemId = null;
       saveState();
+      resetScanField();
       renderCountScreen();
     }
 
