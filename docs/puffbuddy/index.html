@@ -1848,7 +1848,16 @@
     let userStores = [];          // [{ id, name, role }]
     let productUuidByLegacy = {}; // '11709' -> products.id (uuid)
     let legacyByProductUuid = {}; // products.id (uuid) -> '11709'
-    let pendingDbProducts = [];   // products rows with pending_approval = true, Review-shaped
+    let pendingDbProducts = [];   // products rows with approval_state = 'pending', Review-shaped
+    let dbAssignments = [];       // every barcode_assignments row (any state)
+    let dbProductRows = [];       // every products row, as last loaded
+    let dbActivity = [];          // latest activity_log rows, newest first (cap 100)
+    let priceColumnOk = true;     // products.user_price exists (probed at load; see loadAppData)
+    // Assignment indexes, rebuilt by rebuildAssignmentIndexes() at load
+    // and after every assignment write.
+    let pendingAssignments = [];  // state = 'pending' rows
+    let rejectedCodes = new Set();// normalized codes with a 'rejected' row — never re-prompt
+    let assignmentCodeByProduct = {}; // product uuid -> raw code of its pending/approved assignment
 
     function sbSaveSession() {
       try {
@@ -1947,6 +1956,81 @@
       return rows;
     }
 
+
+    // --- Stage B: lifecycle writes (products, assignments, activity) ---
+    function actorName() { return (sbSession && sbSession.user && sbSession.user.email) || 'Reddy'; }
+
+    // Every lifecycle event lands in activity_log with the signed-in
+    // user as actor. Fire-and-forget by design (a failed log write must
+    // not block the action it describes), but the in-memory list updates
+    // only when the row lands, so what he sees is what the database
+    // holds.
+    function sbLogActivity(action, productUuid, detail) {
+      const body = { store_id: null, actor: actorName(), action, product_id: productUuid || null, detail: detail || {} };
+      sbRest('activity_log', { method: 'POST', headers: { Prefer: 'return=representation' }, body })
+        .then(rows => {
+          const row = Array.isArray(rows) ? rows[0] : null;
+          if (row && !dbActivity.some(e => e.id === row.id)) {
+            dbActivity.unshift(row);
+            if (dbActivity.length > 100) dbActivity = dbActivity.slice(0, 100);
+          }
+          renderActivityLog();
+        })
+        .catch(() => {});
+    }
+    async function sbInsertProduct(fields) {
+      const rows = await sbRest('products', { method: 'POST', headers: { Prefer: 'return=representation' }, body: fields });
+      return Array.isArray(rows) ? rows[0] : rows;
+    }
+    async function sbUpdateProduct(uuid, patch) {
+      await sbRest('products?id=eq.' + encodeURIComponent(uuid), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: patch });
+    }
+    async function sbInsertAssignment(fields) {
+      const rows = await sbRest('barcode_assignments', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { created_by: actorName(), ...fields } });
+      return Array.isArray(rows) ? rows[0] : rows;
+    }
+    async function sbUpdateAssignment(id, patch) {
+      await sbRest('barcode_assignments?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: patch });
+    }
+    function rebuildAssignmentIndexes() {
+      pendingAssignments = dbAssignments.filter(a => a.state === 'pending');
+      // Only a product-less rejected row is a true Ignore ("never ask
+      // again"). A rejected row WITH a product means a link was decided
+      // against or removed — scanning that code asks again, exactly
+      // like the old app did once a learned code was deleted.
+      rejectedCodes = new Set(dbAssignments.filter(a => a.state === 'rejected' && !a.product_id).map(a => normalizeCode(a.barcode)));
+      assignmentCodeByProduct = {};
+      dbAssignments.forEach(a => {
+        if (a.state === 'pending' || a.state === 'approved') assignmentCodeByProduct[a.product_id] = a.barcode;
+      });
+      // A pending product's code lives on its pending assignment (its
+      // products.barcode stays null until an assignment is approved).
+      pendingDbProducts.forEach(p => {
+        const a = pendingAssignments.find(x => x.product_id === p.uuid);
+        if (a) p.code = a.barcode;
+      });
+    }
+    function pendingAssignmentForCode(norm, productUuid) {
+      return pendingAssignments.find(a => normalizeCode(a.barcode) === norm && (!productUuid || a.product_id === productUuid)) || null;
+    }
+    // Pending assignments whose product is already approved get their
+    // own Review rows. A pending product's assignments are decided by
+    // approving the product itself, so they are never listed twice.
+    function reviewAssignments() {
+      return pendingAssignments.filter(a => !pendingDbProducts.some(p => p.uuid === a.product_id));
+    }
+    function productNameForUuid(uuid) {
+      const p = pendingDbProducts.find(r => r.uuid === uuid);
+      if (p) return p.name;
+      const key = legacyByProductUuid[uuid];
+      if (key) { const f = findCatalogItemById(key); if (f) return f.item.name; }
+      return 'a product';
+    }
+    function brandIdForName(name) {
+      const slug = slugify(name);
+      return slug === 'scanned-products' ? 'scanned' : slug;
+    }
+
     async function sbResolveStores() {
       const members = await sbSelectAll('store_members?select=store_id,role&user_id=eq.' + encodeURIComponent(sbSession.user.id));
       if (!members.length) return [];
@@ -1963,6 +2047,16 @@
     // whenever a row exists; prices carries it only when IN or LOW; and
     // when a product+supplier somehow has rows from two snapshots, the
     // latest snapshot_date wins.
+    // The catalog's series slugs are curated short forms ('kit',
+    // 'pod'), not slugified names — a row written with a made-up slug
+    // would split its series into a duplicate group when the catalog is
+    // rebuilt. Writers reuse the slug of any existing row with the
+    // same brand + series; only a genuinely new series gets a slug.
+    function seriesSlugFor(brandName, seriesName) {
+      const hit = dbProductRows.find(r => r.brand === brandName && (r.series || 'Unassigned') === seriesName && r.series_slug);
+      return hit ? hit.series_slug : slugify(seriesName);
+    }
+
     function buildCatalogFromDb(productRows, priceRows, supplierRows) {
       const appIdBySupplierId = {};
       (supplierRows || []).forEach(s => { appIdBySupplierId[s.id] = String(s.name || '').toLowerCase(); });
@@ -1983,19 +2077,24 @@
       const brands = new Map();
       const sorted = [...productRows].sort((a, b) => (a.legacy_catalog_id || 0) - (b.legacy_catalog_id || 0));
       for (const row of sorted) {
-        const legacyId = String(row.legacy_catalog_id);
-        productUuidByLegacy[legacyId] = row.id;
-        legacyByProductUuid[row.id] = legacyId;
-        if (row.pending_approval) {
+        // Item key: the legacy catalog id when the row has one; rows
+        // born in the app (scanned new entries) have none, so their
+        // uuid is the key. Either way productUuidByLegacy maps the key
+        // back to the uuid for counts and writes.
+        const itemKey = row.legacy_catalog_id != null ? String(row.legacy_catalog_id) : row.id;
+        productUuidByLegacy[itemKey] = row.id;
+        legacyByProductUuid[row.id] = itemKey;
+        if (row.approval_state === 'pending') {
           pendingDbProducts.push({
-            id: 'dbp-' + legacyId, dbPending: true, code: row.barcode || '', name: row.flavour,
+            id: 'dbp-' + row.id, uuid: row.id, dbPending: true, code: row.barcode || '', name: row.flavour,
             createdAt: row.created_at ? Date.parse(row.created_at) : Date.now(), pendingApproval: true,
-            brandId: slugify(row.brand), brandName: row.brand, seriesName: row.series || 'Unassigned',
-            price: null, img: row.photo_url || ''
+            brandId: brandIdForName(row.brand), brandName: row.brand, seriesName: row.series || 'Unassigned',
+            price: (typeof row.user_price === 'number' && row.user_price > 0) ? row.user_price : null, img: row.photo_url || ''
           });
           continue;
         }
-        const brandId = slugify(row.brand);
+        if (row.approval_state !== 'approved') continue; // rejected / archived: retained, invisible
+        const brandId = brandIdForName(row.brand);
         if (!brands.has(brandId)) brands.set(brandId, { brandId, brandName: row.brand, series: [] });
         const brand = brands.get(brandId);
         const seriesName = row.series || 'Unassigned';
@@ -2003,7 +2102,8 @@
         let series = brand.series.find(s => s.seriesId === seriesId);
         if (!series) { series = { seriesId, seriesName, items: [] }; brand.series.push(series); }
         const item = {
-          id: legacyId, barcode: row.barcode || null, sku: null, name: row.flavour, posQty: null,
+          id: itemKey, barcode: row.barcode || null, sku: null, name: row.flavour, posQty: null,
+          userPrice: (typeof row.user_price === 'number' && row.user_price > 0) ? row.user_price : null,
           img: row.photo_url || '', hand: 0, order: 0,
           stock: { aws: null, xpress: null, fs: null, ludicrous: null },
           ref: { aws: null, xpress: null, fs: null, ludicrous: null },
@@ -2058,13 +2158,30 @@
     }
 
     async function loadAppData() {
-      const [productRows, priceRows, supplierRows, countRows] = await Promise.all([
-        sbSelectAll('products?select=id,legacy_catalog_id,brand,series,series_slug,flavour,photo_url,pack_size,barcode,pending_approval,created_at&order=legacy_catalog_id.asc'),
+      const [productRows, priceRows, supplierRows, countRows, assignmentRows, activityRows] = await Promise.all([
+        sbSelectAll('products?select=id,legacy_catalog_id,brand,series,series_slug,flavour,photo_url,pack_size,barcode,approval_state,created_at&order=legacy_catalog_id.asc'),
         sbSelectAll('supplier_prices?select=product_id,supplier_id,price_per_box,stock_state,snapshot_date'),
         sbSelectAll('suppliers?select=id,name'),
-        sbSelectAll('inventory_counts?select=product_id,in_hand,order_qty&store_id=eq.' + encodeURIComponent(activeStore.id))
+        sbSelectAll('inventory_counts?select=product_id,in_hand,order_qty&store_id=eq.' + encodeURIComponent(activeStore.id)),
+        sbSelectAll('barcode_assignments?select=id,barcode,product_id,state,source,created_by,created_at,decided_at&order=created_at.asc'),
+        sbSelectAll('activity_log?select=id,store_id,actor,action,product_id,detail,created_at&order=created_at.desc')
       ]);
+      // Typed display prices live in products.user_price. Probe for the
+      // column separately, so a database without it still loads — price
+      // edits then surface their own error at save time instead of
+      // taking the whole catalog down with them.
+      try {
+        const priceRows2 = await sbSelectAll('products?select=id,user_price');
+        const byId = {};
+        (priceRows2 || []).forEach(r => { byId[r.id] = r.user_price; });
+        productRows.forEach(r => { r.user_price = byId[r.id] != null ? Number(byId[r.id]) : null; });
+        priceColumnOk = true;
+      } catch (e) { priceColumnOk = false; }
+      dbAssignments = assignmentRows || [];
+      dbActivity = (activityRows || []).slice(0, 100);
+      dbProductRows = productRows;
       CATALOG = buildCatalogFromDb(productRows, priceRows, supplierRows);
+      rebuildAssignmentIndexes();
       // Counts: the database rows are the truth for catalog products.
       (countRows || []).forEach(r => {
         const legacyId = legacyByProductUuid[r.product_id];
@@ -2101,7 +2218,7 @@
     }
     function persistCount(itemId) {
       if (!appReady || !activeStore) return;
-      if (!productUuidByLegacy[itemId]) return; // scanned-local products bridge locally until Stage B
+      if (!productUuidByLegacy[itemId]) return; // not a database product (should not happen)
       syncDirty[itemId] = true;
       setSyncState('saving');
       if (syncTimer) clearTimeout(syncTimer);
@@ -2161,8 +2278,6 @@
       appReady = true;
       document.body.classList.remove('pb-locked');
       document.getElementById('view-auth').classList.remove('active');
-      applyCatalogOverlay();
-      rebuildScannedCatalog();
       switchTab(['count', 'wholesale', 'settings'].includes(state.activeTab) ? state.activeTab : 'count');
       renderSettings();
     }
@@ -2260,8 +2375,8 @@
       if (!s || (activeStore && s.id === activeStore.id)) return;
       activeStore = s;
       try { localStorage.setItem(STORE_KEY, s.id); } catch (e) {}
-      // Counts belong to the store: drop the old store's in-memory counts
-      // (scan- bridge entries survive) and reload for the new store.
+      // Counts belong to the store: drop the old store's in-memory
+      // counts and reload for the new store.
       Object.keys(state.counts).forEach(k => { if (!String(k).startsWith('scan-')) delete state.counts[k]; });
       Object.keys(syncDirty).forEach(k => delete syncDirty[k]);
       try { await loadAppData(); }
@@ -2301,148 +2416,32 @@
     let CATALOG = [];
 
     // =========================================================
-    // 1b. SCANNED-NEW PRODUCTS (PENDING APPROVAL)
+    // 1b. PENDING PRODUCTS + LEARNED CODES (Round 3, Stage B)
     // =========================================================
-    // A barcode that matches nothing can be added as a NEW product. It lives
-    // here — NOT in the 611 — until Reddy approves it in Review. Pending items
-    // are never countable and never appear in Wholesale. Approved items join
-    // CATALOG at boot under "Scanned products / Unassigned" with no brand,
-    // no price and no photo (nothing is invented for them).
-    const PENDING_KEY = 'puffbuddy_scanned_pending_v1';
-    const APPROVED_KEY = 'puffbuddy_scanned_approved_v1';
-    function loadJsonKey(key) {
-      try { return JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (e) { return []; }
-    }
-    let scannedPending = loadJsonKey(PENDING_KEY);
-    let scannedApproved = loadJsonKey(APPROVED_KEY);
-    function saveScannedStores() {
-      try {
-        localStorage.setItem(PENDING_KEY, JSON.stringify(scannedPending));
-        localStorage.setItem(APPROVED_KEY, JSON.stringify(scannedApproved));
-        return true;
-      } catch (e) { return false; } // e.g. storage full (large photo) — caller warns
-    }
-    function scannedItemShape(rec) {
-      return { id: rec.id, barcode: rec.code, sku: null, name: rec.name, posQty: null,
-        img: rec.img || '', userPrice: (typeof rec.price === 'number' && rec.price > 0) ? rec.price : null,
-        hand: 0, order: 0,
-        stock: { aws: null, xpress: null, fs: null, ludicrous: null },
-        ref: { aws: null, xpress: null, fs: null, ludicrous: null },
-        prices: { aws: null, xpress: null, fs: null, ludicrous: null } };
-    }
+    // Everything in this section lives in Supabase now. Products with
+    // approval_state = 'pending' wait in pendingDbProducts (section 0)
+    // until Reddy approves them in Review. A learned code is a
+    // barcode_assignments row: 'pending' until approved (approval is
+    // what writes products.barcode), 'rejected' for codes he said are
+    // not needed — so no device ever re-prompts for them. The local
+    // scanned pending/approved lists, learn-map and ignored-map that
+    // used to live here retired in Stage B.
     function slugify(s) {
       return String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
-    }
-
-    // Re-file every approved scanned product into its brand/series group.
-    // Called at boot and after any approve/edit: strips previously merged
-    // scanned items (ids start with 'scan-') from every brand, drops the
-    // now-empty Scanned brand / scan-created series, then re-inserts each
-    // approved record under its own brand + series. A series name that
-    // matches an existing series in that brand files under that series;
-    // otherwise a new series is created. Counts live in state.counts keyed
-    // by item id, so moving groups never loses counts.
-    function rebuildScannedCatalog() {
-      for (const b of CATALOG) {
-        for (const s of b.series) s.items = s.items.filter(it => !String(it.id).startsWith('scan-'));
-      }
-      for (let i = CATALOG.length - 1; i >= 0; i--) {
-        const b = CATALOG[i];
-        b.series = b.series.filter(s => !(String(s.seriesId).startsWith('scan-series-') && !s.items.length));
-        if (b.brandId === 'scanned' && b.series.every(s => !s.items.length)) CATALOG.splice(i, 1);
-      }
-      for (const rec of scannedApproved) {
-        const item = scannedItemShape(rec);
-        const wantBrandId = rec.brandId || 'scanned';
-        let brand = CATALOG.find(b => b.brandId === wantBrandId);
-        if (!brand) {
-          brand = { brandId: wantBrandId, brandName: rec.brandName || brandDisplayName(wantBrandId), series: [] };
-          CATALOG.push(brand);
-        }
-        const wantSeries = (rec.seriesName || '').trim();
-        let series = null;
-        if (wantSeries && wantSeries.toLowerCase() !== 'unassigned') {
-          series = brand.series.find(s => s.seriesName.toLowerCase() === wantSeries.toLowerCase());
-          if (!series) {
-            series = { seriesId: 'scan-series-' + slugify(brand.brandId + '-' + wantSeries), seriesName: wantSeries, items: [] };
-            brand.series.push(series);
-          }
-        } else {
-          series = brand.series.find(s => s.seriesName.toLowerCase() === 'unassigned');
-          if (!series) {
-            series = { seriesId: brand.brandId === 'scanned' ? 'scanned-unassigned' : 'scan-series-' + slugify(brand.brandId + '-unassigned'), seriesName: 'Unassigned', items: [] };
-            brand.series.push(series);
-          }
-        }
-        if (!series.items.some(it => it.id === rec.id)) series.items.push(item);
-      }
     }
     function findPendingByCode(rawCode) {
       const target = normalizeCode(rawCode);
       if (!target) return null;
-      return scannedPending.find(r => normalizeCode(r.code) === target)
-        || scannedPending.find(r => learnMap[target] === r.id)
-        || pendingDbProducts.find(r => r.code && normalizeCode(r.code) === target) || null;
+      const a = pendingAssignmentForCode(target);
+      if (a) { const p = pendingDbProducts.find(r => r.uuid === a.product_id); if (p) return p; }
+      return pendingDbProducts.find(r => r.code && normalizeCode(r.code) === target) || null;
     }
-    rebuildScannedCatalog();
 
     // =========================================================
-    // 1c. CATALOG OVERLAY (edits to the 611 catalog products)
+    // 1c. PRODUCT EDITS (Round 3, Stage B)
     // =========================================================
-    // The catalog data in this file is never rewritten. When Reddy edits
-    // a catalog product (name / brand / series / price / photo), the edit
-    // is stored here as a local overlay and applied onto the in-memory
-    // catalog at boot and after every save, so the Count list, the found
-    // tile and search all show the edited values. Barcodes for catalog
-    // products are NOT stored here — they live in the learn-map, the
-    // same link every scan uses.
-    const OVERLAY_KEY = 'puffbuddy_catalog_overlay_v1';
-    let catalogOverlay = {};
-    try {
-      const rawOverlay = localStorage.getItem(OVERLAY_KEY);
-      if (rawOverlay) { const p = JSON.parse(rawOverlay); if (p && typeof p === 'object') catalogOverlay = p; }
-    } catch (e) { catalogOverlay = {}; }
-    function saveCatalogOverlay() {
-      try { localStorage.setItem(OVERLAY_KEY, JSON.stringify(catalogOverlay)); return true; }
-      catch (e) { return false; }
-    }
-    function applyCatalogOverlay() {
-      Object.keys(catalogOverlay).forEach(itemId => {
-        if (itemId.startsWith('scan-')) return; // scanned products edit their own record
-        const ov = catalogOverlay[itemId];
-        if (!ov || typeof ov !== 'object') return;
-        const found = findCatalogItemById(itemId);
-        if (!found) return;
-        const item = found.item;
-        if (typeof ov.name === 'string' && ov.name) item.name = ov.name;
-        if (typeof ov.price === 'number' && ov.price > 0) item.userPrice = ov.price;
-        if (Object.prototype.hasOwnProperty.call(ov, 'img')) item.img = ov.img || '';
-        const targetBrandId = ov.brandId || found.brand.brandId;
-        const targetSeries = ov.seriesName || 'Unassigned';
-        if (targetBrandId === found.brand.brandId && targetSeries === found.series.seriesName) return;
-        // Re-file the item into the edited brand / series group.
-        const srcItems = found.series.items;
-        const idx = srcItems.indexOf(item);
-        if (idx >= 0) srcItems.splice(idx, 1);
-        let brand = CATALOG.find(b => b.brandId === targetBrandId);
-        if (!brand) {
-          brand = { brandId: targetBrandId, brandName: ov.brandName || brandDisplayName(targetBrandId), series: [] };
-          CATALOG.push(brand);
-        }
-        let series = brand.series.find(s => s.seriesName.toLowerCase() === targetSeries.toLowerCase());
-        if (!series) {
-          series = {
-            seriesId: (targetSeries === 'Unassigned' && targetBrandId === 'scanned')
-              ? 'scanned-unassigned'
-              : 'scan-series-' + slugify(targetBrandId + '-' + targetSeries),
-            seriesName: targetSeries,
-            items: []
-          };
-          brand.series.push(series);
-        }
-        series.items.push(item);
-      });
-    }
+    // Edits write straight to the products row (see saveEditSheet) —
+    // the local catalog overlay that used to live here retired.
 
     // =========================================================
     // 2. PERSISTENT STATE (LOCALSTORAGE)
@@ -2467,12 +2466,10 @@
       if (raw) {
         try {
           state = { ...state, ...JSON.parse(raw) };
-          // Drop any pre-Round-3 local counts for catalog products: the
-          // database is the source of truth now. Scanned-product counts
-          // (scan- ids — still local records until Stage B) survive.
-          const keptCounts = {};
-          Object.keys(state.counts || {}).forEach(k => { if (String(k).startsWith('scan-')) keptCounts[k] = state.counts[k]; });
-          state.counts = keptCounts;
+          // Counts are never read back from local storage: the
+          // database is the source of truth and section 0 hydrates
+          // state.counts from inventory_counts at load.
+          state.counts = {};
           return;
         } catch (e) {}
       }
@@ -2480,13 +2477,9 @@
     }
 
     function saveState() {
-      // Round 3: only UI state persists locally. Counts for catalog
-      // products live in Supabase (section 0) and are never written here;
-      // scanned-product counts (scan- ids) ride along until Stage B moves
-      // those products into the database too.
-      const scanCounts = {};
-      Object.keys(state.counts || {}).forEach(k => { if (String(k).startsWith('scan-')) scanCounts[k] = state.counts[k]; });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, counts: scanCounts }));
+      // Only UI state persists locally. Counts live in Supabase
+      // (section 0) and are never written here.
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, counts: {} }));
     }
 
     function resetDemoState() {
@@ -2564,10 +2557,17 @@
       if (!target) return null;
       const all = [];
       CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => all.push({ brand: b, series: s, item: it }))));
-      // Learned codes first (catalog has no barcode/sku fields to match against).
-      const learnedId = learnMap[target];
-      if (learnedId) {
-        const hit = all.find(x => x.item.id === learnedId);
+      // A product's own approved barcode matches first (products.barcode
+      // is written only when an assignment is approved — section 0).
+      const direct = all.find(x => x.item.barcode && normalizeCode(x.item.barcode) === target);
+      if (direct) return direct;
+      // An approved assignment is a learned code too: a product can
+      // carry more than one (e.g. a UPC and an EAN printing), and the
+      // single displayed code (products.barcode) must not hide the rest.
+      const asgHit = dbAssignments.find(a => a.state === 'approved' && normalizeCode(a.barcode) === target);
+      if (asgHit) {
+        const key = legacyByProductUuid[asgHit.product_id];
+        const hit = key != null ? all.find(x => String(x.item.id) === String(key)) : null;
         if (hit) return hit;
       }
       // Typing a flavour name (or a code) still finds it — indexed search
@@ -2593,8 +2593,7 @@
       if (!tokens.length) return all.slice(0, max);
       const scored = [];
       for (const x of all) {
-        let learnedCode = '';
-        for (const k of Object.keys(learnMap)) { if (learnMap[k] === x.item.id) { learnedCode = k; break; } }
+        const learnedCode = assignmentCodeByProduct[productUuidByLegacy[x.item.id]] || '';
         const fields = [
           x.item.name.toLowerCase(),
           x.brand.brandName.toLowerCase(),
@@ -2622,45 +2621,31 @@
       return scored.slice(0, max);
     }
 
-    // On-device barcode learn map: the catalog has NO barcode/UPC fields, so a
-    // code is learned once by picking the flavour, then stored locally.
-    const LEARN_KEY = 'puffbuddy_barcode_learn_v1';
-    let learnMap = {};
-    try { learnMap = JSON.parse(localStorage.getItem(LEARN_KEY) || '{}') || {}; } catch (e) { learnMap = {}; }
+    // Learned codes are barcode_assignments rows in Supabase (section
+    // 0): a code is a proposal until Reddy approves it in Review, and
+    // approval is what writes products.barcode. Codes he said are not
+    // needed are 'rejected' rows (rejectedCodes in section 0), so no
+    // device ever re-prompts for them. The on-device learn-map and
+    // ignored-map that used to live here retired in Stage B.
     let pendingLearnCode = null;
-    // Raw code as scanned, per item id — so the tile shows the code exactly
-    // as it came off the product (e.g. a leading zero), not the normalized
-    // learn-map key. In-memory only; the learn-map key is the fallback.
+    // Raw code as scanned, per item id — so the tile shows the code
+    // exactly as it came off the product (e.g. a leading zero), not the
+    // normalized key. In-memory only; the product's barcode or its
+    // assignment is the fallback.
     let scannedCodeByItem = {};
 
-    // Codes Reddy said are not needed: remembered so a rescan never
-    // re-prompts for them.
-    const IGNORED_KEY = 'puffbuddy_barcode_ignored_v1';
-    let ignoredMap = {};
-    try { ignoredMap = JSON.parse(localStorage.getItem(IGNORED_KEY) || '{}') || {}; } catch (e) { ignoredMap = {}; }
-    function saveIgnoredMap() {
-      try { localStorage.setItem(IGNORED_KEY, JSON.stringify(ignoredMap)); } catch (e) {}
-    }
-
-    // Scan activity log: every scanned-product event is recorded — when,
-    // what (name + barcode), who (Reddy — the only user right now;
-    // recorded anyway for when the app has accounts), and what changed.
-    // Shown as a compact, collapsed "Recent activity" list at the
-    // bottom of the Count view.
-    const ACTIVITY_KEY = 'puffbuddy_scan_activity_v1';
-    const SCAN_ACTOR = 'Reddy';
-    let scanActivity = loadJsonKey(ACTIVITY_KEY);
-    function saveScanActivity() {
-      try { localStorage.setItem(ACTIVITY_KEY, JSON.stringify(scanActivity.slice(-100))); return true; }
-      catch (e) { return false; }
-    }
+    // Scan activity: every lifecycle event is an activity_log row in
+    // Supabase (section 0, sbLogActivity) — when, what, who (the
+    // signed-in user) and what changed, carried in the row's detail.
+    // The list below renders the latest rows from the database, so
+    // every device sees the same history. The local activity store
+    // that used to live here retired in Stage B.
     function logScanActivity(action, rec, detail) {
       if (!rec) return;
-      scanActivity.push({ at: Date.now(), action, name: rec.name || '', code: rec.code || '', actor: SCAN_ACTOR, detail: detail || '' });
-      if (scanActivity.length > 100) scanActivity = scanActivity.slice(-100);
-      saveScanActivity();
+      const uuid = rec.uuid || (rec.id ? productUuidByLegacy[rec.id] : null) || null;
+      sbLogActivity(action, uuid, { name: rec.name || '', code: rec.code || '', detail: detail || '' });
     }
-    const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed', code: 'Added code', 'code-removed': 'Removed code' };
+    const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed', rejected: 'Rejected', archived: 'Archived', code: 'Added code', 'code-removed': 'Removed code' };
     let activityLogOpen = false;
     function toggleActivityLog() {
       activityLogOpen = !activityLogOpen;
@@ -2669,16 +2654,19 @@
     function renderActivityLog() {
       const wrap = document.getElementById('activity-log');
       if (!wrap) return;
-      if (!scanActivity.length) { wrap.style.display = 'none'; return; }
+      if (!dbActivity.length) { wrap.style.display = 'none'; return; }
       wrap.style.display = 'block';
-      document.getElementById('activity-count').textContent = `(${scanActivity.length})`;
+      document.getElementById('activity-count').textContent = `(${dbActivity.length})`;
       document.getElementById('activity-chevron').textContent = activityLogOpen ? '▾' : '›';
       const list = document.getElementById('activity-list');
       list.style.display = activityLogOpen ? 'block' : 'none';
       if (!activityLogOpen) { list.innerHTML = ''; return; }
       const fmt = (at) => new Date(at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      list.innerHTML = [...scanActivity].reverse().slice(0, 10).map(e => `
-        <div class="activity-row">${escHtml(fmt(e.at))} · ${escHtml(ACTIVITY_VERBS[e.action] || e.action)} “${escHtml(e.name)}”${e.code ? ' · Code ' + escHtml(e.code) : ''} · ${escHtml(e.actor)}${e.detail ? ' — ' + escHtml(e.detail) : ''}</div>`).join('');
+      list.innerHTML = dbActivity.slice(0, 10).map(e => {
+        const d = e.detail || {};
+        return `
+        <div class="activity-row">${escHtml(fmt(e.created_at))} · ${escHtml(ACTIVITY_VERBS[e.action] || e.action)} “${escHtml(d.name || '')}”${d.code ? ' · Code ' + escHtml(d.code) : ''} · ${escHtml(e.actor || '')}${d.detail ? ' — ' + escHtml(d.detail) : ''}</div>`;
+      }).join('');
     }
     function brandSeriesDetail(rec) {
       const bits = [];
@@ -2747,6 +2735,8 @@
     // errors) replace the line and hide the info button; see setScanStatus.
     const SCAN_READY_TEXT = 'Ready to scan';
     function setScanStatus(text, color) {
+      // Any newer status supersedes a pending transient revert.
+      transientStatusToken++;
       const statusEl = document.getElementById('scan-status');
       if (statusEl) { statusEl.textContent = text; statusEl.style.color = color || ''; }
       const infoBtn = document.getElementById('scan-status-info-btn');
@@ -2761,8 +2751,8 @@
     // means the timer never wipes a status that came after it.
     let transientStatusToken = 0;
     function showTransientStatus(text, color, ms) {
-      const token = ++transientStatusToken;
       setScanStatus(text, color);
+      const token = transientStatusToken;
       setTimeout(() => { if (token === transientStatusToken) setScanStatus(SCAN_READY_TEXT); }, ms || 2500);
     }
     // Info buttons: tap to show/hide the hint text behind them. Delegated,
@@ -2908,17 +2898,43 @@
       }, 0);
     });
 
+    // A product whose own approved barcode is this code, or null. The
+    // search fallback in findCatalogItemByCode also matches proposed
+    // (pending) codes — those must NOT land on a tile, so the scan flow
+    // checks this first.
+    function findItemByBarcode(rawCode) {
+      const target = normalizeCode(rawCode);
+      if (!target) return null;
+      for (const b of CATALOG) for (const s of b.series) {
+        const hit = s.items.find(it => it.barcode && normalizeCode(it.barcode) === target);
+        if (hit) return { brand: b, series: s, item: hit };
+      }
+      return null;
+    }
+
     function handleBarcodeScan(rawCode, fromCamera) {
       const cleaned = String(rawCode || '').trim();
       const statusEl = document.getElementById('scan-status');
       if (!cleaned) return;
       if (!appReady) return; // sign-in gate: no data loaded, no scan actions
 
+      // A code with a pending assignment is still a proposal: unless it
+      // is another product's confirmed barcode today, a scan lands on
+      // the Review row where the decision waits — never on a tile.
+      const paHit = pendingAssignmentForCode(normalizeCode(cleaned));
+      if (paHit && !findItemByBarcode(cleaned)) {
+        hideLearnPicker();
+        setScanStatus(`Scanned: ${cleaned} — awaiting your approval in Review`, 'var(--green-text)');
+        const pProd = pendingDbProducts.find(p => p.uuid === paHit.product_id);
+        openPendingReview(pProd ? pProd.id : 'asg-' + paHit.id);
+        return;
+      }
+
       const match = findCatalogItemByCode(cleaned);
       // Manual / HID scans beep too — but only for code-like input (digits).
       // Typed flavour names don't beep. Camera scans already beeped in the
       // decode loop, so fromCamera skips it here (no double beep).
-      const viaLearn = !!learnMap[normalizeCode(cleaned)];
+      const viaLearn = !!pendingAssignmentForCode(normalizeCode(cleaned)) || rejectedCodes.has(normalizeCode(cleaned));
       if (!fromCamera && /^[0-9][0-9\- ]*$/.test(cleaned) && (viaLearn || !match)) scanFeedback(cleaned);
 
       if (match) {
@@ -2946,7 +2962,7 @@
       }
 
       // Code Reddy already said is not needed: never re-prompt for it.
-      if (ignoredMap[normalizeCode(cleaned)]) {
+      if (rejectedCodes.has(normalizeCode(cleaned))) {
         hideLearnPicker();
         const inputEl = document.getElementById('barcode-input');
         if (inputEl) inputEl.value = '';
@@ -3008,15 +3024,20 @@
       showNewProductPage();
     }
 
-    // Ignore: remember the code so a rescan never re-prompts for it.
-    // The Camera Scan button covers re-scanning; the sheet no longer
-    // carries a cancel-and-rescan choice.
-    function ignoreScannedCode() {
+    // Ignore: record the code as a rejected assignment so a rescan
+    // never re-prompts for it — on any device, not just this one.
+    async function ignoreScannedCode() {
       const code = pendingLearnCode;
       if (!code) return;
-      ignoredMap[normalizeCode(code)] = { code, at: Date.now() };
-      saveIgnoredMap();
-      logScanActivity('ignored', { name: 'Scanned product ' + code, code }, 'Not needed');
+      try {
+        const row = await sbInsertAssignment({ barcode: code, product_id: null, state: 'rejected', source: 'scan' });
+        dbAssignments.push(row);
+        rebuildAssignmentIndexes();
+        logScanActivity('ignored', { name: 'Scanned product ' + code, code }, 'Not needed');
+      } catch (e) {
+        setScanStatus('Could not save that — check the connection and try again.', 'var(--red-text)');
+        return;
+      }
       hideLearnPicker();
       const inputEl = document.getElementById('barcode-input');
       if (inputEl) inputEl.value = '';
@@ -3070,8 +3091,8 @@
       if (!wrap) return;
       const list = document.getElementById('pending-list');
       const chip = document.getElementById('pending-chip');
-      const dbPending = pendingDbProducts;
-      const totalPending = scannedPending.length + dbPending.length;
+      const asgRows = reviewAssignments();
+      const totalPending = pendingDbProducts.length + asgRows.length;
       if (!totalPending) {
         pendingListOpen = false;
         wrap.style.display = 'none';
@@ -3088,12 +3109,12 @@
       wrap.style.display = pendingListOpen ? 'block' : 'none';
       if (!pendingListOpen) return;
       document.getElementById('pending-count').textContent = `(${totalPending})`;
-      list.innerHTML = scannedPending.map(r => `
+      list.innerHTML = pendingDbProducts.map(r => `
         <div class="pending-row ${pendingHighlightId === r.id ? 'flash' : ''}" id="pending-row-${r.id}">
           ${r.img ? `<div class="flavor-thumb"><span class="no-photo">No photo</span><img src="${escHtml(r.img)}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div class="flavor-thumb"><span class="no-photo">No photo</span></div>`}
           <div class="pending-main">
             <input class="pending-name-input" type="text" value="${escHtml(r.name)}" onchange="renamePendingItem('${r.id}', this.value)" />
-            <div class="pending-code">Barcode ${escHtml(r.code)} · Scanned ${new Date(r.createdAt).toLocaleDateString()}${pendingMetaLine(r)}</div>
+            <div class="pending-code">${r.code ? 'Barcode ' + escHtml(r.code) + ' · ' : ''}Scanned ${new Date(r.createdAt).toLocaleDateString()}${pendingMetaLine(r)}</div>
           </div>
           <div class="pending-actions">
             <button type="button" class="btn-mini-outline" onclick="openEditSheet('${r.id}')">Edit</button>
@@ -3101,20 +3122,31 @@
             <button type="button" class="btn-mini-outline" onclick="removePendingItem('${r.id}')">Remove</button>
           </div>
         </div>`).join('');
-      // Database pending products (pending_approval = true) ride the same
-      // list. Their Approve / Remove decisions are Stage B — those writes
-      // are policy-blocked for signed-in users today (see RUN-RECORD) —
-      // so Stage A renders the rows without action buttons that could
-      // not work.
-      if (dbPending.length) {
-        list.insertAdjacentHTML('beforeend', dbPending.map(r => `
-        <div class="pending-row ${pendingHighlightId === r.id ? 'flash' : ''}" id="pending-row-${r.id}">
-          ${r.img ? `<div class="flavor-thumb"><span class="no-photo">No photo</span><img src="${escHtml(r.img)}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div class="flavor-thumb"><span class="no-photo">No photo</span></div>`}
+      // Pending code assignments for products that are already approved
+      // ride the same list: approving one writes the product's barcode
+      // (completing a move off another product first, if it carries the
+      // code today); Remove rejects the proposal. A pending product's
+      // own assignments are decided with the product, not listed here.
+      if (asgRows.length) {
+        list.insertAdjacentHTML('beforeend', asgRows.map(a => {
+          const owner = findCodeOwner(normalizeCode(a.barcode), a.product_id);
+          const target = pendingDbProducts.find(p => p.uuid === a.product_id) || null;
+          const key = legacyByProductUuid[a.product_id];
+          const found = key ? findCatalogItemById(key) : null;
+          const img = target ? target.img : (found ? found.item.img : '');
+          return `
+        <div class="pending-row ${pendingHighlightId === 'asg-' + a.id ? 'flash' : ''}" id="pending-row-asg-${a.id}">
+          ${img ? `<div class="flavor-thumb"><span class="no-photo">No photo</span><img src="${escHtml(img)}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div class="flavor-thumb"><span class="no-photo">No photo</span></div>`}
           <div class="pending-main">
-            <div class="pending-name-static">${escHtml(r.name)}</div>
-            <div class="pending-code">${r.code ? 'Barcode ' + escHtml(r.code) + ' · ' : ''}New flavour${pendingMetaLine(r)}</div>
+            <div class="pending-name-static">${escHtml(productNameForUuid(a.product_id))}</div>
+            <div class="pending-code">Barcode ${escHtml(a.barcode)} · Link this code to this product${owner ? ' · On “' + escHtml(owner.name) + '” now' : ''}</div>
           </div>
-        </div>`).join(''));
+          <div class="pending-actions">
+            <button type="button" class="btn-mini-blue" onclick="approveAssignment('${a.id}')">Approve</button>
+            <button type="button" class="btn-mini-outline" onclick="rejectAssignment('${a.id}')">Remove</button>
+          </div>
+        </div>`;
+        }).join(''));
       }
     }
     function openPendingReview(id) {
@@ -3141,15 +3173,16 @@
       const wrap = document.getElementById('scan-result-wrap');
       if (wrap) scrollIntoUsableView(wrap, 'smooth');
     }
-    function renamePendingItem(id, name) {
-      const rec = scannedPending.find(r => r.id === id);
+    async function renamePendingItem(id, name) {
+      const rec = pendingDbProducts.find(r => r.id === id);
       if (!rec) return;
       const n = String(name || '').trim();
-      if (!n) return;
+      if (!n || n === rec.name) return;
       const oldName = rec.name;
+      try { await sbUpdateProduct(rec.uuid, { flavour: n }); }
+      catch (e) { setScanStatus('Could not rename — ' + e.message, 'var(--red-text)'); renderPendingReview(); return; }
       rec.name = n;
-      logScanActivity('renamed', { name: n, code: rec.code }, '"' + oldName + '" → "' + n + '"');
-      saveScannedStores();
+      logScanActivity('renamed', { name: n, code: rec.code || '', uuid: rec.uuid }, '"' + oldName + '" → "' + n + '"');
       resetScanField();
       // Land back on this product's Review card (highlighted, Approve /
       // Remove visible) instead of a re-rendered list with no next action.
@@ -3164,26 +3197,97 @@
         if (row) scrollIntoUsableView(row, 'smooth');
       }, 250);
     }
-    function approvePendingItem(id) {
-      const i = scannedPending.findIndex(r => r.id === id);
-      if (i < 0) return;
-      const rec = scannedPending.splice(i, 1)[0];
-      rec.pendingApproval = false;
-      rec.approvedAt = Date.now();
-      scannedApproved.push(rec);
-      saveScannedStores();
-      rebuildScannedCatalog();
-      logScanActivity('approved', rec, brandSeriesDetail(rec));
-      landOnScannedProduct(rec);
+    async function approvePendingItem(id) {
+      const entry = pendingDbProducts.find(r => r.id === id);
+      if (!entry) return;
+      const uuid = entry.uuid;
+      try {
+        await sbUpdateProduct(uuid, { approval_state: 'approved' });
+        // The product's own code proposals are decided with it:
+        // approving the product approves its pending assignments, and
+        // the first approved code becomes the product's barcode.
+        const mine = pendingAssignments.filter(a => a.product_id === uuid);
+        let barcode = null;
+        for (const a of mine) {
+          await sbUpdateAssignment(a.id, { state: 'approved', decided_at: new Date().toISOString() });
+          a.state = 'approved';
+          if (!barcode) barcode = a.barcode;
+        }
+        if (barcode) await sbUpdateProduct(uuid, { barcode });
+        logScanActivity('approved', { name: entry.name, code: barcode || entry.code || '', uuid }, brandSeriesDetail(entry));
+      } catch (e) { setScanStatus('Could not approve — ' + e.message, 'var(--red-text)'); return; }
+      // Reload from the database so the catalog, counts and indexes all
+      // reflect the new state, then land on the product's tile.
+      try { await loadAppData(); } catch (e) {}
+      const itemKey = legacyByProductUuid[uuid];
+      const found = itemKey ? findCatalogItemById(itemKey) : null;
+      if (found) landOnScannedProduct({ id: itemKey, brandId: found.brand.brandId, pendingApproval: false });
+      else renderCountScreen();
       resetScanField();
     }
-    function removePendingItem(id) {
-      const rec = scannedPending.find(r => r.id === id);
-      if (rec) logScanActivity('removed', rec, '');
-      scannedPending = scannedPending.filter(r => r.id !== id);
-      for (const k of Object.keys(learnMap)) if (learnMap[k] === id) delete learnMap[k];
-      try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
-      saveScannedStores();
+    async function removePendingItem(id) {
+      const entry = pendingDbProducts.find(r => r.id === id);
+      if (!entry) return;
+      const uuid = entry.uuid;
+      try {
+        // Nothing is ever deleted: Remove retires the product to
+        // approval_state 'rejected' — invisible everywhere, retained in
+        // the database — and its pending code proposals are rejected
+        // with it.
+        await sbUpdateProduct(uuid, { approval_state: 'rejected' });
+        const mine = pendingAssignments.filter(a => a.product_id === uuid);
+        for (const a of mine) {
+          await sbUpdateAssignment(a.id, { state: 'rejected', decided_at: new Date().toISOString() });
+          a.state = 'rejected';
+        }
+        logScanActivity('rejected', { name: entry.name, code: entry.code || '', uuid }, 'Removed from Review');
+      } catch (e) { setScanStatus('Could not save — ' + e.message, 'var(--red-text)'); return; }
+      pendingDbProducts = pendingDbProducts.filter(r => r.id !== id);
+      rebuildAssignmentIndexes();
+      resetScanField();
+      renderCountScreen();
+    }
+    async function approveAssignment(id) {
+      const a = dbAssignments.find(x => x.id === id);
+      if (!a) return;
+      const uuid = a.product_id;
+      const code = a.barcode;
+      try {
+        // The move completes here: if another product carries this code
+        // today, approving takes it off that product first — a code
+        // belongs to exactly one product — and the move is logged.
+        const owner = findCodeOwner(normalizeCode(code), uuid);
+        let movedFrom = null;
+        if (owner && owner.uuid) {
+          const ownerKey = legacyByProductUuid[owner.uuid];
+          const of = ownerKey ? findCatalogItemById(ownerKey) : null;
+          if (of && of.item.barcode && normalizeCode(of.item.barcode) === normalizeCode(code)) {
+            await sbUpdateProduct(owner.uuid, { barcode: null });
+            of.item.barcode = null;
+            movedFrom = owner.name;
+          }
+        }
+        await sbUpdateAssignment(id, { state: 'approved', decided_at: new Date().toISOString() });
+        a.state = 'approved';
+        await sbUpdateProduct(uuid, { barcode: code });
+        const key = legacyByProductUuid[uuid];
+        const f = key ? findCatalogItemById(key) : null;
+        if (f) f.item.barcode = code;
+        rebuildAssignmentIndexes();
+        logScanActivity('approved', { name: productNameForUuid(uuid), code, uuid }, movedFrom ? 'Code moved from ' + movedFrom : 'Code approved');
+      } catch (e) { setScanStatus('Could not approve that code — ' + e.message, 'var(--red-text)'); return; }
+      resetScanField();
+      renderCountScreen();
+    }
+    async function rejectAssignment(id) {
+      const a = dbAssignments.find(x => x.id === id);
+      if (!a) return;
+      try {
+        await sbUpdateAssignment(id, { state: 'rejected', decided_at: new Date().toISOString() });
+        a.state = 'rejected';
+        rebuildAssignmentIndexes();
+        logScanActivity('rejected', { name: productNameForUuid(a.product_id), code: a.barcode, uuid: a.product_id }, 'Code not linked');
+      } catch (e) { setScanStatus('Could not save — ' + e.message, 'var(--red-text)'); return; }
       resetScanField();
       renderCountScreen();
     }
@@ -3194,8 +3298,16 @@
     // never rewritten. Either way the editor can also attach the
     // product's barcode (type it or scan it) — the code links through
     // the learn-map, so a later scan finds the product directly.
-    function findScannedRec(id) {
-      return scannedPending.find(r => r.id === id) || scannedApproved.find(r => r.id === id) || null;
+    // The editor's target, whichever list the product lives in: a
+    // pending product (Review) or an approved one (the catalog). Every
+    // product is a database row now, so the descriptor always carries
+    // its uuid — edits write to that row.
+    function resolveEditTarget(itemId) {
+      const p = pendingDbProducts.find(r => r.id === itemId);
+      if (p) return { uuid: p.uuid, itemKey: null, name: p.name || '', brandId: p.brandId || 'scanned', brandName: p.brandName || '', seriesName: p.seriesName || '', price: (typeof p.price === 'number' ? p.price : null), img: p.img || '', code: p.code || '' };
+      const found = findCatalogItemById(itemId);
+      if (!found) return null;
+      return { uuid: productUuidByLegacy[itemId], itemKey: itemId, name: found.item.name || '', brandId: found.brand.brandId, brandName: found.brand.brandName, seriesName: found.series.seriesName || '', price: (typeof found.item.userPrice === 'number' ? found.item.userPrice : null), img: found.item.img || '', code: codeForItem(found.item) || '' };
     }
     function brandDisplayName(brandId) {
       const known = { 'foger': 'Foger', 'geek-bar': 'Geek Bar', 'fifty-bar': 'Fifty Bar', 'lost-mary': 'Lost Mary', 'scanned': 'Scanned products' };
@@ -3204,6 +3316,7 @@
       return b ? b.brandName : String(brandId || '');
     }
     let editTargetId = null;
+    let editTargetUuid = null;
     let editPhotoDataUrl = null;
     let editPhotoRemoved = false;
     // Barcode section state (edit any product): the code linked to the
@@ -3282,42 +3395,52 @@
       if (oldRec.img !== rec.img) changed.push('Photo');
       return changed.length ? changed.join(', ') : 'No changes';
     }
-    function saveNewProductDraft() {
+    async function saveNewProductDraft() {
       const code = newProductDraft.code;
-      const rec = { id: 'scan-' + Date.now().toString(36), code, createdAt: Date.now(), pendingApproval: true,
-        brandId: 'scanned', brandName: 'Scanned products', seriesName: 'Unassigned', price: null, img: '' };
-      const name = readEditFormInto(rec);
+      const tmp = { name: '', brandId: 'scanned', brandName: 'Scanned products', seriesName: 'Unassigned', price: null, img: '' };
+      const name = readEditFormInto(tmp);
       if (!name) { document.getElementById('edit-name').focus(); return; }
-      scannedPending.push(rec);
-      if (!saveScannedStores()) {
-        scannedPending.pop();
-        showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
-        return; // keep the page open so nothing is lost
-      }
-      learnMap[normalizeCode(code)] = rec.id;
-      try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
-      logScanActivity('added', rec, brandSeriesDetail(rec));
+      // A real products row, born pending: it waits in Review like any
+      // new flavour, and its scanned code goes through the assignment
+      // flow (a pending proposal — approval writes products.barcode).
+      const fields = { brand: tmp.brandName, series: tmp.seriesName, series_slug: seriesSlugFor(tmp.brandName, tmp.seriesName), flavour: tmp.name, photo_url: tmp.img || null, approval_state: 'pending' };
+      if (priceColumnOk && typeof tmp.price === 'number' && tmp.price > 0) fields.user_price = tmp.price;
+      let row = null;
+      try { row = await sbInsertProduct(fields); }
+      catch (e) { showNpSaveError('Couldn’t save — ' + e.message); return; } // keep the page open so nothing is lost
+      const entry = {
+        id: 'dbp-' + row.id, uuid: row.id, dbPending: true, code, name: tmp.name,
+        createdAt: Date.now(), pendingApproval: true,
+        brandId: tmp.brandId, brandName: tmp.brandName, seriesName: tmp.seriesName,
+        price: (typeof tmp.price === 'number' && tmp.price > 0) ? tmp.price : null, img: tmp.img || ''
+      };
+      pendingDbProducts.push(entry);
+      let codeLinked = true;
+      try {
+        const asg = await sbInsertAssignment({ barcode: code, product_id: row.id, state: 'pending', source: 'scan' });
+        dbAssignments.push(asg);
+      } catch (e) { codeLinked = false; }
+      rebuildAssignmentIndexes();
+      logScanActivity('added', { name: tmp.name, code, uuid: row.id }, brandSeriesDetail(tmp));
       newProductDraft = null;
       // Save and exit: back to ready-to-scan (no landing on the product).
       exitNewProductPage();
-      showTransientStatus('Saved: ' + rec.name, 'var(--green-text)');
+      showTransientStatus(codeLinked ? 'Saved: ' + tmp.name : 'Saved: ' + tmp.name + ' (code link failed — add it from Edit)', 'var(--green-text)');
     }
     // The editor opens for ANY product now: scanned products edit their
     // record; catalog products edit through the local overlay (the
     // catalog data in this file is never rewritten).
     function openEditSheet(itemId) {
-      const rec = findScannedRec(itemId);
-      const found = rec ? null : findCatalogItemById(itemId);
-      if (!rec && !found) return;
+      const target = resolveEditTarget(itemId);
+      if (!target) return;
       newProductDraft = null;
       editTargetId = itemId;
+      editTargetUuid = target.uuid;
       stopEditorScan();
       codeConflictApproved = false;
       codeConflictOwner = null;
       document.getElementById('np-title').textContent = 'Edit product';
-      const cur = rec
-        ? { name: rec.name || '', brandId: rec.brandId || 'scanned', brandName: rec.brandName || '', seriesName: rec.seriesName || '', price: rec.price, img: rec.img || '', code: rec.code || '' }
-        : { name: found.item.name || '', brandId: found.brand.brandId, brandName: found.brand.brandName, seriesName: found.series.seriesName || '', price: (typeof found.item.userPrice === 'number' ? found.item.userPrice : null), img: found.item.img || '', code: codeForItem(found.item) || '' };
+      const cur = target;
       editPhotoDataUrl = cur.img || null;
       editPhotoRemoved = false;
       document.getElementById('edit-name').value = cur.name;
@@ -3375,7 +3498,7 @@
       const names = new Set();
       const brand = CATALOG.find(b => b.brandId === brandId);
       if (brand) brand.series.forEach(s => { if (s.seriesName && s.seriesName !== 'Unassigned') names.add(s.seriesName); });
-      for (const r of [...scannedPending, ...scannedApproved]) {
+      for (const r of pendingDbProducts) {
         const rid = r.brandId || 'scanned';
         if (rid === brandId && r.seriesName && r.seriesName !== 'Unassigned') names.add(r.seriesName);
       }
@@ -3472,19 +3595,19 @@
       input.focus();
     }
     // Who currently owns a code (a DIFFERENT product), if anyone: a
-    // learned link, or a scanned product whose own code it is.
-    function findCodeOwner(norm, excludeId) {
+    // product carrying it as its approved barcode, a pending product
+    // whose code it is, or another product's live assignment.
+    function findCodeOwner(norm, excludeUuid) {
       if (!norm) return null;
-      const lid = learnMap[norm];
-      if (lid && lid !== excludeId) {
-        const r = findScannedRec(lid);
-        if (r) return { id: lid, name: r.name, rec: r };
-        const f = findCatalogItemById(lid);
-        if (f) return { id: lid, name: f.item.name, rec: null };
+      for (const b of CATALOG) for (const s of b.series) for (const it of s.items) {
+        const uuid = productUuidByLegacy[it.id];
+        if (uuid && uuid !== excludeUuid && it.barcode && normalizeCode(it.barcode) === norm) return { id: it.id, uuid, name: it.name };
       }
-      for (const r of [...scannedPending, ...scannedApproved]) {
-        if (r.id !== excludeId && r.code && normalizeCode(r.code) === norm) return { id: r.id, name: r.name, rec: r };
+      for (const p of pendingDbProducts) {
+        if (p.uuid !== excludeUuid && p.code && normalizeCode(p.code) === norm) return { id: p.id, uuid: p.uuid, name: p.name };
       }
+      const a = dbAssignments.find(x => x.state !== 'rejected' && normalizeCode(x.barcode) === norm && x.product_id !== excludeUuid);
+      if (a) return { id: null, uuid: a.product_id, name: productNameForUuid(a.product_id) };
       return null;
     }
     function planEditorCodeChange() {
@@ -3637,19 +3760,46 @@
       if (btn) btn.textContent = 'Scan';
     }
 
-    function saveEditSheet() {
+    // The product's confirmed barcode (products.barcode), normalized —
+    // '' when the product carries none. A pending proposal does not count.
+    function confirmedBarcodeNorm(uuid) {
+      const key = legacyByProductUuid[uuid];
+      const f = key ? findCatalogItemById(key) : null;
+      return (f && f.item.barcode) ? normalizeCode(f.item.barcode) : '';
+    }
+    // Detach a code from a product: clear products.barcode if the code
+    // was confirmed there, and reject its assignment rows so the
+    // proposal trail stays honest. Nothing is deleted.
+    async function unlinkProductCode(target, plan) {
+      const mine = dbAssignments.filter(a => a.product_id === target.uuid && normalizeCode(a.barcode) === plan.oldNorm && a.state !== 'rejected');
+      for (const a of mine) {
+        await sbUpdateAssignment(a.id, { state: 'rejected', decided_at: new Date().toISOString() });
+        a.state = 'rejected';
+      }
+      const key = legacyByProductUuid[target.uuid];
+      const f = key ? findCatalogItemById(key) : null;
+      if (f && f.item.barcode && normalizeCode(f.item.barcode) === plan.oldNorm) {
+        await sbUpdateProduct(target.uuid, { barcode: null });
+        f.item.barcode = null;
+      }
+      rebuildAssignmentIndexes();
+      logScanActivity('code-removed', { name: target.name, code: plan.oldRaw, uuid: target.uuid }, '');
+    }
+
+    async function saveEditSheet() {
       if (newProductDraft) { saveNewProductDraft(); return; }
-      const rec = findScannedRec(editTargetId);
-      const found = rec ? null : findCatalogItemById(editTargetId);
-      if (!rec && !found) { closeEditSheet(); return; }
+      const target = resolveEditTarget(editTargetId);
+      if (!target) { closeEditSheet(); return; }
       const nameVal = document.getElementById('edit-name').value.trim();
       if (!nameVal) { document.getElementById('edit-name').focus(); return; }
       // Barcode plan first: a code that already belongs to another
       // product is never silently stolen — warn and let him choose.
+      // The move itself completes when the assignment is approved in
+      // Review (that is what takes the code off the other product).
       const plan = planEditorCodeChange();
       let moveFrom = null;
       if (plan.action === 'link') {
-        const owner = findCodeOwner(plan.norm, editTargetId);
+        const owner = findCodeOwner(plan.norm, target.uuid);
         if (owner && !codeConflictApproved) {
           codeConflictOwner = owner;
           document.getElementById('edit-code-conflict-text').textContent = `This code is on “${owner.name}”. Move it to this product?`;
@@ -3663,66 +3813,55 @@
       hideCodeConflict();
       stopEditorScan();
 
-      let savedName = nameVal;
-      let editedDetail = 'No changes';
-      let editedLogRec = null;
-      if (!rec) {
-        // Catalog product: fields go to the overlay (saved first, so a
-        // storage failure leaves every other store untouched).
-        const item = found.item;
-        const old = { name: item.name, brandId: found.brand.brandId, seriesName: found.series.seriesName, price: (typeof item.userPrice === 'number' ? item.userPrice : null), img: item.img || '' };
-        const tmp = { name: '', brandId: '', brandName: '', seriesName: '', price: null, img: '' };
-        readEditFormInto(tmp);
-        catalogOverlay[editTargetId] = { name: tmp.name, brandId: tmp.brandId, brandName: tmp.brandName, seriesName: tmp.seriesName, price: tmp.price, img: tmp.img };
-        if (!saveCatalogOverlay()) {
-          delete catalogOverlay[editTargetId];
-          showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
-          return; // keep the page open so nothing is lost
-        }
-        applyCatalogOverlay();
-        editedDetail = editChangesDetail(old, tmp);
-        editedLogRec = { name: tmp.name, code: plan.action === 'link' ? plan.raw : (editCodeAtOpen.raw || '') };
-        savedName = tmp.name;
+      const tmp = { name: '', brandId: '', brandName: '', seriesName: '', price: null, img: '' };
+      readEditFormInto(tmp);
+      const old = { name: target.name, brandId: target.brandId, seriesName: target.seriesName, price: target.price, img: target.img };
+      // Fields write to the products row. The typed price is display-only
+      // (products.user_price) and never enters Wholesale math.
+      const patch = { flavour: tmp.name, brand: tmp.brandName, series: tmp.seriesName, series_slug: seriesSlugFor(tmp.brandName, tmp.seriesName), photo_url: tmp.img || null };
+      if (priceColumnOk) patch.user_price = (typeof tmp.price === 'number' && tmp.price > 0) ? tmp.price : null;
+      try { await sbUpdateProduct(target.uuid, patch); }
+      catch (e) { showNpSaveError('Couldn’t save — ' + e.message); return; } // keep the page open so nothing is lost
+      if (!priceColumnOk && tmp.price !== target.price) {
+        showNpSaveError('Saved the details, but the price has nowhere to land yet — the database has no price column.');
+        return;
       }
-      // Scanned side: the target's own record and/or the product giving
-      // the code up in a move.
-      if (rec || (moveFrom && moveFrom.rec)) {
-        if (moveFrom && moveFrom.rec) moveFrom.rec.code = '';
-        if (rec) {
-          const old = { name: rec.name, brandId: rec.brandId, seriesName: rec.seriesName, price: rec.price, img: rec.img };
-          readEditFormInto(rec);
-          if (plan.action === 'link') rec.code = plan.raw;
-          if (plan.action === 'unlink') rec.code = '';
-          editedDetail = editChangesDetail(old, rec);
-          editedLogRec = rec;
-          savedName = rec.name;
-        }
-        if (!saveScannedStores()) {
-          showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
-          return; // keep the page open so nothing is lost
-        }
-        if ((rec && scannedApproved.some(r => r.id === rec.id)) ||
-            (moveFrom && moveFrom.rec && scannedApproved.some(r => r.id === moveFrom.rec.id))) {
-          rebuildScannedCatalog();
-        }
-      }
-      if (editedDetail !== 'No changes' && editedLogRec) logScanActivity('edited', editedLogRec, editedDetail);
-      // Learn-map link / unlink — the code → product link every scan uses.
-      if (plan.action === 'link' || plan.action === 'unlink') {
-        if (plan.oldNorm && plan.oldNorm !== plan.norm && learnMap[plan.oldNorm] === editTargetId) delete learnMap[plan.oldNorm];
-        if (plan.action === 'link') learnMap[plan.norm] = editTargetId;
-        try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
+      // Code plan: a link is a proposal (a pending assignment) until it
+      // is approved in Review; an unlink detaches immediately.
+      try {
         if (plan.action === 'link') {
-          scannedCodeByItem[editTargetId] = plan.raw;
-          logScanActivity('code', { name: savedName, code: plan.raw }, moveFrom ? 'Moved from ' + moveFrom.name : '');
-        } else {
-          if (scannedCodeByItem[editTargetId] && normalizeCode(scannedCodeByItem[editTargetId]) === plan.oldNorm) delete scannedCodeByItem[editTargetId];
-          logScanActivity('code-removed', { name: savedName, code: plan.oldRaw }, '');
+          if (confirmedBarcodeNorm(target.uuid) !== plan.norm && !pendingAssignmentForCode(plan.norm, target.uuid)) {
+            const row = await sbInsertAssignment({ barcode: plan.raw, product_id: target.uuid, state: 'pending', source: 'edit' });
+            dbAssignments.push(row);
+            rebuildAssignmentIndexes();
+          }
+          // One proposed code per product: proposing a different code
+          // in the editor retires the product's earlier proposals (the
+          // old app had exactly one code field per product).
+          for (const old of dbAssignments.filter(a => a.product_id === target.uuid && a.state === 'pending' && normalizeCode(a.barcode) !== plan.norm)) {
+            try { await sbUpdateAssignment(old.id, { state: 'rejected', decided_at: new Date().toISOString() }); old.state = 'rejected'; } catch (e) {}
+          }
+          rebuildAssignmentIndexes();
+          scannedCodeByItem[target.itemKey || target.uuid] = plan.raw;
+          logScanActivity('code', { name: tmp.name, code: plan.raw, uuid: target.uuid }, moveFrom ? 'Proposed — on “' + moveFrom.name + '” until approved' : 'Proposed — awaiting approval');
+        } else if (plan.action === 'unlink') {
+          await unlinkProductCode(target, plan);
         }
+      } catch (e) { showNpSaveError('Saved the details, but the code change failed — ' + e.message); return; }
+      const detail = editChangesDetail(old, tmp);
+      if (detail !== 'No changes') {
+        logScanActivity('edited', { name: tmp.name, code: plan.action === 'link' ? plan.raw : (editCodeAtOpen.raw || ''), uuid: target.uuid }, detail);
+      }
+      // Reflect the database truth locally (brand/series moves re-file
+      // the product; a pending product's Review row updates in place).
+      if (target.itemKey) { try { await loadAppData(); } catch (e) {} }
+      else {
+        const entry = pendingDbProducts.find(r => r.uuid === target.uuid);
+        if (entry) { entry.name = tmp.name; entry.brandId = tmp.brandId; entry.brandName = tmp.brandName; entry.seriesName = tmp.seriesName; entry.price = tmp.price; entry.img = tmp.img || ''; }
       }
       // Save and exit: back to ready-to-scan (no landing on the product).
       closeEditSheet();
-      showTransientStatus('Saved: ' + savedName, 'var(--green-text)');
+      showTransientStatus('Saved: ' + tmp.name, 'var(--green-text)');
     }
 
     function cancelLearn() {
@@ -3736,16 +3875,39 @@
       box.innerHTML = hits.map(x => `<button type="button" class="learn-result" onclick="learnCodeForItem('${x.item.id}')">${x.item.name} <span>${x.brand.brandName} · ${x.series.seriesName}</span></button>`).join('') || '<div class="learn-none">No flavours match that search.</div>';
     }
 
-    function learnCodeForItem(itemId) {
+    async function learnCodeForItem(itemId) {
       if (!pendingLearnCode) return;
-      learnMap[normalizeCode(pendingLearnCode)] = itemId;
-      try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
       const code = pendingLearnCode;
       const found = findCatalogItemById(itemId);
-      if (found) logScanActivity('assigned', { name: found.item.name, code }, found.brand.brandName + ' · ' + found.series.seriesName);
+      if (!found) return;
+      const uuid = productUuidByLegacy[itemId];
+      // Already this product's confirmed code: just land on it.
+      if (found.item.barcode && normalizeCode(found.item.barcode) === normalizeCode(code)) {
+        hideLearnPicker();
+        handleBarcodeScan(code);
+        resetScanField();
+        return;
+      }
+      // Assign = propose: a pending assignment row. The code becomes
+      // the product's barcode only when he approves it in Review —
+      // until then a rescan lands on that Review row, not the tile.
+      let asg = pendingAssignmentForCode(normalizeCode(code), uuid);
+      try {
+        if (!asg) {
+          asg = await sbInsertAssignment({ barcode: code, product_id: uuid, state: 'pending', source: 'scan' });
+          dbAssignments.push(asg);
+          rebuildAssignmentIndexes();
+        }
+        logScanActivity('assigned', { name: found.item.name, code, uuid }, found.brand.brandName + ' · ' + found.series.seriesName);
+      } catch (e) {
+        setScanStatus('Could not save that assignment — check the connection and try again.', 'var(--red-text)');
+        return;
+      }
       hideLearnPicker();
-      handleBarcodeScan(code);
-      resetScanField();
+      const inputEl = document.getElementById('barcode-input');
+      if (inputEl) inputEl.value = '';
+      setScanStatus(`Scanned: ${code} — awaiting your approval in Review`, 'var(--green-text)');
+      openPendingReview('asg-' + asg.id);
     }
 
     function dismissScanCard() {
@@ -3786,7 +3948,12 @@
       // Code belongs to THIS item (its own barcode, else a code learned to
       // it) — never a stale "last scanned" global, which once showed
       // another product's code on this tile.
-      const code = codeForItem(item);
+      // The code scanned to open this tile wins for THIS item (a
+      // product can carry several approved codes; the one in his hand
+      // is the one he expects to see). scannedCodeByItem is keyed by
+      // item and set only on a match for that item — never a stale
+      // global. After a reload it is empty and codeForItem answers.
+      const code = scannedCodeByItem[item.id] || codeForItem(item);
       const metaParts = [brand.brandName, series.seriesName];
       if (code) metaParts.push('Code ' + code);
       document.getElementById('scan-res-meta').textContent = metaParts.join(' · ');
@@ -4266,13 +4433,14 @@
       return 'No price yet';
     }
 
-    // The barcode that belongs to THIS item: its own barcode field first
-    // (scanned products carry one), else the raw code as scanned for it,
-    // else a code learned to it.
+    // The barcode that belongs to THIS item: its own approved barcode
+    // first, else the raw code as scanned for it this session, else a
+    // code proposed or approved for it in barcode_assignments.
     function codeForItem(item) {
       if (item.barcode) return item.barcode;
       if (scannedCodeByItem[item.id]) return scannedCodeByItem[item.id];
-      for (const k of Object.keys(learnMap)) if (learnMap[k] === item.id) return k;
+      const uuid = productUuidByLegacy[item.id];
+      if (uuid && assignmentCodeByProduct[uuid]) return assignmentCodeByProduct[uuid];
       return null;
     }
 
