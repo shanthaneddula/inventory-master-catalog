@@ -584,6 +584,22 @@
     .edit-photo-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .edit-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .edit-photo-error { font-size: 12px; font-weight: 700; color: var(--red-text); margin-top: 6px; display: none; }
+    /* Barcode section (edit any product): current code, type-or-scan
+       field, and the move-conflict warning. */
+    .edit-code-current { font-size: 12.5px; font-weight: 700; color: var(--text-primary); margin-top: 4px; }
+    .edit-code-row { display: flex; gap: 8px; margin-top: 6px; }
+    .edit-code-row .scan-input { flex: 1; min-width: 0; margin-top: 0; }
+    .edit-code-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .edit-code-status { font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-top: 6px; display: none; }
+    .edit-code-status.err { color: var(--red-text); }
+    .edit-code-conflict {
+      display: none; margin-top: 10px; padding: 10px 12px;
+      border: 1px solid #F0C36B; background: #FFF7E6; border-radius: 10px;
+      font-size: 12.5px; font-weight: 600; color: var(--text-primary);
+    }
+    .edit-code-conflict.open { display: block; }
+    .edit-code-conflict-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    #edit-scan-wrap { margin-top: 8px; }
 
     .scan-card-header {
       display: flex;
@@ -1617,11 +1633,37 @@
       <h1 class="brand-title" id="np-title">New product</h1>
       <button class="header-action-btn" type="button" onclick="cancelNewProductPage()">Cancel</button>
     </div>
-    <!-- New-product form (name / brand / series / price / photo). Barcode
-         is shown read-only: it is the product's identity. The form lives
-         on the full page (VIEW 3) so fields scroll as a normal page. -->
+    <!-- Product form (name / brand / series / price / photo). For a NEW
+         product the barcode line is read-only (it is the product's
+         identity); for an EXISTING product the barcode section below it
+         lets him type or scan a code onto the product. The form lives on
+         the full page (VIEW 3) so fields scroll as a normal page. -->
     <div id="edit-sheet" class="learn-picker" style="display:none">
       <div class="edit-barcode" id="edit-barcode-line">Barcode — · read-only</div>
+      <div id="edit-code-section" style="display:none">
+        <div class="edit-label">Barcode
+          <div class="edit-code-current" id="edit-code-current">No code yet</div>
+          <div class="edit-code-row">
+            <input id="edit-code-input" class="scan-input" type="text" autocomplete="off" inputmode="numeric" placeholder="Type or scan the product code" />
+          </div>
+          <div class="edit-code-btns">
+            <button type="button" class="btn-mini-blue" id="edit-code-scan-btn" onclick="toggleEditorScan()">Scan</button>
+            <button type="button" class="btn-mini-outline" id="edit-code-remove" onclick="clearEditorCode()">Remove code</button>
+          </div>
+          <div class="scan-video-wrap" id="edit-scan-wrap">
+            <video id="edit-scan-video" class="scan-video-box" playsinline muted></video>
+            <div class="scan-frame"><span class="scan-frame-label">Put the barcode inside the frame</span></div>
+          </div>
+          <div class="edit-code-status" id="edit-code-status"></div>
+          <div class="edit-code-conflict" id="edit-code-conflict">
+            <div id="edit-code-conflict-text"></div>
+            <div class="edit-code-conflict-btns">
+              <button type="button" class="btn-mini-blue" onclick="confirmCodeMove()">Move it here</button>
+              <button type="button" class="btn-mini-outline" onclick="cancelCodeMove()">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <label class="edit-label">Name
         <input id="edit-name" class="scan-input" type="text" autocomplete="off" />
       </label>
@@ -2588,6 +2630,64 @@
     rebuildScannedCatalog();
 
     // =========================================================
+    // 1c. CATALOG OVERLAY (edits to the 611 catalog products)
+    // =========================================================
+    // The catalog data in this file is never rewritten. When Reddy edits
+    // a catalog product (name / brand / series / price / photo), the edit
+    // is stored here as a local overlay and applied onto the in-memory
+    // catalog at boot and after every save, so the Count list, the found
+    // tile and search all show the edited values. Barcodes for catalog
+    // products are NOT stored here — they live in the learn-map, the
+    // same link every scan uses.
+    const OVERLAY_KEY = 'puffbuddy_catalog_overlay_v1';
+    let catalogOverlay = {};
+    try {
+      const rawOverlay = localStorage.getItem(OVERLAY_KEY);
+      if (rawOverlay) { const p = JSON.parse(rawOverlay); if (p && typeof p === 'object') catalogOverlay = p; }
+    } catch (e) { catalogOverlay = {}; }
+    function saveCatalogOverlay() {
+      try { localStorage.setItem(OVERLAY_KEY, JSON.stringify(catalogOverlay)); return true; }
+      catch (e) { return false; }
+    }
+    function applyCatalogOverlay() {
+      Object.keys(catalogOverlay).forEach(itemId => {
+        if (itemId.startsWith('scan-')) return; // scanned products edit their own record
+        const ov = catalogOverlay[itemId];
+        if (!ov || typeof ov !== 'object') return;
+        const found = findCatalogItemById(itemId);
+        if (!found) return;
+        const item = found.item;
+        if (typeof ov.name === 'string' && ov.name) item.name = ov.name;
+        if (typeof ov.price === 'number' && ov.price > 0) item.userPrice = ov.price;
+        if (Object.prototype.hasOwnProperty.call(ov, 'img')) item.img = ov.img || '';
+        const targetBrandId = ov.brandId || found.brand.brandId;
+        const targetSeries = ov.seriesName || 'Unassigned';
+        if (targetBrandId === found.brand.brandId && targetSeries === found.series.seriesName) return;
+        // Re-file the item into the edited brand / series group.
+        const srcItems = found.series.items;
+        const idx = srcItems.indexOf(item);
+        if (idx >= 0) srcItems.splice(idx, 1);
+        let brand = CATALOG.find(b => b.brandId === targetBrandId);
+        if (!brand) {
+          brand = { brandId: targetBrandId, brandName: ov.brandName || brandDisplayName(targetBrandId), series: [] };
+          CATALOG.push(brand);
+        }
+        let series = brand.series.find(s => s.seriesName.toLowerCase() === targetSeries.toLowerCase());
+        if (!series) {
+          series = {
+            seriesId: (targetSeries === 'Unassigned' && targetBrandId === 'scanned')
+              ? 'scanned-unassigned'
+              : 'scan-series-' + slugify(targetBrandId + '-' + targetSeries),
+            seriesName: targetSeries,
+            items: []
+          };
+          brand.series.push(series);
+        }
+        series.items.push(item);
+      });
+    }
+
+    // =========================================================
     // 2. PERSISTENT STATE (LOCALSTORAGE)
     // =========================================================
     const STORAGE_KEY = 'puffbuddy_unified_scanner_v2';
@@ -2793,7 +2893,7 @@
       if (scanActivity.length > 100) scanActivity = scanActivity.slice(-100);
       saveScanActivity();
     }
-    const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed' };
+    const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed', code: 'Added code', 'code-removed': 'Removed code' };
     let activityLogOpen = false;
     function toggleActivityLog() {
       activityLogOpen = !activityLogOpen;
@@ -3122,6 +3222,11 @@
       editPhotoRemoved = false;
       document.getElementById('np-title').textContent = 'New product';
       document.getElementById('edit-barcode-line').textContent = 'Barcode ' + code + ' · read-only';
+      document.getElementById('edit-barcode-line').style.display = '';
+      document.getElementById('edit-code-section').style.display = 'none';
+      stopEditorScan();
+      codeConflictApproved = false;
+      hideCodeConflict();
       document.getElementById('edit-name').value = 'Scanned product ' + code;
       document.getElementById('edit-brand').value = 'scanned';
       document.getElementById('edit-brand-custom').value = '';
@@ -3298,10 +3403,12 @@
       renderCountScreen();
     }
 
-    // --- Edit sheet for scanned products ---------------------------------
-    // Scanned products only: the 611 catalog products are not editable on
-    // this page. Edits persist to the same localStorage stores and re-file
-    // an approved product into its brand/series group.
+    // --- Edit page for any product ---------------------------------------
+    // Scanned products edit their record; catalog products edit through
+    // the local overlay (section 1c), so the catalog data in this file is
+    // never rewritten. Either way the editor can also attach the
+    // product's barcode (type it or scan it) — the code links through
+    // the learn-map, so a later scan finds the product directly.
     function findScannedRec(id) {
       return scannedPending.find(r => r.id === id) || scannedApproved.find(r => r.id === id) || null;
     }
@@ -3314,6 +3421,11 @@
     let editTargetId = null;
     let editPhotoDataUrl = null;
     let editPhotoRemoved = false;
+    // Barcode section state (edit any product): the code linked to the
+    // target when the editor opened, and the move-conflict handshake.
+    let editCodeAtOpen = { raw: '', norm: '' };
+    let codeConflictApproved = false;
+    let codeConflictOwner = null;
     // Draft for a brand-new entry: the record is created only on save,
     // so Cancel discards it with nothing saved and nothing logged.
     let newProductDraft = null;
@@ -3332,6 +3444,7 @@
       window.scrollTo(0, 0);
     }
     function exitNewProductPage() {
+      stopEditorScan();
       newProductDraft = null;
       editTargetId = null;
       document.getElementById('edit-sheet').style.display = 'none';
@@ -3404,34 +3517,53 @@
       exitNewProductPage();
       showTransientStatus('Saved: ' + rec.name, 'var(--green-text)');
     }
+    // The editor opens for ANY product now: scanned products edit their
+    // record; catalog products edit through the local overlay (the
+    // catalog data in this file is never rewritten).
     function openEditSheet(itemId) {
       const rec = findScannedRec(itemId);
-      if (!rec) return; // catalog products are not editable here
+      const found = rec ? null : findCatalogItemById(itemId);
+      if (!rec && !found) return;
       newProductDraft = null;
       editTargetId = itemId;
+      stopEditorScan();
+      codeConflictApproved = false;
+      codeConflictOwner = null;
       document.getElementById('np-title').textContent = 'Edit product';
-      editPhotoDataUrl = rec.img || null;
+      const cur = rec
+        ? { name: rec.name || '', brandId: rec.brandId || 'scanned', brandName: rec.brandName || '', seriesName: rec.seriesName || '', price: rec.price, img: rec.img || '', code: rec.code || '' }
+        : { name: found.item.name || '', brandId: found.brand.brandId, brandName: found.brand.brandName, seriesName: found.series.seriesName || '', price: (typeof found.item.userPrice === 'number' ? found.item.userPrice : null), img: found.item.img || '', code: codeForItem(found.item) || '' };
+      editPhotoDataUrl = cur.img || null;
       editPhotoRemoved = false;
-      document.getElementById('edit-barcode-line').textContent = 'Barcode ' + rec.code + ' · read-only';
-      document.getElementById('edit-name').value = rec.name || '';
+      document.getElementById('edit-name').value = cur.name;
       const knownBrands = ['foger', 'geek-bar', 'fifty-bar', 'lost-mary', 'scanned'];
       const brandSel = document.getElementById('edit-brand');
-      if (rec.brandId && knownBrands.includes(rec.brandId)) {
-        brandSel.value = rec.brandId;
+      if (cur.brandId && knownBrands.includes(cur.brandId)) {
+        brandSel.value = cur.brandId;
         document.getElementById('edit-brand-custom').value = '';
-      } else if (rec.brandId) {
+      } else if (cur.brandId) {
         brandSel.value = '__custom';
-        document.getElementById('edit-brand-custom').value = rec.brandName || '';
+        document.getElementById('edit-brand-custom').value = cur.brandName || '';
       } else {
         brandSel.value = 'scanned';
         document.getElementById('edit-brand-custom').value = '';
       }
       syncEditBrandCustom();
-      document.getElementById('edit-series').value = (rec.seriesName && rec.seriesName !== 'Unassigned') ? rec.seriesName : '';
-      document.getElementById('edit-price').value = (typeof rec.price === 'number' && rec.price > 0) ? rec.price : '';
+      document.getElementById('edit-series').value = (cur.seriesName && cur.seriesName !== 'Unassigned') ? cur.seriesName : '';
+      document.getElementById('edit-price').value = (typeof cur.price === 'number' && cur.price > 0) ? cur.price : '';
       renderEditPhotoPreview();
       document.getElementById('edit-photo-error').style.display = 'none';
       showNpSaveError('');
+      // Barcode section replaces the read-only line for existing
+      // products: current code shown, type-or-scan to change it.
+      document.getElementById('edit-barcode-line').style.display = 'none';
+      document.getElementById('edit-code-section').style.display = 'block';
+      editCodeAtOpen = { raw: cur.code, norm: normalizeCode(cur.code) };
+      document.getElementById('edit-code-current').textContent = cur.code ? 'Code: ' + cur.code : 'No code yet';
+      document.getElementById('edit-code-input').value = cur.code;
+      document.getElementById('edit-code-remove').style.display = cur.code ? '' : 'none';
+      setEditCodeStatus('');
+      hideCodeConflict();
       refreshEditSeriesSuggestions();
       showNewProductPage();
     }
@@ -3517,22 +3649,295 @@
       img.onerror = () => { URL.revokeObjectURL(url); showEditPhotoError('Could not read that photo.'); };
       img.src = url;
     }
+    // --- Barcode section (edit any product) ------------------------------
+    // The editor's own camera: the same machinery shape as the main
+    // scanner (getUserMedia + bundled ZXing, beep + green flash on
+    // decode) but fully separate state — the main scanner's globals are
+    // torn down whenever its camera stops, so the editor camera never
+    // touches them, and never disturbs a scan behind the editor. A
+    // decoded code only fills the field; the link is made on Save,
+    // through the learn-map.
+    let editScanStream = null;
+    let editScanTimer = null;
+    let editScanBusy = false;
+    let editScanDecoded = false;
+    let editScanStarting = false;
+    let editScanReader = null;
+    let editScanHints = null;
+    let editScanTick = 0;
+    let editScanCanvas = null;
+
+    function setEditCodeStatus(msg, isErr) {
+      const el = document.getElementById('edit-code-status');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.display = msg ? 'block' : 'none';
+      el.classList.toggle('err', !!isErr);
+    }
+    function hideCodeConflict() {
+      codeConflictOwner = null;
+      const box = document.getElementById('edit-code-conflict');
+      if (box) box.classList.remove('open');
+    }
+    function clearEditorCode() {
+      stopEditorScan();
+      const input = document.getElementById('edit-code-input');
+      input.value = '';
+      setEditCodeStatus(editCodeAtOpen.norm ? 'Code cleared — Save to remove it, or type a new one.' : '');
+      input.focus();
+    }
+    // Who currently owns a code (a DIFFERENT product), if anyone: a
+    // learned link, or a scanned product whose own code it is.
+    function findCodeOwner(norm, excludeId) {
+      if (!norm) return null;
+      const lid = learnMap[norm];
+      if (lid && lid !== excludeId) {
+        const r = findScannedRec(lid);
+        if (r) return { id: lid, name: r.name, rec: r };
+        const f = findCatalogItemById(lid);
+        if (f) return { id: lid, name: f.item.name, rec: null };
+      }
+      for (const r of [...scannedPending, ...scannedApproved]) {
+        if (r.id !== excludeId && r.code && normalizeCode(r.code) === norm) return { id: r.id, name: r.name, rec: r };
+      }
+      return null;
+    }
+    function planEditorCodeChange() {
+      const raw = document.getElementById('edit-code-input').value.trim();
+      const norm = normalizeCode(raw);
+      if (norm === editCodeAtOpen.norm) return { action: 'none' };
+      if (!norm) return { action: 'unlink', oldRaw: editCodeAtOpen.raw, oldNorm: editCodeAtOpen.norm };
+      return { action: 'link', raw, norm, oldRaw: editCodeAtOpen.raw, oldNorm: editCodeAtOpen.norm };
+    }
+    function confirmCodeMove() {
+      codeConflictApproved = true;
+      hideCodeConflict();
+      saveEditSheet();
+    }
+    function cancelCodeMove() {
+      codeConflictApproved = false;
+      hideCodeConflict();
+      setEditCodeStatus('Save cancelled — the code stays on the other product.');
+    }
+    function toggleEditorScan() {
+      if (editScanStream || editScanStarting) { stopEditorScan(); setEditCodeStatus(''); return; }
+      startEditorScan();
+    }
+    async function startEditorScan() {
+      const videoEl = document.getElementById('edit-scan-video');
+      const wrapEl = document.getElementById('edit-scan-wrap');
+      const btn = document.getElementById('edit-code-scan-btn');
+      ensureScanAudio();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setEditCodeStatus('Camera unavailable in this browser — type the code instead.', true);
+        return;
+      }
+      const useNativeDetector = ('BarcodeDetector' in window);
+      const useZxingFallback = !useNativeDetector && typeof window.ZXing !== 'undefined' && typeof window.ZXing.BrowserMultiFormatReader === 'function';
+      if (!useNativeDetector && !useZxingFallback) {
+        setEditCodeStatus('Camera barcode scan unavailable here — type the code instead.', true);
+        return;
+      }
+      editScanStarting = true;
+      try {
+        editScanStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        videoEl.srcObject = editScanStream;
+        videoEl.style.display = 'block';
+        wrapEl.classList.add('on');
+        const playP = videoEl.play();
+        if (playP && playP.catch) playP.catch(() => {});
+        btn.textContent = 'Stop scan';
+        editScanDecoded = false;
+        setEditCodeStatus('Scanning… point the camera at the barcode');
+        if (useNativeDetector) {
+          const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] });
+          const tick = async () => {
+            if (!editScanStream || editScanDecoded) return;
+            try {
+              const codes = await detector.detect(videoEl);
+              if (codes.length > 0 && codes[0].rawValue) { onEditorCodeDecoded(codes[0].rawValue); return; }
+            } catch (_) {}
+            if (editScanStream && !editScanDecoded) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        } else {
+          const hints = new Map();
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39]);
+          editScanReader = new ZXing.MultiFormatReader();
+          editScanReader.setHints(hints);
+          editScanHints = hints;
+          editScanTick = 0;
+          editScanBusy = false;
+          const ztick = () => {
+            if (!editScanStream || editScanDecoded) return;
+            if (!editScanBusy) {
+              editScanBusy = true;
+              let hit = null;
+              try { hit = tryDecodeEditorFrame(videoEl); } catch (_) { hit = null; }
+              editScanBusy = false;
+              if (hit) { onEditorCodeDecoded(hit); return; }
+            }
+            if (editScanStream && !editScanDecoded) editScanTimer = setTimeout(ztick, 150);
+          };
+          ztick();
+        }
+      } catch (err) {
+        stopEditorScan();
+        setEditCodeStatus(`Camera unavailable (${err.message}) — type the code instead.`, true);
+      } finally {
+        editScanStarting = false;
+      }
+    }
+    function tryDecodeEditorFrame(videoEl) {
+      const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
+      if (!vw || !vh || !editScanReader) return null;
+      editScanTick++;
+      if (!editScanCanvas) editScanCanvas = document.createElement('canvas');
+      const canvas = editScanCanvas;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      // Center crop first (where the on-screen frame sits), full frame
+      // every 3rd tick — the main scanner's shape, minus the deskew
+      // grid: this is a one-product, held-close scan, and a stubborn
+      // code can always be typed instead.
+      const attempts = [];
+      const cw = Math.round(vw * 0.84), ch = Math.round(vh * 0.44);
+      attempts.push({ sx: Math.round((vw - cw) / 2), sy: Math.round(vh * 0.28), sw: cw, sh: ch });
+      if (editScanTick % 3 === 0) attempts.push({ sx: 0, sy: 0, sw: vw, sh: vh });
+      for (const a of attempts) {
+        const w = Math.min(a.sw, 1200);
+        const h = Math.max(1, Math.round(w * a.sh / a.sw));
+        canvas.width = w; canvas.height = h;
+        ctx.drawImage(videoEl, a.sx, a.sy, a.sw, a.sh, 0, 0, w, h);
+        for (const Bin of [ZXing.HybridBinarizer, ZXing.GlobalHistogramBinarizer]) {
+          try {
+            const src = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+            const bmp = new ZXing.BinaryBitmap(new Bin(src));
+            const result = editScanReader.decode(bmp, editScanHints);
+            if (result) return result.getText();
+          } catch (_) {}
+        }
+      }
+      return null;
+    }
+    function onEditorCodeDecoded(code) {
+      editScanDecoded = true;
+      playScanBeep();
+      const videoEl = document.getElementById('edit-scan-video');
+      if (videoEl) { videoEl.classList.add('scanned'); setTimeout(() => videoEl.classList.remove('scanned'), 600); }
+      document.getElementById('edit-code-input').value = code;
+      stopEditorScan();
+      setEditCodeStatus(`Scanned: ${code} — Save to link it to this product.`);
+    }
+    function stopEditorScan() {
+      if (editScanTimer) { clearTimeout(editScanTimer); editScanTimer = null; }
+      editScanReader = null;
+      editScanHints = null;
+      editScanBusy = false;
+      if (editScanStream) {
+        try { editScanStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        editScanStream = null;
+      }
+      const videoEl = document.getElementById('edit-scan-video');
+      if (videoEl) {
+        videoEl.style.display = 'none';
+        videoEl.srcObject = null;
+        try { videoEl.load(); } catch (e) {}
+      }
+      const wrapEl = document.getElementById('edit-scan-wrap');
+      if (wrapEl) wrapEl.classList.remove('on');
+      const btn = document.getElementById('edit-code-scan-btn');
+      if (btn) btn.textContent = 'Scan';
+    }
+
     function saveEditSheet() {
       if (newProductDraft) { saveNewProductDraft(); return; }
       const rec = findScannedRec(editTargetId);
-      if (!rec) { closeEditSheet(); return; }
-      const old = { name: rec.name, brandId: rec.brandId, seriesName: rec.seriesName, price: rec.price, img: rec.img };
-      const name = readEditFormInto(rec);
-      if (!name) { document.getElementById('edit-name').focus(); return; }
-      if (!saveScannedStores()) {
-        showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
-        return; // keep the page open so nothing is lost
+      const found = rec ? null : findCatalogItemById(editTargetId);
+      if (!rec && !found) { closeEditSheet(); return; }
+      const nameVal = document.getElementById('edit-name').value.trim();
+      if (!nameVal) { document.getElementById('edit-name').focus(); return; }
+      // Barcode plan first: a code that already belongs to another
+      // product is never silently stolen — warn and let him choose.
+      const plan = planEditorCodeChange();
+      let moveFrom = null;
+      if (plan.action === 'link') {
+        const owner = findCodeOwner(plan.norm, editTargetId);
+        if (owner && !codeConflictApproved) {
+          codeConflictOwner = owner;
+          document.getElementById('edit-code-conflict-text').textContent = `This code is on “${owner.name}”. Move it to this product?`;
+          document.getElementById('edit-code-conflict').classList.add('open');
+          scrollIntoUsableView(document.getElementById('edit-code-conflict'), 'smooth');
+          return;
+        }
+        moveFrom = owner;
       }
-      if (scannedApproved.some(r => r.id === rec.id)) rebuildScannedCatalog();
-      logScanActivity('edited', rec, editChangesDetail(old, rec));
+      codeConflictApproved = false;
+      hideCodeConflict();
+      stopEditorScan();
+
+      let savedName = nameVal;
+      let editedDetail = 'No changes';
+      let editedLogRec = null;
+      if (!rec) {
+        // Catalog product: fields go to the overlay (saved first, so a
+        // storage failure leaves every other store untouched).
+        const item = found.item;
+        const old = { name: item.name, brandId: found.brand.brandId, seriesName: found.series.seriesName, price: (typeof item.userPrice === 'number' ? item.userPrice : null), img: item.img || '' };
+        const tmp = { name: '', brandId: '', brandName: '', seriesName: '', price: null, img: '' };
+        readEditFormInto(tmp);
+        catalogOverlay[editTargetId] = { name: tmp.name, brandId: tmp.brandId, brandName: tmp.brandName, seriesName: tmp.seriesName, price: tmp.price, img: tmp.img };
+        if (!saveCatalogOverlay()) {
+          delete catalogOverlay[editTargetId];
+          showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
+          return; // keep the page open so nothing is lost
+        }
+        applyCatalogOverlay();
+        editedDetail = editChangesDetail(old, tmp);
+        editedLogRec = { name: tmp.name, code: plan.action === 'link' ? plan.raw : (editCodeAtOpen.raw || '') };
+        savedName = tmp.name;
+      }
+      // Scanned side: the target's own record and/or the product giving
+      // the code up in a move.
+      if (rec || (moveFrom && moveFrom.rec)) {
+        if (moveFrom && moveFrom.rec) moveFrom.rec.code = '';
+        if (rec) {
+          const old = { name: rec.name, brandId: rec.brandId, seriesName: rec.seriesName, price: rec.price, img: rec.img };
+          readEditFormInto(rec);
+          if (plan.action === 'link') rec.code = plan.raw;
+          if (plan.action === 'unlink') rec.code = '';
+          editedDetail = editChangesDetail(old, rec);
+          editedLogRec = rec;
+          savedName = rec.name;
+        }
+        if (!saveScannedStores()) {
+          showNpSaveError('Couldn’t save — phone storage is full. Try removing the photo.');
+          return; // keep the page open so nothing is lost
+        }
+        if ((rec && scannedApproved.some(r => r.id === rec.id)) ||
+            (moveFrom && moveFrom.rec && scannedApproved.some(r => r.id === moveFrom.rec.id))) {
+          rebuildScannedCatalog();
+        }
+      }
+      if (editedDetail !== 'No changes' && editedLogRec) logScanActivity('edited', editedLogRec, editedDetail);
+      // Learn-map link / unlink — the code → product link every scan uses.
+      if (plan.action === 'link' || plan.action === 'unlink') {
+        if (plan.oldNorm && plan.oldNorm !== plan.norm && learnMap[plan.oldNorm] === editTargetId) delete learnMap[plan.oldNorm];
+        if (plan.action === 'link') learnMap[plan.norm] = editTargetId;
+        try { localStorage.setItem(LEARN_KEY, JSON.stringify(learnMap)); } catch (e) {}
+        if (plan.action === 'link') {
+          scannedCodeByItem[editTargetId] = plan.raw;
+          logScanActivity('code', { name: savedName, code: plan.raw }, moveFrom ? 'Moved from ' + moveFrom.name : '');
+        } else {
+          if (scannedCodeByItem[editTargetId] && normalizeCode(scannedCodeByItem[editTargetId]) === plan.oldNorm) delete scannedCodeByItem[editTargetId];
+          logScanActivity('code-removed', { name: savedName, code: plan.oldRaw }, '');
+        }
+      }
       // Save and exit: back to ready-to-scan (no landing on the product).
       closeEditSheet();
-      showTransientStatus('Saved: ' + rec.name, 'var(--green-text)');
+      showTransientStatus('Saved: ' + savedName, 'var(--green-text)');
     }
 
     function cancelLearn() {
@@ -3588,10 +3993,11 @@
       document.getElementById('scan-res-thumb').innerHTML = thumbHtml(item);
       const nameEl = document.getElementById('scan-res-name');
       nameEl.textContent = item.name;
-      const editable = !!findScannedRec(item.id);
-      nameEl.classList.toggle('scan-name-editable', editable);
-      nameEl.onclick = editable ? () => openEditSheet(item.id) : null;
-      document.getElementById('scan-res-edit').style.display = editable ? '' : 'none';
+      // Every product is editable from the tile now (catalog products
+      // edit through the local overlay — see openEditSheet).
+      nameEl.classList.add('scan-name-editable');
+      nameEl.onclick = () => openEditSheet(item.id);
+      document.getElementById('scan-res-edit').style.display = '';
       // Code belongs to THIS item (its own barcode, else a code learned to
       // it) — never a stale "last scanned" global, which once showed
       // another product's code on this tile.
@@ -3805,6 +4211,9 @@
       // Global listener for rapid USB / Bluetooth HID scanner keystrokes
       window.addEventListener('keydown', (e) => {
         if (state.activeTab !== 'count') return;
+        // While the full-page editor is open, a HID blast belongs to the
+        // editor's own code field, not the scanner behind it.
+        if (document.body.classList.contains('np-open')) return;
         ensureScanAudio(); // best effort: unlocks the beep for HID scans
         const tag = document.activeElement && document.activeElement.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -4126,6 +4535,7 @@
                 </div>
                 <div class="card-actions-right" onclick="event.stopPropagation()">
                   ${!isExpanded ? `<button class="btn-add-pill" onclick="updateItemCount('${it.id}', 'order', 1)">ADD +</button>` : ''}
+                  <button class="btn-mini-outline" onclick="openEditSheet('${it.id}')">Edit</button>
                   <button class="btn-check-square ${c.checked ? 'done' : ''}" onclick="toggleItemChecked('${it.id}')">✓</button>
                 </div>
               </div>
@@ -4552,6 +4962,7 @@
     }
 
     // Boot
+    applyCatalogOverlay();
     loadState();
     initScannerListeners();
     switchTab(state.activeTab);
