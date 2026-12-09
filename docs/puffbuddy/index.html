@@ -346,6 +346,37 @@
     }
     #edit-sheet { padding-bottom: 24px; }
 
+    /* Small info buttons: long helper text hides behind a tap instead of
+       taking up screen space. Hidden by default; tap again to hide. */
+    .info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--text-secondary);
+      color: var(--text-secondary);
+      background: transparent;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      vertical-align: middle;
+      padding: 0;
+      margin-left: 4px;
+    }
+    .info-text { display: none; }
+    .info-text.open { display: block; }
+    .scan-status-info {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
     .pending-code {
       font-size: 11px;
       font-weight: 600;
@@ -1343,8 +1374,10 @@
         <div class="scan-frame" id="scan-frame"><span class="scan-frame-label">Put the barcode inside the frame</span></div>
       </div>
       <div class="scan-status-line">
-        <span id="scan-status">USB scanner &amp; camera ready — scan or type a code</span>
+        <span id="scan-status">Ready to scan</span>
+        <button type="button" class="info-btn" id="scan-status-info-btn" data-info-target="scan-status-info-text" aria-label="About scanning">ⓘ</button>
       </div>
+      <div class="info-text scan-status-info" id="scan-status-info-text">USB scanner &amp; camera ready — scan or type a code</div>
       <div id="scan-hint" class="scan-hint" style="display:none">Hold steady · move closer · more light</div>
 
       <div id="learn-picker" class="learn-picker" style="display:none">
@@ -1361,15 +1394,16 @@
           <button class="btn-mini-outline" type="button" onclick="cancelLearn()" style="margin-top: 8px;">Cancel</button>
         </div>
         <div id="learn-new-wrap" style="display:none">
-          <div class="learn-new-note">New product “<span id="learn-new-name"></span>” — no brand, no price, no photo. It waits in Review until you approve it; it can’t be counted or ordered before that.</div>
+          <div class="learn-new-note">New product “<span id="learn-new-name"></span>”<button type="button" class="info-btn" data-info-target="learn-new-info" aria-label="About new products">ⓘ</button></div>
+          <div class="learn-new-note info-text" id="learn-new-info">No brand, no price, no photo. It waits in Review until you approve it; it can’t be counted or ordered before that.</div>
           <button class="unknown-choice" type="button" onclick="confirmAddNewProduct()">Add as new product</button>
           <button class="unknown-choice ghost" type="button" onclick="showUnknownSheet(pendingLearnCode)" style="margin-top: 8px;">Back</button>
         </div>
       </div>
 
       <div id="pending-review" class="pending-review" style="display:none">
-        <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span></div>
-        <div class="pending-review-sub">Not counted and not in Wholesale until you approve them. Tap the name to rename, or Edit for brand, series, price, and photo.</div>
+        <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span><button type="button" class="info-btn" data-info-target="pending-review-info" aria-label="About pending products">ⓘ</button></div>
+        <div class="pending-review-sub info-text" id="pending-review-info">Not counted and not in Wholesale until you approve them. Tap the name to rename, or Edit for brand, series, price, and photo.</div>
         <div id="pending-list"></div>
       </div>
 
@@ -2684,8 +2718,7 @@
         if (navigator.vibrate) { navigator.vibrate(100); window.__scanVibrateAttempted = true; }
         else { window.__scanVibrateAttempted = false; }
       } catch (e) { window.__scanVibrateAttempted = false; }
-      const statusEl = document.getElementById('scan-status');
-      if (statusEl) { statusEl.textContent = `Scanned: ${code}`; statusEl.style.color = 'var(--green-text)'; }
+      setScanStatus(`Scanned: ${code}`, 'var(--green-text)');
       const videoEl = document.getElementById('scan-video');
       if (videoEl && videoEl.style.display !== 'none') {
         videoEl.classList.add('scanned');
@@ -2697,7 +2730,28 @@
       return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    const SCAN_READY_TEXT = 'USB scanner & camera ready — scan or type a code';
+    // Idle status is short — "Ready to scan" — with the longer explanation
+    // behind the info button next to it. Live states (Scanning…, Scanned:…,
+    // errors) replace the line and hide the info button; see setScanStatus.
+    const SCAN_READY_TEXT = 'Ready to scan';
+    function setScanStatus(text, color) {
+      const statusEl = document.getElementById('scan-status');
+      if (statusEl) { statusEl.textContent = text; statusEl.style.color = color || ''; }
+      const infoBtn = document.getElementById('scan-status-info-btn');
+      if (infoBtn) infoBtn.style.display = (text === SCAN_READY_TEXT) ? '' : 'none';
+      if (text !== SCAN_READY_TEXT) {
+        const infoText = document.getElementById('scan-status-info-text');
+        if (infoText) infoText.classList.remove('open');
+      }
+    }
+    // Info buttons: tap to show/hide the hint text behind them. Delegated,
+    // so it also covers buttons rendered later.
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-info-target]');
+      if (!btn) return;
+      const target = document.getElementById(btn.getAttribute('data-info-target'));
+      if (target) target.classList.toggle('open');
+    });
     // Reset the scan field after a scan task completes (save / approve /
     // assign / cancel) so the next scan starts with an empty field and no
     // stale "Scanned: ..." status. The landing (landOnScannedProduct) is
@@ -2705,24 +2759,97 @@
     function resetScanField() {
       const inputEl = document.getElementById('barcode-input');
       if (inputEl) inputEl.value = '';
-      const statusEl = document.getElementById('scan-status');
-      if (statusEl) { statusEl.textContent = SCAN_READY_TEXT; statusEl.style.color = ''; }
+      setScanStatus(SCAN_READY_TEXT);
     }
 
     // iOS keyboard: when the keyboard opens, the field being typed in can
     // end up underneath it (Reddy couldn't see what he typed in the Review
-    // rename and the edit sheet). Keep the active field visible: center it
-    // in the *visual* viewport when it gains focus, and re-center whenever
-    // the visual viewport resizes (keyboard opening / closing).
-    function ensureFieldVisible(el) {
-      if (!el || typeof el.getBoundingClientRect !== 'function') return;
+    // rename and the edit sheet). The previous fix centered the field in the
+    // *visual* viewport — but the fixed docked summary bar + bottom nav ride
+    // up and cover the bottom ~118px of that viewport, so a field behind the
+    // summary bar passed the "already visible" check and was never scrolled
+    // (his 21:07 screenshot: the rename row cut off behind the docked
+    // "3 flavours to order" bar). The usable region is now the visual
+    // viewport MINUS the docked bars, measured live from their rects.
+    function dockedBarsTop() {
+      let top = Infinity;
+      document.querySelectorAll('.docked-summary-bar, .bottom-nav').forEach(el => {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.top < top) top = r.top;
+      });
+      return top;
+    }
+    function usableViewportBottom() {
       const vv = window.visualViewport;
       const vh = vv ? vv.height : window.innerHeight;
-      const vtop = vv ? vv.offsetTop : 0;
+      return Math.min(vh, dockedBarsTop());
+    }
+    // The sticky header problem: fields inside .app-header (rename input,
+    // learn search, scan toolbar) live in a `position: sticky` header.
+    // Once the page has scrolled, the header sticks and window.scrollBy()
+    // cannot move those fields at all — the repeated re-centers just scroll
+    // the page underneath them (proven in the harness: scrollY 0→867, the
+    // field frozen at 384–409). If a header field is still out of the
+    // usable region after the window scroll, shift the header itself up by
+    // the residual amount; the shift clears when no header field is
+    // focused. There are two .app-header elements (Count / Wholesale), so
+    // the shift always targets the header that holds the focused field.
+    let shiftedHeader = null;
+    let headerShift = 0;
+    function applyHeaderShift(headerEl, px) {
+      if (shiftedHeader && shiftedHeader !== headerEl) shiftedHeader.style.transform = '';
+      shiftedHeader = headerEl;
+      headerShift = Math.max(0, Math.round(px));
+      if (headerEl) headerEl.style.transform = headerShift ? `translateY(${-headerShift}px)` : '';
+      if (!headerShift) shiftedHeader = null;
+    }
+    function clearHeaderShift() {
+      if (shiftedHeader) shiftedHeader.style.transform = '';
+      shiftedHeader = null;
+      headerShift = 0;
+    }
+    function ensureFieldVisible(el) {
+      if (!el || typeof el.getBoundingClientRect !== 'function') return;
+      const usableBottom = usableViewportBottom();
+      const MARGIN = 8;
+      const headerEl = el.closest('.app-header');
+      let rect = el.getBoundingClientRect();
+      if (rect.top >= MARGIN && rect.bottom <= usableBottom - MARGIN) return;
+      // Center the field in the usable region (above the docked bars).
+      // Instant scroll: smooth scrolls race the keyboard animation and the
+      // repeated re-centers below.
+      const targetCenter = usableBottom / 2;
+      const delta = (rect.top + rect.height / 2) - targetCenter;
+      window.scrollBy({ top: delta, behavior: 'auto' });
+      // Stuck sticky header: the window scroll cannot move a field inside
+      // it. Re-measure; if it is still out of the usable region, shift the
+      // header itself up by the residual amount (or back down if a previous
+      // shift pushed it too high).
+      if (headerEl) {
+        rect = el.getBoundingClientRect();
+        const unTop = rect.top + headerShift;
+        const unBottom = rect.bottom + headerShift;
+        let shift = headerShift;
+        if (unBottom > usableBottom - MARGIN) shift = unBottom - (usableBottom - MARGIN);
+        else if (unTop < MARGIN) shift = Math.max(0, unTop - MARGIN);
+        if (shift !== headerShift) applyHeaderShift(headerEl, shift);
+      }
+    }
+    // Scroll any element (row / tile / sheet) into the usable region above
+    // the docked bars — same math as ensureFieldVisible, for the landing
+    // scrolls (which used to center in the layout viewport and could park
+    // a row behind the keyboard / docked bars).
+    function scrollIntoUsableView(el, behavior) {
+      if (!el || typeof el.getBoundingClientRect !== 'function') return;
+      const usableBottom = usableViewportBottom();
+      const MARGIN = 8;
       const rect = el.getBoundingClientRect();
-      if (rect.top >= vtop + 8 && rect.bottom <= vtop + vh - 8) return;
-      const delta = (rect.top + rect.height / 2) - (vtop + vh / 2);
-      window.scrollBy({ top: delta, behavior: 'smooth' });
+      if (rect.top >= MARGIN && rect.bottom <= usableBottom - MARGIN) return;
+      const targetCenter = usableBottom / 2;
+      const delta = (rect.top + rect.height / 2) - targetCenter;
+      window.scrollBy({ top: delta, behavior: behavior || 'auto' });
     }
     function fieldNeedsKeyboardHelp(el) {
       if (!el) return false;
@@ -2735,8 +2862,10 @@
       const el = e.target;
       if (!fieldNeedsKeyboardHelp(el)) return;
       ensureFieldVisible(el);
-      // The keyboard animates in over ~300 ms on iOS; re-center after it lands.
+      // The keyboard animates in over ~300 ms on iOS (slower on first
+      // open); re-center after it lands, and once more after that.
       setTimeout(() => ensureFieldVisible(el), 350);
+      setTimeout(() => ensureFieldVisible(el), 750);
     });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
@@ -2744,6 +2873,19 @@
         if (fieldNeedsKeyboardHelp(el)) ensureFieldVisible(el);
       });
     }
+    window.addEventListener('resize', () => {
+      const el = document.activeElement;
+      if (fieldNeedsKeyboardHelp(el)) ensureFieldVisible(el);
+    });
+    document.addEventListener('focusout', () => {
+      // The header shift (if any) goes away once no header field is
+      // focused. Defer a tick: focusout fires before the next field's
+      // focusin, so check the element that actually ends up focused.
+      setTimeout(() => {
+        const el = document.activeElement;
+        if (!el || !fieldNeedsKeyboardHelp(el) || !el.closest('.app-header')) clearHeaderShift();
+      }, 0);
+    });
 
     function handleBarcodeScan(rawCode, fromCamera) {
       const cleaned = String(rawCode || '').trim();
@@ -2760,8 +2902,7 @@
       if (match) {
         hideLearnPicker();
         scannedCodeByItem[match.item.id] = cleaned;
-        statusEl.textContent = `Matched: ${match.brand.brandName} · ${match.item.name}`;
-        statusEl.style.color = 'var(--green-text)';
+        setScanStatus(`Matched: ${match.brand.brandName} · ${match.item.name}`, 'var(--green-text)');
 
         state.selectedBrandId = match.brand.brandId;
         state.scannedItemId = match.item.id;
@@ -2769,7 +2910,7 @@
         saveState();
         renderCountScreen();
         const tileWrap = document.getElementById('scan-result-wrap');
-        if (tileWrap) tileWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (tileWrap) scrollIntoUsableView(tileWrap, 'smooth');
         return;
       }
 
@@ -2777,15 +2918,13 @@
       const pending = findPendingByCode(cleaned);
       if (pending) {
         hideLearnPicker();
-        statusEl.textContent = `Scanned: ${cleaned} — awaiting your approval in Review`;
-        statusEl.style.color = 'var(--green-text)';
+        setScanStatus(`Scanned: ${cleaned} — awaiting your approval in Review`, 'var(--green-text)');
         openPendingReview(pending.id);
         return;
       }
 
       pendingLearnCode = cleaned;
-      statusEl.textContent = `Scanned: ${cleaned} — not in catalog`;
-      statusEl.style.color = 'var(--red-text)';
+      setScanStatus(`Scanned: ${cleaned} — not in catalog`, 'var(--red-text)');
       showUnknownSheet(cleaned);
     }
 
@@ -2889,7 +3028,7 @@
       if (pendingHighlightTimer) clearTimeout(pendingHighlightTimer);
       renderCountScreen();
       const row = document.getElementById('pending-row-' + id);
-      if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (row) scrollIntoUsableView(row, 'smooth');
       pendingHighlightTimer = setTimeout(() => { pendingHighlightId = null; pendingHighlightTimer = null; renderPendingReview(); }, 2500);
     }
     // Land on a scanned product after a task completes: still pending -> its
@@ -2905,7 +3044,7 @@
       saveState();
       renderCountScreen();
       const wrap = document.getElementById('scan-result-wrap');
-      if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (wrap) scrollIntoUsableView(wrap, 'smooth');
     }
     function renamePendingItem(id, name) {
       const rec = scannedPending.find(r => r.id === id);
@@ -2925,7 +3064,7 @@
       pendingHighlightTimer = setTimeout(() => { pendingHighlightId = null; pendingHighlightTimer = null; renderPendingReview(); }, 2500);
       setTimeout(() => {
         const row = document.getElementById('pending-row-' + id);
-        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (row) scrollIntoUsableView(row, 'smooth');
       }, 250);
     }
     function approvePendingItem(id) {
@@ -2992,7 +3131,7 @@
       document.getElementById('edit-photo-error').style.display = 'none';
       refreshEditSeriesSuggestions();
       document.getElementById('edit-sheet').style.display = 'block';
-      document.getElementById('edit-sheet').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      scrollIntoUsableView(document.getElementById('edit-sheet'), 'smooth');
     }
     function openEditSheetFromTile() {
       if (state.scannedItemId) openEditSheet(state.scannedItemId);
@@ -3097,9 +3236,7 @@
       rec.price = (isFinite(priceVal) && priceVal > 0) ? Math.round(priceVal * 100) / 100 : null;
       rec.img = editPhotoRemoved ? '' : (editPhotoDataUrl || '');
       if (!saveScannedStores()) {
-        const statusEl = document.getElementById('scan-status');
-        statusEl.textContent = 'Couldn’t save — phone storage is full. Try removing the photo.';
-        statusEl.style.color = 'var(--red-text)';
+        setScanStatus('Couldn’t save — phone storage is full. Try removing the photo.', 'var(--red-text)');
         return; // keep the sheet open so nothing is lost
       }
       if (scannedApproved.some(r => r.id === rec.id)) rebuildScannedCatalog();
@@ -3213,8 +3350,7 @@
       if (state.scannedItemId) { state.scannedItemId = null; saveState(); }
       const wrap = document.getElementById('scan-result-wrap');
       if (wrap) wrap.classList.remove('visible');
-      const statusEl = document.getElementById('scan-status');
-      if (statusEl) { statusEl.textContent = ''; statusEl.style.color = ''; }
+      setScanStatus('');
     }
 
     // --- Cropped-frame decode -------------------------------------------
@@ -3425,14 +3561,14 @@
       ensureScanAudio();
       clearScanResults(); // fresh scan: no stale code, status, sheet, or card
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = 'Camera unavailable in this browser — tap input to scan or type code.';
+        setScanStatus('Camera unavailable in this browser — tap input to scan or type code.');
         inputEl.focus();
         return;
       }
       const useNativeDetector = ('BarcodeDetector' in window);
       const useZxingFallback = !useNativeDetector && typeof window.ZXing !== 'undefined' && typeof window.ZXing.BrowserMultiFormatReader === 'function';
       if (!useNativeDetector && !useZxingFallback) {
-        statusEl.textContent = 'Camera barcode scan unavailable here — tap input to scan or type code.';
+        setScanStatus('Camera barcode scan unavailable here — tap input to scan or type code.');
         inputEl.focus();
         return;
       }
@@ -3454,8 +3590,7 @@
         camBtn.classList.add('active');
         scanDecoded = false;
         scanLoopRunning = true;
-        statusEl.textContent = useNativeDetector ? 'Scanning… point the camera at a barcode' : 'Scanning… (on-device decoder) point the camera at a barcode';
-        statusEl.style.color = '';
+        setScanStatus(useNativeDetector ? 'Scanning… point the camera at a barcode' : 'Scanning… (on-device decoder) point the camera at a barcode');
         // Still-trying hint: if nothing decodes in ~5 s, say so.
         clearScanHint();
         scanHintTimer = setTimeout(() => {
@@ -3549,8 +3684,7 @@
           if (live && flowing) return; // healthy
           stopCameraScan();
           if (retryCount < 1) { startCameraScan(retryCount + 1); return; }
-          statusEl.textContent = "Camera didn't start — tap Camera Scan again.";
-          statusEl.style.color = '';
+          setScanStatus("Camera didn't start — tap Camera Scan again.");
         }, 1000);
       } catch (err) {
         // A failed start must not leave a leaked stream behind: the next tap
@@ -3563,7 +3697,7 @@
         if (scanHealthTimer) { clearTimeout(scanHealthTimer); scanHealthTimer = null; }
         camBtn.textContent = 'Camera Scan';
         camBtn.classList.remove('active');
-        statusEl.textContent = `Camera unavailable (${err.message}).`;
+        setScanStatus(`Camera unavailable (${err.message}).`);
       }
     }
 
