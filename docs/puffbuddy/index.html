@@ -2488,31 +2488,75 @@
     }
 
     // =========================================================
-    // 3. CLOVER REST API v3 HELPER (PAGINATION & SAFE MAPPING)
+    // 3. CLOVER POS LOOKUP (Round 4 — through the clover-stock Edge
+    // Function; the Clover token lives only in that function's
+    // server-side secrets. This page never holds the token and never
+    // calls a Clover host. The direct-call helper that used to sit
+    // here was dead code from the first prototype and was removed:
+    // it could never have worked from a browser anyway — merchant
+    // tokens have no CORS support.)
     // =========================================================
-    async function fetchAllCloverItems(merchantId, accessToken, baseUrl = 'https://api.clover.com') {
-      const allItems = [];
-      let offset = 0;
-      const limit = 1000;
-      while (true) {
-        const url = `${baseUrl}/v3/merchants/${merchantId}/items?expand=itemStock,categories,tags,options&limit=${limit}&offset=${offset}`;
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-        if (!res.ok) throw new Error(`Clover API error: ${res.status}`);
-        const data = await res.json();
-        const elements = data.elements || [];
-        allItems.push(...elements);
-        if (elements.length < limit) break;
-        offset += limit;
+    const posCacheByCode = {};  // code -> { found, posQty } — successful lookups only
+    const posInFlight = {};     // code -> true while a lookup is running
+
+    // Render the open tile's POS line from what is known right now.
+    // A product with no code keeps the not-connected line. A POS
+    // number fills in with variance against the CURRENT in-hand;
+    // anything else (untracked item, not found, lookup failed or
+    // still running) is "POS — · Variance —": missing POS is never
+    // treated as 0.
+    function applyPosLine(item) {
+      const el = document.getElementById('scan-res-pos-line');
+      if (!el) return;
+      const code = scannedCodeByItem[item.id] || codeForItem(item);
+      if (!code) {
+        el.textContent = 'POS — · Variance — · POS not connected';
+        return;
       }
-      return allItems.map(item => ({
-        cloverId: item.id,
-        name: item.name,
-        sku: item.sku || '',
-        barcode: item.code || '',
-        retailPrice: typeof item.price === 'number' ? item.price / 100 : 0,
-        wholesaleCost: typeof item.cost === 'number' ? item.cost / 100 : null,
-        posQty: item.itemStock && typeof item.itemStock.quantity === 'number' ? item.itemStock.quantity : 0
-      }));
+      const hit = posCacheByCode[code];
+      if (hit && typeof hit.posQty === 'number') {
+        const c = state.counts[item.id] || { hand: 0 };
+        const hand = typeof c.hand === 'number' ? c.hand : 0;
+        el.textContent = `POS ${hit.posQty} · Variance ${hit.posQty - hand}`;
+      } else {
+        el.textContent = 'POS — · Variance —';
+      }
+    }
+
+    // Look one code up through the Edge Function. Cached per code
+    // (stepper taps re-render the tile constantly and must not stack
+    // calls against a slow sandbox), de-duped while in flight, and
+    // fail-soft: any error leaves the tile showing "POS —".
+    async function fetchPosForTile(item, code) {
+      if (!code || !appReady || !sbSession || !activeStore) return;
+      if (posCacheByCode[code] || posInFlight[code]) { applyPosLine(item); return; }
+      posInFlight[code] = true;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 30000);
+        const res = await fetch(SUPABASE_URL + '/functions/v1/clover-stock', {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: 'Bearer ' + sbSession.access_token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ code, storeId: activeStore.id }),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === 'object' && 'posQty' in data) {
+            posCacheByCode[code] = {
+              found: !!data.found,
+              posQty: typeof data.posQty === 'number' ? data.posQty : null
+            };
+          }
+        }
+      } catch (e) { /* fail soft — the tile keeps "POS —" */ }
+      delete posInFlight[code];
+      if (state.scannedItemId === item.id) applyPosLine(item);
     }
 
     // =========================================================
@@ -3958,9 +4002,12 @@
       if (code) metaParts.push('Code ' + code);
       document.getElementById('scan-res-meta').textContent = metaParts.join(' · ');
       document.getElementById('scan-res-price').textContent = displayPrice(item);
-      // POS stock is UNKNOWN: no POS feed is connected (Clover is parked).
-      // Never compute variance against 0 and never show Missing / Over POS.
-      document.getElementById('scan-res-pos-line').textContent = 'POS — · Variance — · POS not connected';
+      // POS stock comes from Clover through the clover-stock Edge
+      // Function (Round 4): a product with a code looks it up, a
+      // product without one keeps the not-connected line. Never
+      // compute variance against 0 and never show Missing / Over POS.
+      applyPosLine(item);
+      if (code) fetchPosForTile(item, code);
 
       const handInput = document.getElementById('scan-hand-input');
       const orderInput = document.getElementById('scan-order-input');
