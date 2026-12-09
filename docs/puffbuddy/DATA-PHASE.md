@@ -29,7 +29,7 @@ don't mix; (4) a backup is restored once, successfully.
 | 2 | Supabase: project resumed and cleaned, schema (10 tables, RLS on all), catalog migrated (699 products), Dec 3 + Dec 6 supplier prices (1,148 rows) | ✅ Done 2026-12-09 |
 | 3 | App runs on the database: Stage A sign-in + store + counts (commit `05d9cba`), Stage B learning/approvals/activity on the DB (commit `b21b3f8`) | ✅ Done 2026-12-09 — phone test passed, verified in the DB |
 | 3.5 | Fix build: Settings as a proper tab in the bottom nav; Set-aside list with Restore | 🔨 Building |
-| 4 | Clover feed via Edge Function (POS number + variance on the card) + backup export/restore drill (`RESTORE.md`) | 🔨 Part 1 building |
+| 4 | Clover feed via Edge Function (POS number + variance on the card) + backup export/restore drill (`RESTORE.md`) | 🔨 Feed built, deploy gated on the owner's token steps; ✅ backup drill passed 2026-12-09 |
 
 ## Current data state (verified 2026-12-09)
 
@@ -40,6 +40,10 @@ don't mix; (4) a backup is restored once, successfully.
 - First barcodes in master data: the Round 1 verified Baja Splash match (`6971824068733`, Foger Switch Pro Pod)
   and the owner's scanned book from the phone test — both written through approved assignments.
 - Activity log is live and written by the app (approvals, counts, edits, restores).
+- **Backup drill passed 2026-12-09:** the full database was exported to JSON files outside Supabase
+  (`pb-data-phase/backup-2026-12-09/`), restored into a scratch schema, and compared — all 10 tables
+  matched on row counts, the supplier-price total matched to the cent ($55,280.38), and every product
+  and count row matched field-for-field. Steps written up in `RESTORE.md` (with this file in the repo).
 
 ## Known limits and upcoming roadblocks
 
