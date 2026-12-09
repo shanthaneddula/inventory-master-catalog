@@ -635,6 +635,16 @@
       margin-top: 2px;
     }
 
+    /* Visible Clover lookup status: a failed check says WHY, in
+       plain language, right under the POS line — never silent
+       dashes. Loading renders in the secondary colour. */
+    .scan-pos-status {
+      color: var(--red-text);
+    }
+    .scan-pos-status.is-loading {
+      color: var(--text-secondary);
+    }
+
     .btn-dismiss-scan {
       border: none;
       background: var(--bg-canvas);
@@ -1606,6 +1616,7 @@
             <div class="scan-card-sub" id="scan-res-meta">Brand · Series</div>
             <div class="scan-card-sub" id="scan-res-price">Best: $0.00 / box</div>
             <div class="scan-card-sub" id="scan-res-pos-line">POS — · Variance — · POS not connected</div>
+            <div class="scan-card-sub scan-pos-status" id="scan-res-pos-status" style="display: none;"></div>
           </div>
           <div class="scan-tile-head-btns">
             <button class="btn-mini-outline" id="scan-res-edit" type="button" onclick="openEditSheetFromTile()">Edit</button>
@@ -1822,6 +1833,10 @@
     <div class="settings-row">
       <div class="settings-label">Signed in as</div>
       <div class="settings-value" id="settings-user-email">—</div>
+    </div>
+    <div class="settings-row">
+      <div class="settings-label">Last Clover check</div>
+      <div class="settings-value" id="settings-pos-check">No Clover check yet</div>
     </div>
     <div class="settings-row" id="settings-store-switch" style="display: none;">
       <div class="settings-label">Switch store</div>
@@ -2419,6 +2434,8 @@
           switchWrap.style.display = 'none';
         }
       }
+      const posEl = document.getElementById('settings-pos-check');
+      if (posEl) posEl.textContent = posLastCheckText();
     }
     async function switchStore(storeId) {
       const s = userStores.find(x => x.id === storeId);
@@ -2549,6 +2566,87 @@
     const posCacheByCode = {};  // code -> { found, posQty } — successful lookups only
     const posInFlight = {};     // code -> true while a lookup is running
 
+    // Visible lookup status (owner's ask: "error logging I can see
+    // in the app"): every attempt is tracked per code and the most
+    // recent one is kept for the Settings line, persisted so it
+    // survives a reload. A failure is NEVER only in a console.
+    const posStatusByCode = {}; // code -> { state: 'loading'|'ok'|'error', error, at }
+    const POS_LAST_CHECK_KEY = 'puffbuddy_pos_last_check_v1';
+    let posLastCheck = (() => {
+      try {
+        const raw = localStorage.getItem(POS_LAST_CHECK_KEY);
+        if (raw) { const v = JSON.parse(raw); if (v && typeof v.at === 'number' && v.code) return v; }
+      } catch (e) {}
+      return null;
+    })();
+
+    function recordPosCheck(rec) {
+      posLastCheck = rec;
+      try { localStorage.setItem(POS_LAST_CHECK_KEY, JSON.stringify(rec)); } catch (e) {}
+      const settingsView = document.getElementById('view-settings');
+      if (settingsView && settingsView.classList.contains('active')) renderSettings();
+    }
+
+    // The function's error names, in the owner's language.
+    function posErrorReason(name) {
+      switch (name) {
+        case 'clover_auth': return 'Clover rejected the server token';
+        case 'clover_not_configured': return 'server token not set';
+        case 'no_clover_store': return 'this store has no Clover merchant linked';
+        case 'store_lookup_failed': return 'store lookup failed on the server';
+        case 'invalid_jwt':
+        case 'missing_jwt':
+        case 'http_401': return 'session expired — sign in again';
+        case 'clover_unreachable':
+        case 'network': return "couldn't reach Clover";
+        case 'timeout': return 'Clover took too long to answer';
+        case 'clover_error': return 'Clover returned an error';
+        case 'bad_code': return 'the server rejected this code';
+        default: return name || 'unknown error';
+      }
+    }
+
+    function posTimeStr(ts) {
+      const d = new Date(ts);
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    // Settings line: the most recent attempt across codes.
+    function posLastCheckText() {
+      if (!posLastCheck) return 'No Clover check yet';
+      const t = posTimeStr(posLastCheck.at);
+      if (posLastCheck.ok) {
+        return typeof posLastCheck.posQty === 'number'
+          ? `${t} · OK — POS ${posLastCheck.posQty} for ${posLastCheck.code}`
+          : `${t} · OK — no POS stock for ${posLastCheck.code}`;
+      }
+      return `${t} · failed: ${posErrorReason(posLastCheck.error)}`;
+    }
+
+    // The tile's status line, rendered from posStatusByCode for the
+    // tile's own code: loading and error are shown; success shows
+    // nothing extra (the POS number speaks for itself).
+    function applyPosStatus(item) {
+      const el = document.getElementById('scan-res-pos-status');
+      if (!el) return;
+      const code = scannedCodeByItem[item.id] || codeForItem(item);
+      const st = code ? posStatusByCode[code] : null;
+      if (!st || st.state === 'ok') {
+        el.style.display = 'none';
+        el.textContent = '';
+        el.classList.remove('is-loading');
+        return;
+      }
+      el.style.display = '';
+      if (st.state === 'loading') {
+        el.classList.add('is-loading');
+        el.textContent = 'Checking Clover…';
+      } else {
+        el.classList.remove('is-loading');
+        el.textContent = `Clover check failed: ${posErrorReason(st.error)} · ${posTimeStr(st.at)}`;
+      }
+    }
+
     // Render the open tile's POS line from what is known right now.
     // A product with no code keeps the not-connected line. A POS
     // number fills in with variance against the CURRENT in-hand;
@@ -2561,6 +2659,7 @@
       const code = scannedCodeByItem[item.id] || codeForItem(item);
       if (!code) {
         el.textContent = 'POS — · Variance — · POS not connected';
+        applyPosStatus(item);
         return;
       }
       const hit = posCacheByCode[code];
@@ -2571,16 +2670,24 @@
       } else {
         el.textContent = 'POS — · Variance —';
       }
+      applyPosStatus(item);
     }
 
     // Look one code up through the Edge Function. Cached per code
     // (stepper taps re-render the tile constantly and must not stack
     // calls against a slow sandbox), de-duped while in flight, and
-    // fail-soft: any error leaves the tile showing "POS —".
+    // fail-soft on the POS line itself: any error leaves the tile
+    // showing "POS —". The ATTEMPT is never silent, though: its
+    // outcome lands in posStatusByCode (the tile's status line) and
+    // in the persisted last-check record (the Settings line). A
+    // failure is not cached as a result, so re-opening the tile
+    // retries the lookup.
     async function fetchPosForTile(item, code) {
       if (!code || !appReady || !sbSession || !activeStore) return;
       if (posCacheByCode[code] || posInFlight[code]) { applyPosLine(item); return; }
       posInFlight[code] = true;
+      posStatusByCode[code] = { state: 'loading', error: null, at: Date.now() };
+      if (state.scannedItemId === item.id) applyPosLine(item);
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 30000);
@@ -2596,15 +2703,35 @@
         });
         clearTimeout(timer);
         if (res.ok) {
-          const data = await res.json();
+          const data = await res.json().catch(() => null);
           if (data && typeof data === 'object' && 'posQty' in data) {
             posCacheByCode[code] = {
               found: !!data.found,
               posQty: typeof data.posQty === 'number' ? data.posQty : null
             };
+            posStatusByCode[code] = { state: 'ok', error: null, at: Date.now() };
+            recordPosCheck({ code, ok: true, posQty: posCacheByCode[code].posQty, error: null, at: Date.now() });
+          } else {
+            posStatusByCode[code] = { state: 'error', error: 'bad_response', at: Date.now() };
+            recordPosCheck({ code, ok: false, posQty: null, error: 'bad_response', at: Date.now() });
           }
+        } else {
+          // Read the function's own error name — it was built to be
+          // shown ("clover_auth", "no_clover_store", ...), never
+          // swallowed.
+          let errName = 'http_' + res.status;
+          try {
+            const data = await res.json();
+            if (data && typeof data.error === 'string' && data.error) errName = data.error;
+          } catch (e) { /* keep the http_<status> fallback */ }
+          posStatusByCode[code] = { state: 'error', error: errName, at: Date.now() };
+          recordPosCheck({ code, ok: false, posQty: null, error: errName, at: Date.now() });
         }
-      } catch (e) { /* fail soft — the tile keeps "POS —" */ }
+      } catch (e) {
+        const errName = (e && e.name === 'AbortError') ? 'timeout' : 'network';
+        posStatusByCode[code] = { state: 'error', error: errName, at: Date.now() };
+        recordPosCheck({ code, ok: false, posQty: null, error: errName, at: Date.now() });
+      }
       delete posInFlight[code];
       if (state.scannedItemId === item.id) applyPosLine(item);
     }
