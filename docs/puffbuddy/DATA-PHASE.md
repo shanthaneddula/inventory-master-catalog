@@ -29,7 +29,7 @@ don't mix; (4) a backup is restored once, successfully.
 | 2 | Supabase: project resumed and cleaned, schema (10 tables, RLS on all), catalog migrated (699 products), Dec 3 + Dec 6 supplier prices (1,148 rows) | ✅ Done 2026-12-09 |
 | 3 | App runs on the database: Stage A sign-in + store + counts (commit `05d9cba`), Stage B learning/approvals/activity on the DB (commit `b21b3f8`) | ✅ Done 2026-12-09 — phone test passed, verified in the DB |
 | 3.5 | Fix build: Settings as a proper tab in the bottom nav; Set-aside list with Restore | 🔨 Building |
-| 4 | Clover feed via Edge Function (POS number + variance on the card) + backup export/restore drill (`RESTORE.md`) | 🔨 Feed built, deploy gated on the owner's token steps; ✅ backup drill passed 2026-12-09 |
+| 4 | Clover feed via Edge Function (POS number + variance on the card) + backup export/restore drill (`RESTORE.md`) | 🔨 Feed **deployed** 2026-12-09 (`clover-stock` ACTIVE, JWT-gated; token + secret in place) — phone proof (scan → POS 7) remaining; ✅ backup drill passed 2026-12-09 |
 
 ## Current data state (verified 2026-12-09)
 
