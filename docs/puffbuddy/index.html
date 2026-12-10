@@ -2029,9 +2029,11 @@
     // user as actor. Fire-and-forget by design (a failed log write must
     // not block the action it describes), but the in-memory list updates
     // only when the row lands, so what he sees is what the database
-    // holds.
-    function sbLogActivity(action, productUuid, detail) {
-      const body = { store_id: null, actor: actorName(), action, product_id: productUuid || null, detail: detail || {} };
+    // holds. Store-scoped events pass the active store's id (the
+    // activity policy only lets a member write their own store's
+    // rows); catalog decisions pass null and stay global.
+    function sbLogActivity(action, productUuid, detail, storeId) {
+      const body = { store_id: storeId || null, actor: actorName(), action, product_id: productUuid || null, detail: detail || {} };
       sbRest('activity_log', { method: 'POST', headers: { Prefer: 'return=representation' }, body })
         .then(rows => {
           const row = Array.isArray(rows) ? rows[0] : null;
@@ -2891,10 +2893,15 @@
     // The list below renders the latest rows from the database, so
     // every device sees the same history. The local activity store
     // that used to live here retired in Stage B.
-    function logScanActivity(action, rec, detail) {
+    function logScanActivity(action, rec, detail, scope) {
       if (!rec) return;
       const uuid = rec.uuid || (rec.id ? productUuidByLegacy[rec.id] : null) || null;
-      sbLogActivity(action, uuid, { name: rec.name || '', code: rec.code || '', detail: detail || '' });
+      // Scope 'store' (scan-originated events: proposals and shelf
+      // work) files the row under the ACTIVE store — its real id, or
+      // null when there is no active store, never a guessed one.
+      // Anything else (catalog decisions) stays global: store_id null.
+      const storeId = scope === 'store' ? (activeStore ? activeStore.id : null) : null;
+      sbLogActivity(action, uuid, { name: rec.name || '', code: rec.code || '', detail: detail || '' }, storeId);
     }
     const ACTIVITY_VERBS = { added: 'Added', assigned: 'Assigned', ignored: 'Ignored', renamed: 'Renamed', edited: 'Edited', approved: 'Approved', removed: 'Removed', rejected: 'Rejected', archived: 'Archived', restored: 'Restored', code: 'Added code', 'code-removed': 'Removed code' };
     let activityLogOpen = false;
@@ -3284,7 +3291,7 @@
         const row = await sbInsertAssignment({ barcode: code, product_id: null, state: 'rejected', source: 'scan' });
         dbAssignments.push(row);
         rebuildAssignmentIndexes();
-        logScanActivity('ignored', { name: 'Scanned product ' + code, code }, 'Not needed');
+        logScanActivity('ignored', { name: 'Scanned product ' + code, code }, 'Not needed', 'store');
       } catch (e) {
         setScanStatus('Could not save that — check the connection and try again.', 'var(--red-text)');
         return;
@@ -3457,7 +3464,7 @@
       const wasArchived = row.approval_state === 'archived';
       try {
         await sbUpdateProduct(uuid, { approval_state: wasArchived ? 'approved' : 'pending' });
-        logScanActivity('restored', { name: row.flavour, code: row.barcode || '', uuid }, wasArchived ? 'Restored from archived' : 'Restored to Review');
+        logScanActivity('restored', { name: row.flavour, code: row.barcode || '', uuid }, wasArchived ? 'Restored from archived' : 'Restored to Review', 'global');
       } catch (e) { setScanStatus('Could not restore — ' + e.message, 'var(--red-text)'); return; }
       // Reload from the database so the pending list and the catalog
       // reflect the new state; keep the panel open on the result.
@@ -3498,7 +3505,7 @@
       try { await sbUpdateProduct(rec.uuid, { flavour: n }); }
       catch (e) { setScanStatus('Could not rename — ' + e.message, 'var(--red-text)'); renderPendingReview(); return; }
       rec.name = n;
-      logScanActivity('renamed', { name: n, code: rec.code || '', uuid: rec.uuid }, '"' + oldName + '" → "' + n + '"');
+      logScanActivity('renamed', { name: n, code: rec.code || '', uuid: rec.uuid }, '"' + oldName + '" → "' + n + '"', 'global');
       resetScanField();
       // Land back on this product's Review card (highlighted, Approve /
       // Remove visible) instead of a re-rendered list with no next action.
@@ -3521,16 +3528,22 @@
         await sbUpdateProduct(uuid, { approval_state: 'approved' });
         // The product's own code proposals are decided with it:
         // approving the product approves its pending assignments, and
-        // the first approved code becomes the product's barcode.
+        // the first approved code becomes the product's barcode. Each
+        // decision goes through the same atomic server call as a
+        // Review code decision (decide_assignment) — it writes the
+        // code onto the product and off any previous owner.
         const mine = pendingAssignments.filter(a => a.product_id === uuid);
         let barcode = null;
         for (const a of mine) {
-          await sbUpdateAssignment(a.id, { state: 'approved', decided_at: new Date().toISOString() });
+          await sbRest('rpc/decide_assignment', { method: 'POST', body: { p_assignment_id: a.id, p_approve: true } });
           a.state = 'approved';
           if (!barcode) barcode = a.barcode;
         }
+        // The RPC leaves the LAST decided code on the product when a
+        // product had several proposals; the first approved code is
+        // the product's barcode, so re-assert it.
         if (barcode) await sbUpdateProduct(uuid, { barcode });
-        logScanActivity('approved', { name: entry.name, code: barcode || entry.code || '', uuid }, brandSeriesDetail(entry));
+        logScanActivity('approved', { name: entry.name, code: barcode || entry.code || '', uuid }, brandSeriesDetail(entry), 'global');
       } catch (e) { setScanStatus('Could not approve — ' + e.message, 'var(--red-text)'); return; }
       // Reload from the database so the catalog, counts and indexes all
       // reflect the new state, then land on the product's tile.
@@ -3553,10 +3566,12 @@
         await sbUpdateProduct(uuid, { approval_state: 'rejected' });
         const mine = pendingAssignments.filter(a => a.product_id === uuid);
         for (const a of mine) {
-          await sbUpdateAssignment(a.id, { state: 'rejected', decided_at: new Date().toISOString() });
+          // Rejected through the same server decision as a Review
+          // code rejection (decide_assignment), never a direct write.
+          await sbRest('rpc/decide_assignment', { method: 'POST', body: { p_assignment_id: a.id, p_approve: false } });
           a.state = 'rejected';
         }
-        logScanActivity('rejected', { name: entry.name, code: entry.code || '', uuid }, 'Removed from Review');
+        logScanActivity('rejected', { name: entry.name, code: entry.code || '', uuid }, 'Removed from Review', 'global');
       } catch (e) { setScanStatus('Could not save — ' + e.message, 'var(--red-text)'); return; }
       pendingDbProducts = pendingDbProducts.filter(r => r.id !== id);
       rebuildAssignmentIndexes();
@@ -3569,28 +3584,32 @@
       const uuid = a.product_id;
       const code = a.barcode;
       try {
-        // The move completes here: if another product carries this code
-        // today, approving takes it off that product first — a code
-        // belongs to exactly one product — and the move is logged.
+        // The decision itself — the state change, the barcode write,
+        // and taking the code off a previous owner (a code belongs to
+        // exactly one product) — is ONE atomic server call
+        // (decide_assignment): admin-gated and row-locked in the
+        // database. What is computed locally here is only the log
+        // wording and, after the call lands, the in-memory mirror of
+        // its outcome.
         const owner = findCodeOwner(normalizeCode(code), uuid);
         let movedFrom = null;
+        let ownerItem = null;
         if (owner && owner.uuid) {
           const ownerKey = legacyByProductUuid[owner.uuid];
           const of = ownerKey ? findCatalogItemById(ownerKey) : null;
           if (of && of.item.barcode && normalizeCode(of.item.barcode) === normalizeCode(code)) {
-            await sbUpdateProduct(owner.uuid, { barcode: null });
-            of.item.barcode = null;
+            ownerItem = of.item;
             movedFrom = owner.name;
           }
         }
-        await sbUpdateAssignment(id, { state: 'approved', decided_at: new Date().toISOString() });
+        await sbRest('rpc/decide_assignment', { method: 'POST', body: { p_assignment_id: id, p_approve: true } });
+        if (ownerItem) ownerItem.barcode = null;
         a.state = 'approved';
-        await sbUpdateProduct(uuid, { barcode: code });
         const key = legacyByProductUuid[uuid];
         const f = key ? findCatalogItemById(key) : null;
         if (f) f.item.barcode = code;
         rebuildAssignmentIndexes();
-        logScanActivity('approved', { name: productNameForUuid(uuid), code, uuid }, movedFrom ? 'Code moved from ' + movedFrom : 'Code approved');
+        logScanActivity('approved', { name: productNameForUuid(uuid), code, uuid }, movedFrom ? 'Code moved from ' + movedFrom : 'Code approved', 'global');
       } catch (e) { setScanStatus('Could not approve that code — ' + e.message, 'var(--red-text)'); return; }
       resetScanField();
       renderCountScreen();
@@ -3599,10 +3618,12 @@
       const a = dbAssignments.find(x => x.id === id);
       if (!a) return;
       try {
-        await sbUpdateAssignment(id, { state: 'rejected', decided_at: new Date().toISOString() });
+        // The same atomic server decision as approval
+        // (decide_assignment), never a direct assignment write.
+        await sbRest('rpc/decide_assignment', { method: 'POST', body: { p_assignment_id: id, p_approve: false } });
         a.state = 'rejected';
         rebuildAssignmentIndexes();
-        logScanActivity('rejected', { name: productNameForUuid(a.product_id), code: a.barcode, uuid: a.product_id }, 'Code not linked');
+        logScanActivity('rejected', { name: productNameForUuid(a.product_id), code: a.barcode, uuid: a.product_id }, 'Code not linked', 'global');
       } catch (e) { setScanStatus('Could not save — ' + e.message, 'var(--red-text)'); return; }
       resetScanField();
       renderCountScreen();
@@ -3737,7 +3758,7 @@
         dbAssignments.push(asg);
       } catch (e) { codeLinked = false; }
       rebuildAssignmentIndexes();
-      logScanActivity('added', { name: tmp.name, code, uuid: row.id }, brandSeriesDetail(tmp));
+      logScanActivity('added', { name: tmp.name, code, uuid: row.id }, brandSeriesDetail(tmp), 'store');
       newProductDraft = null;
       // Save and exit: back to ready-to-scan (no landing on the product).
       exitNewProductPage();
@@ -4099,7 +4120,7 @@
         f.item.barcode = null;
       }
       rebuildAssignmentIndexes();
-      logScanActivity('code-removed', { name: target.name, code: plan.oldRaw, uuid: target.uuid }, '');
+      logScanActivity('code-removed', { name: target.name, code: plan.oldRaw, uuid: target.uuid }, '', 'global');
     }
 
     async function saveEditSheet() {
@@ -4159,14 +4180,14 @@
           }
           rebuildAssignmentIndexes();
           scannedCodeByItem[target.itemKey || target.uuid] = plan.raw;
-          logScanActivity('code', { name: tmp.name, code: plan.raw, uuid: target.uuid }, moveFrom ? 'Proposed — on “' + moveFrom.name + '” until approved' : 'Proposed — awaiting approval');
+          logScanActivity('code', { name: tmp.name, code: plan.raw, uuid: target.uuid }, moveFrom ? 'Proposed — on “' + moveFrom.name + '” until approved' : 'Proposed — awaiting approval', 'store');
         } else if (plan.action === 'unlink') {
           await unlinkProductCode(target, plan);
         }
       } catch (e) { showNpSaveError('Saved the details, but the code change failed — ' + e.message); return; }
       const detail = editChangesDetail(old, tmp);
       if (detail !== 'No changes') {
-        logScanActivity('edited', { name: tmp.name, code: plan.action === 'link' ? plan.raw : (editCodeAtOpen.raw || ''), uuid: target.uuid }, detail);
+        logScanActivity('edited', { name: tmp.name, code: plan.action === 'link' ? plan.raw : (editCodeAtOpen.raw || ''), uuid: target.uuid }, detail, 'global');
       }
       // Reflect the database truth locally (brand/series moves re-file
       // the product; a pending product's Review row updates in place).
@@ -4214,7 +4235,7 @@
           dbAssignments.push(asg);
           rebuildAssignmentIndexes();
         }
-        logScanActivity('assigned', { name: found.item.name, code, uuid }, found.brand.brandName + ' · ' + found.series.seriesName);
+        logScanActivity('assigned', { name: found.item.name, code, uuid }, found.brand.brandName + ' · ' + found.series.seriesName, 'store');
       } catch (e) {
         setScanStatus('Could not save that assignment — check the connection and try again.', 'var(--red-text)');
         return;
