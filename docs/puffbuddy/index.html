@@ -3216,7 +3216,23 @@
 
       if (match) {
         hideLearnPicker();
-        scannedCodeByItem[match.item.id] = cleaned;
+        // Only treat the typed/scanned text as the tile's barcode when it
+        // actually matched an approved barcode on this item. A partial code
+        // (e.g. last 5 digits "68733") or a typed flavour name must fall
+        // back to codeForItem(item) so Clover receives the full barcode.
+        const target = normalizeCode(cleaned);
+        const exactBarcodeMatch = !!(
+          target && (
+            (match.item.barcode && normalizeCode(match.item.barcode) === target) ||
+            dbAssignments.some(a =>
+              a.state === 'approved' &&
+              String(legacyByProductUuid[a.product_id]) === String(match.item.id) &&
+              normalizeCode(a.barcode) === target
+            )
+          )
+        );
+        if (exactBarcodeMatch) scannedCodeByItem[match.item.id] = cleaned;
+        else delete scannedCodeByItem[match.item.id];
         setScanStatus(`Matched: ${match.brand.brandName} · ${match.item.name}`, 'var(--green-text)');
 
         state.selectedBrandId = match.brand.brandId;
