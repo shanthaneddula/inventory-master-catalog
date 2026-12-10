@@ -39,27 +39,25 @@ The developer session carries you in. Do not use the standalone merchant login p
 
 - The merchant requires **2FA before API tokens can be created** (authenticator app). Enabled 2026-12-09.
 - **Save the recovery codes.** If they weren't saved during setup, download a fresh set from the merchant Profile page.
+- **Clover Global Developer Platform known bug (hit & solved 2026-12-10):** once 2FA is enabled on a test merchant's *owner* account, clicking **API tokens** after entering via **Launch Dashboard** kicks you back to the login screen. **Official workaround (proven 2026-12-10):**
+  1. Launch `PWYZD6CC4EW31` from the Global Developer Dashboard → **Employees → Add Employee** with role **Admin** and a separate email.
+  2. Set that Admin employee's password via the invite email.
+  3. Sign in directly at `https://sandbox.dev.clover.com` in a private/incognito tab as that **Admin employee** (never retry the owner password on the standalone login page), complete 2FA, and manage API tokens cleanly there.
 
 ## API tokens
 
-- Tokens are created inside the merchant: Settings → API tokens → Create new token. **Permissions live on the token.**
-- `puffbuddy-sandbox` — Inventory **Read** only. Stored only in Muse's secure connection (`custom.clover`). Used for server-side reads from a controlled environment. **This token works** (verified repeatedly against the sandbox API).
-- `puffbuddy-server` / `Puffbuddy-server-2` — tokens for the Edge Function, created on **clover.com** (the developer dashboard) in 2026-12-09. Their values were pasted by the owner into the Supabase function secret — and **Clover rejects them with 401 on every call** (proven by the function's tracer log: the call reaches Clover with a token present; the merchant's own data reads fine with `puffbuddy-sandbox`). See "Developer account verification" below for the leading explanation.
-- A token's value is shown **once**, at creation. Paste it directly into its secure home; there is no "view it again later."
-  (On clover.com the token card does keep the value behind an eye icon — but its **Copy button stays disabled** until the value is revealed, and the permissions panel there is **read-only**: permissions are fixed at creation and cannot be edited afterwards. A token created with the wrong permissions must be recreated, not edited.)
-- Clover returns **401 for permission errors too** — if a call fails, check the token's permissions before blaming the token.
+- Tokens are created inside the sandbox merchant: Settings → View all settings → Business Operations → **API tokens** → Create new token (`https://sandbox.dev.clover.com/setupapp/m/PWYZD6CC4EW31/api-tokens`). **Permissions live on the token.**
+- `puffbuddy-sandbox` — Inventory **Read** only, created on **`sandbox.dev.clover.com`**. **This token works** (verified repeatedly against `apisandbox.dev.clover.com` and proven end-to-end in PuffBuddy on 2026-12-10, returning **`POS 7 · Variance 7`** for Baja Splash).
+- `puffbuddy-server` / `Puffbuddy-server-2` (2026-12-09) — **resolved 2026-12-10:** these tokens had been created on **`clover.com`** instead of `sandbox.dev.clover.com/dashboard/m/PWYZD6CC4EW31` (confirmed when opening `sandbox.dev.clover.com` → API tokens: only `puffbuddy-sandbox` existed there). Clover strictly isolates environments, so `clover.com` tokens always return **401** on `apisandbox.dev.clover.com`.
+- A token's value is shown **once**, at creation on some flows (or behind an eye icon on `sandbox.dev.clover.com` / `clover.com`, where **Copy stays disabled** until revealed and permissions cannot be edited after creation — recreate a token if permissions need to change).
+- Clover returns **401 for permission errors too** — if a call fails, check both the environment (`sandbox.dev.clover.com` vs `clover.com`) and the token's permissions (`Inventory Read`).
 - Hopping between the two doors (developer ↔ merchant) **logs you out** — the developer side also has a short idle timeout. Do a whole token job in one sitting, in one tab, in one door.
 
-## Developer account verification (learned 2026-12-09)
+## Developer account verification (learned 2026-12-09, resolved 2026-12-10)
 
 - Developer account: **"Backedby.you"**, Developer ID **6TJQDHJV9KS8A**, Individual Developer.
-  It sat at **ACCOUNT UNVERIFIED** the whole time we built the sandbox. Identity verification was submitted
-  2026-12-09; status afterwards: **"Verifying Account"** (pending Clover's review).
-- **Working hypothesis for the server-token 401s:** Clover does not honour tokens issued from the developer
-  dashboard while the developer account is unverified — while tokens created inside the merchant dashboard
-  (door 2) work regardless. This fits every observation; the proof test is to call the API with
-  `Puffbuddy-server-2` again once the account shows Verified. If it still 401s, create the server token
-  inside the merchant dashboard instead — the route that produced the working token.
+  Identity verification was submitted 2026-12-09 (status: "Verifying Account").
+- **2026-12-10 finding:** Developer account verification was **not** what caused the sandbox 401s. Sandbox test-merchant tokens created on `sandbox.dev.clover.com` work regardless of developer verification status; verification is only needed for publishing production apps on the Clover App Market.
 - The verification form's traps: identity + home address are **one combined dialog** (first/middle/last
   name, date of birth as YYYY-MM-DD, country, ZIP, street, city, state, phone, email). **Emergency Contact
   is an email field only** — there is no field for an emergency contact's name or phone anywhere.

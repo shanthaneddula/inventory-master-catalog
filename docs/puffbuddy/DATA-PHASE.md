@@ -10,9 +10,7 @@ data separate — and the app reads stock from Clover (sandbox first).
 (2) catalog, counts, and barcodes save to Supabase instead of the phone; (3) two stores' data provably
 don't mix; (4) a backup is restored once, successfully.
 
-**Criteria status (2026-12-09):** (2) ✅ met in Round 3 · (3) ✅ met — second store "Test Shop" created and
-counts saved under it only, Z Smoke Shop untouched · (4) ✅ met in the backup drill · (1) ❌ still open —
-blocked on Clover rejecting the server token (see Round 4).
+**Criteria status (2026-12-10):** **All 4 criteria ✅ met — Data Phase complete.** (1) ✅ met 2026-12-10 — Baja Splash (`6971824068733`) shows **`POS 7 · Variance 7`** live from Clover sandbox on the phone · (2) ✅ met in Round 3 · (3) ✅ met — second store "Test Shop" created and counts saved under it only, Z Smoke Shop untouched · (4) ✅ met in the backup drill.
 
 ## Decisions (2026-12-09)
 
@@ -33,8 +31,29 @@ blocked on Clover rejecting the server token (see Round 4).
 | 2 | Supabase: project resumed and cleaned, schema (10 tables, RLS on all), catalog migrated (699 products), Dec 3 + Dec 6 supplier prices (1,148 rows) | ✅ Done 2026-12-09 |
 | 3 | App runs on the database: Stage A sign-in + store + counts (commit `05d9cba`), Stage B learning/approvals/activity on the DB (commit `b21b3f8`) | ✅ Done 2026-12-09 — phone test passed, verified in the DB |
 | 3.5 | Fix build: Settings as a proper tab in the bottom nav; Set-aside list with Restore | ✅ Done 2026-12-09 (commit `e0439ec`) |
-| 4 | Clover feed via Edge Function (POS number + variance on the card) + backup export/restore drill (`RESTORE.md`) | 🔨 Feed **deployed** 2026-12-09 (`clover-stock` ACTIVE, JWT-gated) and the ✅ backup drill passed — but the phone proof **fails**: Clover answers **401** to the server token on every call. Diagnosis is conclusive (server-side tracer log, table `clover_debug`): the function runs, the secret holds a value, the store/merchant resolves — Clover itself rejects the token. The app now shows the failure visibly on the card and in Settings (owner's requirement; commits `b770d3b`, `c36ad9f`). New lead 2026-12-09: the Clover **developer account was UNVERIFIED**; identity verification submitted, status "Verifying Account" (pending review). Working hypothesis: tokens created on clover.com are not honoured while the account is unverified — the merchant-dashboard token (`puffbuddy-sandbox`) works. Retest the server token when verification approves; fallback is a token created inside the merchant dashboard. The deployed function currently runs the instrumented diagnostic build — redeploy the clean source once the token resolves |
+| 4 | Clover feed via Edge Function (POS number + variance on the card) + backup export/restore drill (`RESTORE.md`) | ✅ Done 2026-12-10 — clean `clover-stock` deployed and active; phone proof passed under Z Smoke Shop showing **`POS 7 · Variance 7`** for Baja Splash (`6971824068733`). Backup drill passed 2026-12-09. See "Clover 401 & POS 7 resolution" below |
 | 5 | Authorization hardening: catalog-admin role, gated policies, atomic assignment decisions | ✅ Done 2026-12-09 — see "Authorization" below |
+
+## Clover 401 & POS 7 resolution (2026-12-10)
+
+### The problem
+Every POS lookup from the phone through `clover-stock` failed with **Clover HTTP 401** (`"Clover rejected the server token"`), leaving Baja Splash at `POS — · Variance —` and blocking the final Data Phase proof (`POS 7`).
+
+### How it was identified
+1. **Wrong Clover environment for the token (the 401):** Comparing `CLOVER-RUNBOOK.md` notes on the working `puffbuddy-sandbox` token against `puffbuddy-server` / `Puffbuddy-server-2` showed the failing tokens had been created on **`clover.com`** (Global Developer / production UI) instead of inside the sandbox merchant dashboard (**`sandbox.dev.clover.com/dashboard/m/PWYZD6CC4EW31`**). Clover strictly isolates environments, so a `clover.com` token always returns 401 on `apisandbox.dev.clover.com`. Opening `sandbox.dev.clover.com` → API tokens confirmed it: only `puffbuddy-sandbox` existed there; neither `puffbuddy-server` token was present in the sandbox merchant. Developer account verification ("Verifying Account") was **not** blocking sandbox merchant tokens.
+2. **Hidden Clover API filter bug (HTTP 400 behind the 401):** Auditing `supabase/functions/clover-stock/index.ts` against Clover's `GET /v3/merchants/{mId}/items` API reference — and testing four live calls against Clover with the working token — proved that the original filter (`?filter=code='...'`) returns **HTTP 400 (`"'code' is not a supported field for this filter"`)**, while `?filter=itemCode=...` (no single quotes) returns **HTTP 200 with Baja Splash quantity `7`**. Even with a valid token, the app could not have shown `POS 7` until this was fixed.
+3. **Sandbox 2FA logout trap:** Clicking **API tokens** after launching `PWYZD6CC4EW31` from the Global Developer Dashboard logged the session out — Clover's documented Global Developer Platform bug when 2FA is enabled on the test merchant's *owner* account. Resolved using Clover's official workaround: adding a separate **Admin Employee** on `PWYZD6CC4EW31` and signing directly into `sandbox.dev.clover.com` with that Admin employee in a private/incognito tab.
+4. **Partial-code search & store-switch cache bugs in the app:** Once auth succeeded, entering the last 5 digits (`68733`) showed `OK — no POS stock for 68733` because `handleBarcodeScan` saved the raw typed text into `scannedCodeByItem` and sent `"68733"` to Clover instead of the product's full catalog barcode (`6971824068733`). Code review also found `switchStore` did not clear in-memory POS caches when switching stores.
+
+### Fixes & changes made
+- **`040787e`** (`supabase/functions/clover-stock/index.ts`, deployed as v8): changed Clover filter from `code='...'` to `itemCode=...`, added `User-Agent: PuffBuddy/1.0`, trimmed `CLOVER_API_TOKEN` (stripping stray whitespace and any accidental `Bearer ` prefix), and read `itemStock.quantity` before deprecated `stockCount`.
+- **`1ce8b8c`** (`docs/puffbuddy/index.html`, `supabase/functions/clover-stock/index.ts`, `docs/puffbuddy/CLOVER-RUNBOOK.md`): cleared `posCacheByCode` / `posStatusByCode` / `posInFlight` on store switch, bound in-flight POS lookups to `reqStoreId` so late responses never pollute a switched store, surfaced Clover HTTP status codes in UI error text, read Clover env vars per request with base URL normalization, and added safe server-side error logging (host, merchant ID, token length, HTTP status — never the token value).
+- **`1945859`** (`docs/puffbuddy/index.html`): restricted `scannedCodeByItem` to exact approved barcode matches so partial codes (e.g. `68733`) or typed flavour names fall back to `codeForItem(item)` (`6971824068733`) for Clover lookups.
+
+### What fixed it (proof)
+1. Deployed the `itemCode` filter fix (`040787e`) to `clover-stock`.
+2. Accessed `https://sandbox.dev.clover.com/dashboard/m/PWYZD6CC4EW31` via the Admin employee workaround, copied the actual sandbox merchant token (`puffbuddy-sandbox`, Inventory Read), and saved it in Supabase → **Edge Functions → Secrets → `CLOVER_API_TOKEN`**.
+3. Verified on the phone under **Z Smoke Shop**: Baja Splash (`6971824068733`) rendered **`POS 7 · Variance 7`** (with `0` in hand and no error line), closing Criterion (1) and completing the Data Phase.
 
 ## Current data state (verified 2026-12-09)
 
@@ -90,11 +109,17 @@ blocked on Clover rejecting the server token (see Round 4).
 - The Supabase management token ("puffbuddy-setup-2", project-scoped, Database + Edge Functions read/write)
   **expires ~2026-12-16**. After that, database admin from outside needs a fresh token from the owner.
   The app itself is unaffected.
-- The Clover developer account verification is **pending Clover's review** (submitted 2026-12-09).
-  Nothing on our side can hurry it; the token retest waits on it.
+- **Optional sandbox token hygiene:** `puffbuddy-sandbox` is currently shared as `CLOVER_API_TOKEN` and appeared
+  in a troubleshooting screenshot on 2026-12-10; mint a dedicated `puffbuddy-server` token (Inventory Read) on
+  `sandbox.dev.clover.com/setupapp/m/PWYZD6CC4EW31/api-tokens` and rotate `CLOVER_API_TOKEN` when convenient.
+- **Redeploy latest `clover-stock`:** commit `1ce8b8c` added safe server-side error logging and per-request env
+  reads on top of v8 (`040787e`); deploy it on the next Edge Function update.
 - Supabase free tier: pauses after ~a week idle, no automatic backups. Budget **Pro (~$25/mo)** before this holds
   real shop data; the Round 4 restore drill proves the manual backup path meanwhile.
 - Clover sandbox API can be slow (~20 s worst case). The feed function must time out and fail soft.
-- Production Clover (real merchants) is a later phase: OAuth app + per-merchant install. Not started.
+- Production Clover (real merchants) is the next phase: for the owner's own shops, Clover supports merchant-generated
+  API tokens directly from each shop's dashboard (`api.clover.com`, Inventory Read, stored server-side per store);
+  a full Clover App Market OAuth app is only needed if PuffBuddy is ever offered to outside merchants.
 - The phone's old local test data (pre-database builds) was **not** migrated, by the owner's call.
-- The app still lives on the preview branch; moving it to main needs the owner's explicit approval.
+- The app still lives on the preview branch (`feat/pb-engine-prototype`); moving it to `main` needs the owner's
+  explicit approval.
