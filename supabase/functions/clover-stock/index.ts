@@ -20,7 +20,9 @@
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const CLOVER_API_TOKEN = Deno.env.get("CLOVER_API_TOKEN") ?? "";
+const CLOVER_API_TOKEN = (Deno.env.get("CLOVER_API_TOKEN") ?? "")
+  .trim()
+  .replace(/^Bearer\s+/i, "");
 // Sandbox first, per the data-phase plan. Production is a later,
 // separate decision (it needs OAuth, not a merchant token).
 const CLOVER_API_BASE =
@@ -96,7 +98,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!merchantId) return json(404, { error: "no_clover_store" });
 
   // --- Ask Clover for the item carrying this code (the barcode field).
-  const filter = encodeURIComponent(`code='${code.replace(/'/g, "")}'`);
+  // Clover's items filter field is `itemCode`, NOT `code` — filtering
+  // on `code` returns HTTP 400 ("'code' is not a supported field for
+  // this filter"), proven live 2026-12-10 with the working merchant
+  // token: itemCode returned the item, code returned the 400.
+  const filter = encodeURIComponent(`itemCode=${code.replace(/[^0-9A-Za-z-]/g, "")}`);
   const url =
     `${CLOVER_API_BASE}/v3/merchants/${merchantId}/items?filter=${filter}&expand=itemStock`;
   const ctrl = new AbortController();
@@ -107,6 +113,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       headers: {
         Authorization: `Bearer ${CLOVER_API_TOKEN}`,
         Accept: "application/json",
+        "User-Agent": "PuffBuddy/1.0",
       },
       signal: ctrl.signal,
     });
@@ -128,7 +135,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!item) return json(200, { code, found: false, posQty: null });
   const stock = item.itemStock;
   let posQty: number | null = null;
-  if (stock && typeof stock.stockCount === "number") posQty = stock.stockCount;
-  else if (stock && typeof stock.quantity === "number") posQty = stock.quantity;
+  if (stock && typeof stock.quantity === "number") posQty = stock.quantity;
+  else if (stock && typeof stock.stockCount === "number") posQty = stock.stockCount;
   return json(200, { code, found: true, posQty });
 });
