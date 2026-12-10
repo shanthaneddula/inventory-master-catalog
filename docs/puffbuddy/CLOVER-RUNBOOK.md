@@ -74,6 +74,16 @@ The developer session carries you in. Do not use the standalone merchant login p
 - Pagination: default 100, hard max 1000 (`limit` / `offset`).
 - The sandbox host can be slow (an unauthenticated call took ~18 s from one network). Design calls with a timeout and fail soft.
 
+## The diagnostics table (`clover_debug`) — read with suspicion
+
+The tracer build of `clover-stock` writes step-by-step rows into `clover_debug`. Two cautions:
+
+- **Rows written before 2026-12-09 are untrusted evidence.** Until the Round 5 authorization changes,
+  the table accepted inserts from any signed-in caller and records no caller identity — anyone with an
+  account could have planted a row. Treat old rows as hints, never as proof.
+- Since 2026-12-09, **reads are restricted to the catalog admin**; inserts are unchanged (the function
+  still writes its trace). When the clean function is redeployed, decide whether the table is retired.
+
 ## Production (future phase — not started)
 
 Real shop merchants are a separate phase: a Clover app, OAuth install per merchant, per-merchant tokens.
