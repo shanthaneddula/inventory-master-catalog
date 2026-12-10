@@ -754,6 +754,99 @@
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
     }
 
+    /* Count drill-down (parked item #1): one tile grid at every
+       level — categories, brands, then the brand's lines. Folder
+       style, like Photos albums: cover photo on top, name and item
+       count under it. Responsive columns only (2 across on a phone,
+       3 from 560px up); the manual 2/3 toggle stays on hold. */
+    .count-tile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      padding: 6px 14px 10px;
+    }
+    @media (min-width: 560px) {
+      .count-tile-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    .count-tile {
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      overflow: hidden;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      text-align: left;
+      min-width: 0;
+    }
+    .count-tile:active { border-color: var(--blue-border); }
+    .count-tile-cover {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      aspect-ratio: 4 / 3;
+      background: var(--bg-canvas);
+      overflow: hidden;
+    }
+    .count-tile-cover img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .count-tile-cover .no-photo {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .count-tile-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-primary);
+      padding: 10px 12px 0;
+      line-height: 1.25;
+    }
+    .count-tile-count {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 2px 12px 12px;
+    }
+
+    /* Breadcrumb + back (subfilter bar, drill-down levels) */
+    .crumb-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+    .crumb-back-btn {
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--blue-primary);
+      background: none;
+      border: none;
+      padding: 2px 8px 2px 0;
+      cursor: pointer;
+    }
+    .crumb-btn {
+      font: inherit;
+      color: var(--blue-primary);
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    .crumb-current { color: var(--text-primary); font-weight: 700; }
+    .crumb-count { color: var(--text-secondary); }
+
     /* Subheader Filter Bar */
     .subfilter-bar {
       display: flex;
@@ -1649,7 +1742,10 @@
     </div>
 
     <div class="subfilter-bar no-select">
-      <span id="count-breadcrumb">Count › Lost Mary</span>
+      <span class="crumb-left">
+        <button type="button" id="count-back-btn" class="crumb-back-btn" style="display:none" onclick="drillBack()" aria-label="Back one level">‹</button>
+        <span id="count-breadcrumb">Count</span>
+      </span>
       <label class="toggle-wrap" onclick="toggleLowStock()">
         <span>Low stock only</span>
         <span class="switch-track" id="low-stock-switch"><span class="switch-thumb"></span></span>
@@ -2169,7 +2265,8 @@
         let series = brand.series.find(s => s.seriesId === seriesId);
         if (!series) { series = { seriesId, seriesName, items: [] }; brand.series.push(series); }
         const item = {
-          id: itemKey, barcode: row.barcode || null, sku: null, name: row.flavour, posQty: null,
+          id: itemKey, category: row.category || 'Disposable Vapes',
+          barcode: row.barcode || null, sku: null, name: row.flavour, posQty: null,
           userPrice: (typeof row.user_price === 'number' && row.user_price > 0) ? row.user_price : null,
           img: row.photo_url || '', hand: 0, order: 0,
           stock: { aws: null, xpress: null, fs: null, ludicrous: null },
@@ -2244,6 +2341,16 @@
         productRows.forEach(r => { r.user_price = byId[r.id] != null ? Number(byId[r.id]) : null; });
         priceColumnOk = true;
       } catch (e) { priceColumnOk = false; }
+      // Categories live in products.category when the column exists.
+      // Probe for it separately, like user_price above: a database
+      // without it still loads, and every product falls back to the
+      // one category the catalog carries today (disposable vapes).
+      try {
+        const catRows = await sbSelectAll('products?select=id,category');
+        const catById = {};
+        (catRows || []).forEach(r => { catById[r.id] = r.category; });
+        productRows.forEach(r => { r.category = catById[r.id] != null ? String(catById[r.id]) : null; });
+      } catch (e) { /* no category column: the fallback in buildCatalogFromDb applies */ }
       dbAssignments = assignmentRows || [];
       dbActivity = (activityRows || []).slice(0, 100);
       dbProductRows = productRows;
@@ -2522,6 +2629,7 @@
     let state = {
       activeTab: 'count',
       selectedBrandId: 'lost-mary',
+      countPath: { category: null, brandId: null, seriesId: null },
       lowStockOnly: false,
       expandedItemId: null,
       scannedItemId: null,
@@ -3236,6 +3344,7 @@
         setScanStatus(`Matched: ${match.brand.brandName} · ${match.item.name}`, 'var(--green-text)');
 
         state.selectedBrandId = match.brand.brandId;
+        drillPathToItem(match.item.id);
         state.scannedItemId = match.item.id;
         state.expandedItemId = match.item.id;
         saveState();
@@ -3524,6 +3633,7 @@
       if (!rec) return;
       if (rec.pendingApproval) { openPendingReview(rec.id); return; }
       state.selectedBrandId = (rec.brandId && CATALOG.some(b => b.brandId === rec.brandId)) ? rec.brandId : 'scanned';
+      drillPathToItem(rec.id);
       state.scannedItemId = rec.id;
       state.expandedItemId = rec.id;
       saveState();
@@ -4760,9 +4870,9 @@
     // 6. COUNT (HOME) SCREEN RENDERING
     // =========================================================
     function selectCountBrand(brandId) {
-      state.selectedBrandId = brandId;
-      saveState();
-      renderCountScreen();
+      // The brand pills stay at the top at every level (owner, Dec 7)
+      // and now act as a quick jump: straight to that brand's lines.
+      drillIntoBrand(brandId);
     }
 
     function toggleLowStock() {
@@ -4772,6 +4882,7 @@
     }
 
     function expandCountCard(itemId) {
+      drillPathToItem(itemId);
       state.expandedItemId = state.expandedItemId === itemId ? null : itemId;
       saveState();
       renderCountScreen();
@@ -4872,10 +4983,161 @@
       return `<div class="flavor-thumb"><span class="no-photo">No photo</span></div>`;
     }
 
+    // =========================================================
+    // COUNT DRILL-DOWN (parked item #1)
+    // =========================================================
+    // The path is the single source of truth for which level the
+    // Count list shows: category -> brand -> series -> flavour rows.
+    // It persists with the rest of the UI state (saveState), and
+    // renderCountScreen validates it against the live catalog on
+    // every render, so a stale segment falls back a level instead
+    // of rendering a dead end. Navigation never scrolls the page:
+    // the header above is untouched, only the list and the
+    // breadcrumb swap — no screen jump.
+    function categoryOfItem(item) {
+      return item.category || 'Disposable Vapes';
+    }
+
+    function currentCountPath() {
+      if (!state.countPath) state.countPath = { category: null, brandId: null, seriesId: null };
+      return state.countPath;
+    }
+
+    // Categories present in the data, in catalog order, with the
+    // first product photo in each as the tile cover.
+    function catalogCategories() {
+      const out = [];
+      const seen = {};
+      CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => {
+        const name = categoryOfItem(it);
+        if (!seen[name]) { seen[name] = { name, itemCount: 0, coverImg: '' }; out.push(seen[name]); }
+        seen[name].itemCount++;
+        if (!seen[name].coverImg && it.img) seen[name].coverImg = it.img;
+      })));
+      return out;
+    }
+
+    function brandsInCategory(catName) {
+      const out = [];
+      CATALOG.forEach(b => {
+        let n = 0, img = '';
+        b.series.forEach(s => s.items.forEach(it => {
+          if (categoryOfItem(it) === catName) { n++; if (!img && it.img) img = it.img; }
+        }));
+        if (n) out.push({ brand: b, itemCount: n, coverImg: img });
+      });
+      return out;
+    }
+
+    function seriesInBrandCategory(brand, catName) {
+      const out = [];
+      brand.series.forEach(s => {
+        let n = 0, img = '';
+        s.items.forEach(it => {
+          if (categoryOfItem(it) === catName) { n++; if (!img && it.img) img = it.img; }
+        });
+        if (n) out.push({ series: s, itemCount: n, coverImg: img });
+      });
+      return out;
+    }
+
+    function countTileHtml(name, count, img, onclick) {
+      const cover = img
+        ? `<span class="no-photo">No photo</span><img src="${img}" alt="" loading="lazy" onerror="this.remove()">`
+        : `<span class="no-photo">No photo</span>`;
+      return `
+        <button type="button" class="count-tile" onclick="${onclick}">
+          <span class="count-tile-cover">${cover}</span>
+          <span class="count-tile-name">${escHtml(name)}</span>
+          <span class="count-tile-count">${count} items</span>
+        </button>`;
+    }
+
+    function jsStr(s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function drillIntoCategory(name) {
+      state.countPath = { category: name, brandId: null, seriesId: null };
+      saveState();
+      renderCountScreen();
+    }
+
+    function drillIntoBrand(brandId) {
+      const path = currentCountPath();
+      const b = CATALOG.find(x => x.brandId === brandId);
+      if (!b) return;
+      let cat = path.category;
+      if (!cat || !brandsInCategory(cat).some(x => x.brand.brandId === brandId)) {
+        const first = b.series.flatMap(s => s.items)[0];
+        cat = first ? categoryOfItem(first) : null;
+      }
+      state.countPath = { category: cat, brandId, seriesId: null };
+      state.selectedBrandId = brandId;
+      saveState();
+      renderCountScreen();
+    }
+
+    function drillIntoSeries(seriesId) {
+      const path = currentCountPath();
+      path.seriesId = seriesId;
+      saveState();
+      renderCountScreen();
+    }
+
+    function drillBack() {
+      const path = currentCountPath();
+      if (path.seriesId) path.seriesId = null;
+      else if (path.brandId) path.brandId = null;
+      else if (path.category) path.category = null;
+      saveState();
+      renderCountScreen();
+    }
+
+    // Breadcrumb tap: 0 = Count root, 1 = category, 2 = brand.
+    function drillToLevel(level) {
+      const path = currentCountPath();
+      if (level <= 0) { path.category = null; path.brandId = null; path.seriesId = null; }
+      else if (level === 1) { path.brandId = null; path.seriesId = null; }
+      else if (level === 2) { path.seriesId = null; }
+      saveState();
+      renderCountScreen();
+    }
+
+    // Point the path at one item's own series — used by every
+    // landing that focuses a product (scan match, post-save landing,
+    // card expand), so the row being focused is the one on screen.
+    function drillPathToItem(itemId) {
+      const f = findCatalogItemById(itemId);
+      if (!f) return;
+      state.countPath = { category: categoryOfItem(f.item), brandId: f.brand.brandId, seriesId: f.series.seriesId };
+      state.selectedBrandId = f.brand.brandId;
+    }
+
     function renderCountScreen() {
       renderScanResultCard();
       renderPendingReview();
       renderActivityLog();
+
+      // Validate the drill path against the live catalog before
+      // anything renders from it (pills highlight follows the path).
+      const path = currentCountPath();
+      const cats = catalogCategories();
+      if (path.category && !cats.some(c => c.name === path.category)) {
+        path.category = null; path.brandId = null; path.seriesId = null;
+      }
+      let pathBrand = null, pathSeries = null, pathBrandCount = 0;
+      if (path.category && path.brandId) {
+        const hit = brandsInCategory(path.category).find(x => x.brand.brandId === path.brandId);
+        if (hit) { pathBrand = hit.brand; pathBrandCount = hit.itemCount; }
+        else { path.brandId = null; path.seriesId = null; }
+      }
+      if (pathBrand && path.seriesId) {
+        const hitS = seriesInBrandCategory(pathBrand, path.category).find(x => x.series.seriesId === path.seriesId);
+        if (hitS) pathSeries = hitS.series;
+        else path.seriesId = null;
+      }
+      if (pathBrand) state.selectedBrandId = pathBrand.brandId;
 
       const pillsEl = document.getElementById('count-brand-pills');
       pillsEl.innerHTML = CATALOG.map(b => `
@@ -4886,12 +5148,43 @@
 
       document.getElementById('low-stock-switch').classList.toggle('on', state.lowStockOnly);
 
-      const brand = CATALOG.find(b => b.brandId === state.selectedBrandId) || CATALOG[0];
-      document.getElementById('count-breadcrumb').textContent = `Count › ${brand.brandName}`;
+      // Breadcrumb: tappable segments back up the path, plus the
+      // current level's product count. The back button mirrors the
+      // last segment. Neither moves the page — the header is steady.
+      const totalItems = cats.reduce((n, c) => n + c.itemCount, 0);
+      const crumbs = [`<button type="button" class="crumb-btn" onclick="drillToLevel(0)">Count</button>`];
+      let crumbCount = totalItems;
+      if (path.category) {
+        crumbs.push(`<button type="button" class="crumb-btn" onclick="drillToLevel(1)">${escHtml(path.category)}</button>`);
+        crumbCount = (cats.find(c => c.name === path.category) || { itemCount: 0 }).itemCount;
+      }
+      if (pathBrand) {
+        crumbs.push(`<button type="button" class="crumb-btn" onclick="drillToLevel(2)">${escHtml(pathBrand.brandName)}</button>`);
+        crumbCount = pathBrandCount;
+      }
+      if (pathSeries) {
+        crumbs.push(`<span class="crumb-current">${escHtml(pathSeries.seriesName)}</span>`);
+        crumbCount = pathSeries.items.filter(it => categoryOfItem(it) === path.category).length;
+      }
+      document.getElementById('count-breadcrumb').innerHTML =
+        crumbs.join(' › ') + ` <span class="crumb-count">· ${crumbCount} items</span>`;
+      const backBtn = document.getElementById('count-back-btn');
+      if (backBtn) backBtn.style.display = (path.category || pathBrand || pathSeries) ? '' : 'none';
 
       const container = document.getElementById('count-list-container');
-      container.innerHTML = brand.series.map(s => {
+      if (!path.category) {
+        container.innerHTML = `<div class="count-tile-grid">${cats.map(c =>
+          countTileHtml(c.name, c.itemCount, c.coverImg, `drillIntoCategory('${jsStr(c.name)}')`)).join('')}</div>`;
+      } else if (!pathBrand) {
+        container.innerHTML = `<div class="count-tile-grid">${brandsInCategory(path.category).map(x =>
+          countTileHtml(x.brand.brandName, x.itemCount, x.coverImg, `drillIntoBrand('${x.brand.brandId}')`)).join('')}</div>`;
+      } else if (!pathSeries) {
+        container.innerHTML = `<div class="count-tile-grid">${seriesInBrandCategory(pathBrand, path.category).map(x =>
+          countTileHtml(x.series.seriesName, x.itemCount, x.coverImg, `drillIntoSeries('${x.series.seriesId}')`)).join('')}</div>`;
+      } else {
+      container.innerHTML = [pathSeries].map(s => {
         const filteredItems = s.items.filter(it => {
+          if (categoryOfItem(it) !== path.category) return false;
           const c = state.counts[it.id] || { hand: 0, order: 0 };
           return !state.lowStockOnly || c.hand <= 1;
         });
@@ -4952,6 +5245,7 @@
           </div>
         `;
       }).join('');
+      }
 
       // Summary Totals
       let flavoursToOrder = 0;
