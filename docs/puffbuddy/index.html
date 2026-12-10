@@ -2444,10 +2444,13 @@
       if (!s || (activeStore && s.id === activeStore.id)) return;
       activeStore = s;
       try { localStorage.setItem(STORE_KEY, s.id); } catch (e) {}
-      // Counts belong to the store: drop the old store's in-memory
-      // counts and reload for the new store.
+      // Counts and POS stock belong to the store: drop the old store's
+      // in-memory counts and POS lookup cache before reloading.
       Object.keys(state.counts).forEach(k => { if (!String(k).startsWith('scan-')) delete state.counts[k]; });
       Object.keys(syncDirty).forEach(k => delete syncDirty[k]);
+      Object.keys(posCacheByCode).forEach(k => delete posCacheByCode[k]);
+      Object.keys(posStatusByCode).forEach(k => delete posStatusByCode[k]);
+      Object.keys(posInFlight).forEach(k => delete posInFlight[k]);
       try { await loadAppData(); }
       catch (e) { alert('Could not load that store. ' + e.message); return; }
       renderSettings();
@@ -2591,6 +2594,9 @@
 
     // The function's error names, in the owner's language.
     function posErrorReason(name) {
+      if (typeof name === 'string' && name.startsWith('clover_error_')) {
+        return 'Clover returned HTTP ' + name.slice('clover_error_'.length);
+      }
       switch (name) {
         case 'clover_auth': return 'Clover rejected the server token';
         case 'clover_not_configured': return 'server token not set';
@@ -2679,7 +2685,7 @@
     // token and its own 30-second abort. fetchPosForTile wraps this
     // with session healing (a proactive refresh when the token is
     // expired or near it, plus one refresh-and-retry on a 401).
-    async function posFetchOnce(code) {
+    async function posFetchOnce(code, storeId) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 30000);
       try {
@@ -2690,7 +2696,7 @@
             Authorization: 'Bearer ' + sbSession.access_token,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ code, storeId: activeStore.id }),
+          body: JSON.stringify({ code, storeId }),
           signal: ctrl.signal
         });
       } finally {
@@ -2714,6 +2720,7 @@
     async function fetchPosForTile(item, code) {
       if (!code || !appReady || !sbSession || !activeStore) return;
       if (posCacheByCode[code] || posInFlight[code]) { applyPosLine(item); return; }
+      const reqStoreId = activeStore.id;
       posInFlight[code] = true;
       posStatusByCode[code] = { state: 'loading', error: null, at: Date.now() };
       if (state.scannedItemId === item.id) applyPosLine(item);
@@ -2726,16 +2733,20 @@
         if (sbSession.expires_at && sbSession.expires_at < Math.floor(Date.now() / 1000) + 30) {
           await sbRefreshSession();
         }
-        let res = await posFetchOnce(code);
+        if (!activeStore || activeStore.id !== reqStoreId) return;
+        let res = await posFetchOnce(code, reqStoreId);
         // Reactive heal: on a 401, refresh once and retry once —
         // sbRest's rule for every data call. The status stays
         // 'loading' across the retry and only the final outcome is
         // recorded (status map + Settings last-check, below).
         if (res.status === 401 && sbSession && (await sbRefreshSession())) {
-          res = await posFetchOnce(code);
+          if (!activeStore || activeStore.id !== reqStoreId) return;
+          res = await posFetchOnce(code, reqStoreId);
         }
+        if (!activeStore || activeStore.id !== reqStoreId) return;
         if (res.ok) {
           const data = await res.json().catch(() => null);
+          if (!activeStore || activeStore.id !== reqStoreId) return;
           if (data && typeof data === 'object' && 'posQty' in data) {
             posCacheByCode[code] = {
               found: !!data.found,
@@ -2754,18 +2765,26 @@
           let errName = 'http_' + res.status;
           try {
             const data = await res.json();
-            if (data && typeof data.error === 'string' && data.error) errName = data.error;
+            if (data && typeof data.error === 'string' && data.error) {
+              errName = (data.error === 'clover_error' && typeof data.status === 'number')
+                ? `clover_error_${data.status}`
+                : data.error;
+            }
           } catch (e) { /* keep the http_<status> fallback */ }
+          if (!activeStore || activeStore.id !== reqStoreId) return;
           posStatusByCode[code] = { state: 'error', error: errName, at: Date.now() };
           recordPosCheck({ code, ok: false, posQty: null, error: errName, at: Date.now() });
         }
       } catch (e) {
+        if (!activeStore || activeStore.id !== reqStoreId) return;
         const errName = (e && e.name === 'AbortError') ? 'timeout' : 'network';
         posStatusByCode[code] = { state: 'error', error: errName, at: Date.now() };
         recordPosCheck({ code, ok: false, posQty: null, error: errName, at: Date.now() });
       }
-      delete posInFlight[code];
-      if (state.scannedItemId === item.id) applyPosLine(item);
+      if (activeStore && activeStore.id === reqStoreId) {
+        delete posInFlight[code];
+        if (state.scannedItemId === item.id) applyPosLine(item);
+      }
     }
 
     // =========================================================

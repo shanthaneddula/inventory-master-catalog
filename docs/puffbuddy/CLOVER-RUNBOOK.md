@@ -68,7 +68,9 @@ The developer session carries you in. Do not use the standalone merchant login p
 
 ## API rules that cost us research time (all verified live)
 
-- Match items on the **`code`** field (UPC/EAN). **`sku` is a different field — never match on it.**
+- Match items on the **`code`** field (UPC/EAN) in the JSON response — **but filter on `itemCode` in the query string** (`?filter=itemCode=6971824068733`, no single quotes). Filtering on `code` returns HTTP 400 (`"'code' is not a supported field for this filter"`), verified live 2026-12-10. **`sku` is a different field — never match on it.**
+- Read **`itemStock.quantity`** first (Clover's recommended field; `stockCount` is deprecated and rounds decimals).
+- Sandbox tokens **must** be created while the browser URL visibly starts with `https://sandbox.dev.clover.com/dashboard/m/PWYZD6CC4EW31` (not `clover.com`). Tokens created on `clover.com` return 401 on `apisandbox.dev.clover.com`.
 - `price` is integer **cents**.
 - An untracked item returns **no `itemStock` at all**. Missing means "POS doesn't track this item" → the app shows **"—", never 0**.
 - Pagination: default 100, hard max 1000 (`limit` / `offset`).

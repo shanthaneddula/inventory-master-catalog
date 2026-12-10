@@ -20,13 +20,6 @@
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const CLOVER_API_TOKEN = (Deno.env.get("CLOVER_API_TOKEN") ?? "")
-  .trim()
-  .replace(/^Bearer\s+/i, "");
-// Sandbox first, per the data-phase plan. Production is a later,
-// separate decision (it needs OAuth, not a merchant token).
-const CLOVER_API_BASE =
-  Deno.env.get("CLOVER_API_BASE") ?? "https://apisandbox.dev.clover.com";
 // The sandbox host has answered in ~20 s from a cold start; allow
 // headroom but fail soft rather than hang the tile.
 const CLOVER_TIMEOUT_MS = 25000;
@@ -47,7 +40,18 @@ function json(status: number, body: Record<string, unknown>): Response {
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
-  if (!CLOVER_API_TOKEN) return json(500, { error: "clover_not_configured" });
+
+  const cloverApiToken = (Deno.env.get("CLOVER_API_TOKEN") ?? "")
+    .trim()
+    .replace(/^Bearer\s+/i, "");
+  // Sandbox first, per the data-phase plan. Production is a later,
+  // separate decision (it needs OAuth, not a merchant token).
+  const cloverApiBase = (
+    Deno.env.get("CLOVER_API_BASE") ?? "https://apisandbox.dev.clover.com"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  if (!cloverApiToken) return json(500, { error: "clover_not_configured" });
 
   // --- Who is calling? The platform's verify_jwt gate already checked
   // the signature; this confirms the caller and yields their user id.
@@ -104,14 +108,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // token: itemCode returned the item, code returned the 400.
   const filter = encodeURIComponent(`itemCode=${code.replace(/[^0-9A-Za-z-]/g, "")}`);
   const url =
-    `${CLOVER_API_BASE}/v3/merchants/${merchantId}/items?filter=${filter}&expand=itemStock`;
+    `${cloverApiBase}/v3/merchants/${merchantId}/items?filter=${filter}&expand=itemStock`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), CLOVER_TIMEOUT_MS);
   let cloverRes: Response;
   try {
     cloverRes = await fetch(url, {
       headers: {
-        Authorization: `Bearer ${CLOVER_API_TOKEN}`,
+        Authorization: `Bearer ${cloverApiToken}`,
         Accept: "application/json",
         "User-Agent": "PuffBuddy/1.0",
       },
@@ -126,8 +130,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // the Inventory Read permission — either way it is a server-side
   // configuration problem, reported as such, never leaked to the page
   // as data.
-  if (cloverRes.status === 401) return json(502, { error: "clover_auth" });
-  if (!cloverRes.ok) return json(502, { error: "clover_error", status: cloverRes.status });
+  if (cloverRes.status === 401) {
+    const detail = (await cloverRes.text().catch(() => "")).slice(0, 200);
+    console.error("clover_auth", {
+      base: cloverApiBase,
+      merchantId,
+      tokenLen: cloverApiToken.length,
+      detail,
+    });
+    return json(502, { error: "clover_auth" });
+  }
+  if (!cloverRes.ok) {
+    const detail = (await cloverRes.text().catch(() => "")).slice(0, 200);
+    console.error("clover_error", {
+      base: cloverApiBase,
+      merchantId,
+      status: cloverRes.status,
+      detail,
+    });
+    return json(502, { error: "clover_error", status: cloverRes.status });
+  }
   const data = await cloverRes.json();
   const elements = Array.isArray(data?.elements) ? data.elements : [];
   // Exact string match on `code` — the filter narrows, this decides.
