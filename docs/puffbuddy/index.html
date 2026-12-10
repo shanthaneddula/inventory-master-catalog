@@ -1599,6 +1599,1064 @@
     .settings-value { font-size: 16px; font-weight: 600; margin-top: 2px; }
     .pending-name-static { font-size: 15px; font-weight: 600; padding: 3px 2px; }
     .saved-pill.sync-error { cursor: pointer; }
+
+    /* =========================================================
+       UI v2 — Clean Header, Drawer, Unified Search+Scanner,
+       Fixed-Height Medusa-Style Tiles & Mobile-First Product Page
+       (Preserves PuffBuddy's exact color palette)
+       ========================================================= */
+    :root {
+      --nav-height: 0px;
+    }
+    .bottom-nav { display: none !important; }
+    .brand-pills-row { display: none !important; }
+
+    .view-section {
+      padding-bottom: calc(var(--summary-height) + 28px);
+    }
+    #count-list-container,
+    #pending-list,
+    .matrix-scroll-wrapper {
+      padding-bottom: calc(var(--summary-height) + 24px);
+    }
+    .docked-summary-bar {
+      bottom: 0;
+      box-shadow: 0 -4px 16px rgba(17, 24, 39, 0.06);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      height: calc(var(--summary-height) + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Clean Single-Row Top Header */
+    .app-header {
+      background: rgba(255, 255, 255, 0.96);
+      padding: 10px 12px;
+    }
+    .pb-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pb-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .pb-topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .pb-icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+    .pb-icon-btn:active { transform: scale(0.95); }
+    .pb-brand-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .pb-brand-word {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+    .pb-store-pill {
+      height: 38px;
+      max-width: 132px;
+      padding: 0 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .pb-store-pill:active { transform: scale(0.96); }
+    .pb-store-pill-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pb-clover-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green-text);
+      flex-shrink: 0;
+    }
+    .pb-clover-dot.off { background: var(--text-muted); }
+    .pb-order-pill {
+      height: 38px;
+      padding: 0 9px;
+      border-radius: 11px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .pb-order-pill:active { transform: scale(0.96); }
+    .pb-order-badge {
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--blue-primary);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Unified Search Bar with Embedded Camera Scanner Button */
+    .pb-search-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .pb-search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: flex;
+    }
+    .pb-search-bar .scan-input {
+      width: 100%;
+      height: 46px;
+      border-radius: 14px;
+      padding: 0 52px 0 36px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+    }
+    .pb-search-bar.has-text .scan-input {
+      padding-right: 84px;
+    }
+    .pb-search-clear {
+      display: none;
+      position: absolute;
+      right: 48px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .pb-search-bar.has-text .pb-search-clear { display: inline-flex; }
+    .pb-search-bar .btn-cam-scan {
+      position: absolute;
+      right: 5px;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 10px;
+      background: var(--blue-tint);
+      border: 1px solid var(--blue-border);
+      color: var(--blue-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pb-search-bar .btn-cam-scan.active {
+      background: var(--red-text);
+      border-color: var(--red-text);
+      color: #FFFFFF;
+    }
+    .scan-status-line {
+      margin-top: 5px;
+      font-size: 11px;
+    }
+
+    /* Home Dashboard (First Open) */
+    .pb-home-wrap {
+      padding: 12px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pb-progress-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04);
+    }
+    .pb-progress-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pb-progress-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .pb-progress-num {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--blue-primary);
+    }
+    .pb-progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .pb-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--blue-primary);
+      transition: width 0.25s ease;
+    }
+    .pb-progress-sub {
+      margin-top: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pb-home-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .pb-home-card {
+      font-family: inherit;
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 14px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03);
+    }
+    .pb-home-card:active { transform: scale(0.98); border-color: var(--blue-border); }
+    .pb-home-card.primary {
+      background: var(--blue-primary);
+      border-color: var(--blue-primary);
+      color: #FFFFFF;
+    }
+    .pb-home-card-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--bg-canvas);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+    }
+    .pb-home-card.primary .pb-home-card-icon {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .pb-home-card-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+    .pb-home-card.primary .pb-home-card-title { color: #FFFFFF; }
+    .pb-home-card-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+    .pb-home-card.primary .pb-home-card-sub { color: rgba(255, 255, 255, 0.85); }
+    .pb-continue-card {
+      font-family: inherit;
+      width: 100%;
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--blue-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .pb-continue-card:active { background: var(--blue-tint); }
+    .pb-continue-kicker {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--blue-primary);
+    }
+    .pb-continue-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    /* Count Navigation & Controls Bar */
+    .pb-count-nav {
+      padding: 10px 14px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pb-crumb-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .pb-back-pill {
+      font-family: inherit;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .pb-back-pill:active { background: var(--bg-canvas); }
+    .pb-crumb-trail {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      min-width: 0;
+      flex: 1;
+    }
+    .pb-crumb-trail::-webkit-scrollbar { display: none; }
+    .pb-ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pb-ctrl-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pb-chip-btn {
+      font-family: inherit;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .pb-chip-btn.has-active {
+      border-color: var(--blue-border);
+      background: var(--blue-tint);
+      color: var(--blue-primary);
+    }
+    .pb-chip-btn.primary-outline {
+      border-color: var(--blue-border);
+      background: var(--blue-tint);
+      color: var(--blue-primary);
+      font-weight: 800;
+    }
+    .pb-chip-badge {
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--blue-primary);
+      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pb-cols-toggle {
+      display: inline-flex;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      padding: 2px;
+      gap: 2px;
+    }
+    .pb-cols-btn {
+      font-family: inherit;
+      height: 28px;
+      padding: 0 9px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pb-cols-btn.active {
+      background: var(--blue-primary);
+      color: #FFFFFF;
+    }
+
+    /* Category / Brand / Series Tile Grid (1/row or 2/row) */
+    .count-tile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 8px 14px 12px;
+    }
+    .count-tile-grid.cols-1 {
+      grid-template-columns: 1fr;
+    }
+    .count-tile-grid.cols-1 .count-tile {
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+    }
+    .count-tile-grid.cols-1 .count-tile-cover {
+      width: 60px;
+      height: 60px;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .count-tile-grid.cols-1 .count-tile-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .count-tile-grid.cols-1 .count-tile-name {
+      padding: 0;
+    }
+    .count-tile-grid.cols-1 .count-tile-count {
+      padding: 3px 0 0;
+    }
+    .count-tile {
+      border-radius: 15px;
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+    }
+    .count-tile-meta { display: flex; flex-direction: column; }
+
+    /* Medusa-Style Product Sheet + Fixed-Height Product Tile (IMG_7057.jpeg) */
+    .pb-sheet-wrap {
+      padding: 8px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pb-sheet-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04);
+    }
+    .pb-sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      background: #F9FAFB;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .pb-tile-list > .pb-tile + .pb-tile {
+      border-top: 1px solid var(--border-hairline);
+    }
+    .pb-tile {
+      padding: 12px;
+      background: var(--bg-card);
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      transition: background-color 0.14s ease;
+    }
+    .pb-tile.is-active {
+      background: #F4F8FF;
+    }
+    .pb-tile.in-tray {
+      background: #FCFDFF;
+    }
+    .pb-tile-thumb-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+      align-self: center;
+    }
+    .pb-tile-thumb-btn:active { opacity: 0.78; }
+    .pb-tile-thumb-btn .flavor-thumb {
+      width: 60px;
+      height: 60px;
+      flex: 0 0 60px;
+      border-radius: 12px;
+    }
+    .pb-tile-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pb-tile-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pb-tile-info-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      text-align: left;
+      font-family: inherit;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .pb-tile-info-btn:active { opacity: 0.75; }
+    .pb-tile-fullname {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.28;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .pb-tile-sub {
+      margin-top: 3px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .pb-pos-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--blue-tint);
+      color: var(--blue-primary);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .pb-tile-done-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid #A7F3D0;
+      background: var(--green-bg);
+      color: var(--green-text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .pb-tile-done-btn:active { transform: scale(0.92); }
+
+    /* Two FIXED 38px-tall Side-By-Side Morphing Boxes (In Hand & Order) */
+    .pb-qty-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .pb-qty-box {
+      height: 38px;
+      width: 100%;
+      border-radius: 11px;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+    .pb-qty-idle {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: #374151;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pb-qty-idle:active { background: var(--bg-canvas); }
+    .pb-qty-idle-plus {
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--text-secondary);
+    }
+    .pb-qty-saved {
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .pb-qty-saved.hand {
+      border: 1px solid #A7F3D0;
+      background: var(--green-bg);
+      color: var(--green-text);
+    }
+    .pb-qty-saved.order {
+      border: 1px solid var(--blue-border);
+      background: var(--blue-tint);
+      color: var(--blue-primary);
+    }
+    .pb-qty-open {
+      border: 2px solid var(--blue-primary);
+      background: var(--bg-card);
+      padding: 0;
+    }
+    .pb-qty-open.order {
+      background: var(--blue-tint);
+    }
+    .pb-qty-step {
+      width: 36px;
+      height: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .pb-qty-step.plus {
+      color: var(--blue-primary);
+      font-size: 17px;
+    }
+    .pb-qty-step:active { background: rgba(37, 99, 235, 0.1); }
+    .pb-qty-val {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+      text-align: center;
+      min-width: 24px;
+      user-select: none;
+    }
+
+    /* Scan Result Card (Fixed-Height Tile right under Search) */
+    .scan-result-wrap {
+      padding: 8px 14px 2px;
+    }
+    .scan-result-card {
+      border: 2px solid var(--blue-primary);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.1);
+    }
+    .scan-result-card .pb-tile {
+      padding: 0;
+      background: transparent;
+    }
+    .scan-card-footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+    }
+    .scan-card-footer .btn-scan-plus-one {
+      margin-top: 0;
+      padding: 10px 12px;
+      font-size: 13.5px;
+    }
+    .scan-card-footer .btn-scan-next {
+      padding: 10px 12px;
+      font-size: 13.5px;
+    }
+
+    /* Collapsible Counted (N) Tray */
+    .pb-counted-tray {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .pb-counted-toggle {
+      width: 100%;
+      border: none;
+      background: var(--green-bg);
+      color: var(--green-text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .pb-counted-toggle-hint {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .pb-counted-body {
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    /* Pagination Bar */
+    .pb-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 2px;
+    }
+    .pb-pager-btn {
+      font-family: inherit;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pb-pager-btn:disabled { opacity: 0.4; cursor: default; }
+    .pb-pager-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    /* Empty State inside Sheet */
+    .pb-empty-box {
+      padding: 22px 16px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Slide-Out Hamburger Drawer */
+    .pb-drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(17, 24, 39, 0.42);
+    }
+    .pb-drawer-backdrop.open { display: flex; }
+    .pb-drawer {
+      width: 280px;
+      max-width: 82vw;
+      height: 100%;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 6px 0 24px rgba(17, 24, 39, 0.16);
+    }
+    .pb-drawer-head {
+      padding: 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pb-drawer-brand {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .pb-drawer-store {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .pb-drawer-nav {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .pb-drawer-btn {
+      font-family: inherit;
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+    }
+    .pb-drawer-btn.active {
+      background: var(--blue-tint);
+      border-color: var(--blue-border);
+      color: var(--blue-primary);
+    }
+    .pb-drawer-pill {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+    }
+    .pb-drawer-pill.blue {
+      background: var(--blue-primary);
+      border-color: var(--blue-primary);
+      color: #FFFFFF;
+    }
+    .pb-drawer-sep {
+      height: 1px;
+      background: var(--border-hairline);
+      margin: 6px 4px;
+    }
+
+    /* Filters Bottom Sheet */
+    .pb-filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pb-filter-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+    .pb-seg-grid {
+      display: grid;
+      gap: 8px;
+    }
+    .pb-seg-grid.g4 { grid-template-columns: repeat(4, 1fr); }
+    .pb-seg-grid.g3 { grid-template-columns: repeat(3, 1fr); }
+    .pb-seg-grid.g2 { grid-template-columns: repeat(2, 1fr); }
+    .pb-seg-btn {
+      font-family: inherit;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pb-seg-btn.active {
+      background: var(--blue-primary);
+      border-color: var(--blue-primary);
+      color: #FFFFFF;
+    }
+    .pb-check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .pb-check-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--blue-primary);
+    }
+
+    /* Mobile-First Product Page (#view-new-product) */
+    .np-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      padding: 10px 14px;
+    }
+    .np-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .np-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+    }
+    .np-card-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    #view-new-product .edit-label {
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    #view-new-product .edit-label:first-of-type { margin-top: 2px; }
+    #view-new-product .scan-input {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 14px;
+      padding: 0 12px;
+    }
+    .np-save-btn {
+      width: 100%;
+      height: 48px;
+      border-radius: 14px;
+      border: none;
+      background: var(--blue-primary);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .np-save-btn:active { background: var(--blue-hover); }
+
+    /* Settings Grouped Cards */
+    .pb-settings-wrap {
+      padding: 12px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pb-settings-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .pb-settings-card .settings-row {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .pb-settings-card .settings-row:last-child {
+      border-bottom: none;
+    }
+
+    /* Subtle Floating Toast */
+    .pb-toast {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--summary-height) + 14px);
+      transform: translateX(-50%);
+      z-index: 80;
+      background: var(--text-primary);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(17, 24, 39, 0.25);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .pb-toast.show { display: block; }
   </style>
 </head>
 <body class="pb-locked">
@@ -1640,24 +2698,52 @@
 
   <section id="view-count" class="view-section">
     <header class="app-header no-select">
-      <div class="header-top-row">
-        <h1 class="brand-title">
-          PuffBuddy
-          <span class="saved-pill" id="sync-pill" onclick="retrySyncCounts()"><span class="saved-dot" id="sync-dot"></span><span id="sync-text">Saved</span></span>
-        </h1>
-        <button class="header-action-btn" onclick="switchTab('wholesale')">Wholesale Matrix →</button>
+      <div class="pb-topbar">
+        <div class="pb-topbar-left">
+          <button type="button" class="pb-icon-btn" onclick="openPbMenu()" aria-label="Open menu">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+          <button type="button" class="pb-brand-btn" onclick="goHomeDashboard()">
+            <span class="pb-brand-word">PuffBuddy</span>
+            <span class="saved-pill" id="sync-pill" onclick="event.stopPropagation(); retrySyncCounts()"><span class="saved-dot" id="sync-dot"></span><span id="sync-text">Saved</span></span>
+          </button>
+        </div>
+        <div class="pb-topbar-right">
+          <button type="button" class="pb-store-pill" onclick="switchTab('settings')" title="Store &amp; settings">
+            <span class="pb-clover-dot" id="hdr-clover-dot"></span>
+            <span class="pb-store-pill-text" id="hdr-store-name">Store</span>
+          </button>
+          <button type="button" class="pb-order-pill" onclick="openDispatchModal()" aria-label="PO Summary" title="PO Summary">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color: var(--text-secondary);">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+            <span class="pb-order-badge" id="hdr-order-badge">0</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Barcode / UPC / SKU Scanner Input -->
-      <div class="scan-toolbar">
+      <!-- Unified Search Bar with Camera Scanner INSIDE its right edge -->
+      <div class="scan-toolbar pb-search-bar" id="pb-search-bar">
+        <span class="pb-search-icon" aria-hidden="true">
+          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/>
+          </svg>
+        </span>
         <input
           id="barcode-input"
           class="scan-input"
           type="text"
           autocomplete="off"
-          placeholder="Scan barcode / UPC / SKU or type..."
+          placeholder="Search product, flavour, or scan barcode…"
         />
-        <button id="btn-camera-scan" class="btn-cam-scan" type="button">Camera Scan</button>
+        <button id="btn-search-clear" class="pb-search-clear" type="button" onclick="clearCountSearch()" aria-label="Clear search">✕</button>
+        <button id="btn-camera-scan" class="btn-cam-scan" type="button" aria-label="Camera scan barcode" title="Scan barcode with camera">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7V5a1 1 0 011-1h2m10 0h2a1 1 0 011 1v2M4 17v2a1 1 0 001 1h2m10 0h2a1 1 0 001-1v-2M7 9v6m3-6v6m4-6v6m3-6v6"/>
+          </svg>
+        </button>
       </div>
       <div class="scan-video-wrap" id="scan-video-wrap">
         <video id="scan-video" class="scan-video-box" playsinline muted></video>
@@ -1667,7 +2753,7 @@
         <span id="scan-status">Ready to scan</span>
         <button type="button" class="info-btn" id="scan-status-info-btn" data-info-target="scan-status-info-text" aria-label="About scanning">ⓘ</button>
       </div>
-      <div class="info-text scan-status-info" id="scan-status-info-text">USB scanner &amp; camera ready — scan or type a code</div>
+      <div class="info-text scan-status-info" id="scan-status-info-text">USB scanner &amp; camera ready — scan or type a code, or search any product</div>
       <div id="scan-hint" class="scan-hint" style="display:none">Hold steady · move closer · more light</div>
 
       <div id="learn-picker" class="learn-picker" style="display:none">
@@ -1699,69 +2785,70 @@
       <div class="brand-pills-row" id="count-brand-pills"></div>
     </header>
 
-    <!-- Scanned Item: Count-style found tile (photo, name, HAND/ORDER, +1, Scan next) -->
+    <!-- Scanned Item: Fixed-height Medusa-style product tile right below search -->
     <div id="scan-result-wrap" class="scan-result-wrap">
       <div class="scan-result-card">
-        <div class="flavor-card-top">
-          <div id="scan-res-thumb"></div>
-          <div class="flavor-info">
-            <div class="scan-card-title" id="scan-res-name" title="Tap to edit">Item Name</div>
-            <div class="scan-card-sub" id="scan-res-meta">Brand · Series</div>
-            <div class="scan-card-sub" id="scan-res-price">Best: $0.00 / box</div>
-            <div class="scan-card-sub" id="scan-res-pos-line">POS — · Variance — · POS not connected</div>
-            <div class="scan-card-sub scan-pos-status" id="scan-res-pos-status" style="display: none;"></div>
-          </div>
-          <div class="scan-tile-head-btns">
-            <button class="btn-mini-outline" id="scan-res-edit" type="button" onclick="openEditSheetFromTile()">Edit</button>
-            <button class="btn-dismiss-scan" type="button" onclick="dismissScanCard()">Done</button>
+        <div class="pb-tile">
+          <button type="button" class="pb-tile-thumb-btn" id="scan-res-thumb-btn" onclick="openEditSheetFromTile()" aria-label="Open product details">
+            <div id="scan-res-thumb"></div>
+          </button>
+          <div class="pb-tile-body">
+            <div class="pb-tile-top">
+              <div role="button" tabindex="0" class="pb-tile-info-btn" id="scan-res-info-btn" onclick="openEditSheetFromTile()">
+                <div class="pb-tile-fullname scan-name-editable" id="scan-res-name" title="Tap to edit">Item Name</div>
+                <div class="pb-tile-sub" id="scan-res-meta" style="display:none">Brand · Series</div>
+                <div class="pb-tile-sub">
+                  <span id="scan-res-price">Best: $0.00 / box</span>
+                </div>
+                <div class="pb-tile-sub">
+                  <span class="pb-pos-chip" id="scan-res-pos-line">POS — · Variance —</span>
+                </div>
+                <div class="scan-card-sub scan-pos-status" id="scan-res-pos-status" style="display: none;"></div>
+              </div>
+              <button type="button" class="pb-tile-done-btn" id="scan-res-done" onclick="finishScanTile()" title="Save &amp; mark counted" aria-label="Save and mark counted">✓</button>
+            </div>
+            <div class="pb-qty-grid" id="scan-qty-boxes"></div>
           </div>
         </div>
-        <div class="dual-stepper-grid" style="margin-top: 0; padding-top: 8px;">
-          <div class="stepper-box-wrap">
-            <span class="stepper-label">HAND · units</span>
-            <div class="pill-stepper">
-              <button type="button" id="scan-hand-minus">−</button>
-              <input type="number" id="scan-hand-input" min="0" value="0" />
-              <button type="button" id="scan-hand-plus">+</button>
-            </div>
-          </div>
-          <div class="stepper-box-wrap">
-            <span class="stepper-label">ORDER · boxes</span>
-            <div class="pill-stepper">
-              <button type="button" id="scan-order-minus">−</button>
-              <input type="number" id="scan-order-input" min="0" value="0" />
-              <button type="button" id="scan-order-plus">+</button>
-            </div>
-          </div>
-        </div>
-        <button type="button" class="btn-scan-plus-one" id="scan-plus-one">+1 in hand</button>
-        <div class="found-tile-actions">
+        <div class="scan-card-footer">
+          <button type="button" class="btn-scan-plus-one" id="scan-plus-one">+1 in hand</button>
           <button type="button" class="btn-scan-next" onclick="scanNextFromTile()">Scan next</button>
         </div>
       </div>
     </div>
 
-    <div class="subfilter-bar no-select">
-      <span class="crumb-left">
-        <button type="button" id="count-back-btn" class="crumb-back-btn" style="display:none" onclick="drillBack()" aria-label="Back one level">‹</button>
-        <span id="count-breadcrumb">Count</span>
-      </span>
-      <label class="toggle-wrap" onclick="toggleLowStock()">
-        <span>Low stock only</span>
-        <span class="switch-track" id="low-stock-switch"><span class="switch-thumb"></span></span>
-      </label>
+    <!-- Clean Breadcrumbs, Back & Filter Controls (shown in Count browse mode) -->
+    <div id="pb-count-nav" class="pb-count-nav no-select" style="display:none">
+      <div class="pb-crumb-bar">
+        <button type="button" id="count-back-btn" class="pb-back-pill" onclick="countNavBack()" aria-label="Go back">← Back</button>
+        <div class="pb-crumb-trail" id="count-breadcrumb">Count</div>
+      </div>
+      <div class="pb-ctrl-row">
+        <div class="pb-ctrl-left">
+          <button type="button" class="pb-chip-btn" id="btn-open-filters" onclick="openFilterSheet()">
+            <span>☰ Filters</span>
+            <span class="pb-chip-badge" id="filter-active-badge" style="display:none">0</span>
+          </button>
+          <button type="button" class="pb-chip-btn" id="btn-sheet-size" onclick="openFilterSheet()">Sheet: 25 ▾</button>
+          <div class="pb-cols-toggle" id="pb-cols-toggle" style="display:none">
+            <button type="button" class="pb-cols-btn" id="btn-cols-1" onclick="setTileCols(1)">1/row</button>
+            <button type="button" class="pb-cols-btn active" id="btn-cols-2" onclick="setTileCols(2)">2/row</button>
+          </div>
+        </div>
+        <button type="button" class="pb-chip-btn primary-outline" onclick="openManualNewProduct()">+ Add</button>
+      </div>
     </div>
 
     <div id="count-list-container"></div>
 
-    <div id="activity-log" class="activity-log" style="display:none">
+    <div id="activity-log" class="activity-log" style="display:none; padding: 0 14px;">
       <button type="button" class="activity-log-toggle" onclick="toggleActivityLog()">Recent activity <span id="activity-count"></span><span class="activity-chevron" id="activity-chevron">›</span></button>
       <div id="activity-list" class="activity-list" style="display:none"></div>
     </div>
 
     <!-- Docked Flush Summary Bar -->
     <div class="docked-summary-bar no-select">
-      <div>
+      <div style="min-width: 0;">
         <div class="summary-primary-line" id="count-summary-top">0 flavours to order · Est. $0.00</div>
         <div class="summary-sub-line" id="count-summary-sub">0 counted · 0 in hand</div>
       </div>
@@ -1774,9 +2861,24 @@
        ========================================================= -->
   <section id="view-wholesale" class="view-section">
     <header class="app-header no-select">
-      <div class="header-top-row">
-        <h1 class="brand-title">Wholesale Matrix</h1>
-        <button class="header-action-btn" id="btn-toggle-collapse" onclick="toggleCollapseAll()">HIDE ALL</button>
+      <div class="pb-topbar">
+        <div class="pb-topbar-left">
+          <button type="button" class="pb-icon-btn" onclick="openPbMenu()" aria-label="Open menu">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+          <span class="pb-brand-word">Wholesale</span>
+        </div>
+        <div class="pb-topbar-right">
+          <button class="header-action-btn" id="btn-toggle-collapse" onclick="toggleCollapseAll()">HIDE ALL</button>
+          <button type="button" class="pb-order-pill" onclick="openDispatchModal()" aria-label="PO Summary">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color: var(--text-secondary);">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+            <span class="pb-order-badge" id="ws-order-badge">0</span>
+          </button>
+        </div>
       </div>
       <div class="search-input-wrap">
         <input
@@ -1787,7 +2889,7 @@
           oninput="renderWholesaleTable()"
         />
       </div>
-      <div class="snapshot-note">Prices per box · stock from the Dec 3, 2026 snapshot · not live data</div>
+      <div class="snapshot-note" style="padding: 6px 2px 0;">Prices per box · stock from the Dec 3, 2026 snapshot · not live data</div>
     </header>
 
     <div class="active-supplier-banner no-select" id="active-supplier-banner">
@@ -1819,7 +2921,7 @@
     </div>
 
     <div class="docked-summary-bar no-select">
-      <div>
+      <div style="min-width: 0;">
         <div class="summary-primary-line" id="ws-summary-top">All Suppliers: $0.00</div>
         <div class="summary-sub-line" id="ws-summary-sub">Tap a supplier header to select &amp; batch order</div>
       </div>
@@ -1828,144 +2930,251 @@
   </section>
 
   <!-- =========================================================
-       VIEW 3: NEW PRODUCT — full-page entry for a scanned product.
-       The form takes over the screen (own view, bottom nav hidden)
-       so every field scrolls as a normal page and stays visible
-       above the keyboard while typing. Opened from "New entry" on
-       the unknown-code sheet, or Edit on a scanned product.
+       VIEW 3: PRODUCT PAGE (Mobile-First Edit / Add Product & Category)
        ========================================================= -->
   <section id="view-new-product" class="view-section">
-    <div class="np-header">
-      <h1 class="brand-title" id="np-title">New product</h1>
+    <div class="np-header no-select">
+      <div class="np-header-left">
+        <button type="button" class="pb-back-pill" onclick="cancelNewProductPage()">← Back</button>
+        <h1 class="pb-brand-word" id="np-title" style="margin:0;">New product</h1>
+      </div>
       <button class="header-action-btn" type="button" onclick="cancelNewProductPage()">Cancel</button>
     </div>
-    <!-- Product form (name / brand / series / price / photo). For a NEW
-         product the barcode line is read-only (it is the product's
-         identity); for an EXISTING product the barcode section below it
-         lets him type or scan a code onto the product. The form lives on
-         the full page (VIEW 3) so fields scroll as a normal page. -->
+
     <div id="edit-sheet" class="learn-picker" style="display:none">
-      <div class="edit-barcode" id="edit-barcode-line">Barcode — · read-only</div>
-      <div id="edit-code-section" style="display:none">
-        <div class="edit-label">Barcode
-          <div class="edit-code-current" id="edit-code-current">No code yet</div>
-          <div class="edit-code-row">
-            <input id="edit-code-input" class="scan-input" type="text" autocomplete="off" inputmode="numeric" placeholder="Type or scan the product code" />
-          </div>
-          <div class="edit-code-btns">
-            <button type="button" class="btn-mini-blue" id="edit-code-scan-btn" onclick="toggleEditorScan()">Scan</button>
-            <button type="button" class="btn-mini-outline" id="edit-code-remove" onclick="clearEditorCode()">Remove code</button>
-          </div>
-          <div class="scan-video-wrap" id="edit-scan-wrap">
-            <video id="edit-scan-video" class="scan-video-box" playsinline muted></video>
-            <div class="scan-frame"><span class="scan-frame-label">Put the barcode inside the frame</span></div>
-          </div>
-          <div class="edit-code-status" id="edit-code-status"></div>
-          <div class="edit-code-conflict" id="edit-code-conflict">
-            <div id="edit-code-conflict-text"></div>
-            <div class="edit-code-conflict-btns">
-              <button type="button" class="btn-mini-blue" onclick="confirmCodeMove()">Move it here</button>
-              <button type="button" class="btn-mini-outline" onclick="cancelCodeMove()">Cancel</button>
+      <!-- Card 1: Product Identity & Classification -->
+      <div class="np-card">
+        <div class="np-card-title">Product details</div>
+        <label class="edit-label">Flavour / product name
+          <input id="edit-name" class="scan-input" type="text" autocomplete="off" placeholder="e.g. Baja Splash" />
+        </label>
+        <label class="edit-label">Category
+          <select id="edit-category" class="scan-input" onchange="syncEditCategoryCustom()">
+            <option value="Disposable Vapes">Disposable Vapes</option>
+            <option value="__custom_cat">+ New category…</option>
+          </select>
+        </label>
+        <label class="edit-label" id="edit-category-custom-wrap" style="display:none">New category name
+          <input id="edit-category-custom" class="scan-input" type="text" autocomplete="off" placeholder="e.g. Pods, Pouches, Accessories" />
+        </label>
+        <label class="edit-label">Brand
+          <select id="edit-brand" class="scan-input" onchange="syncEditBrandCustom()">
+            <option value="foger">Foger</option>
+            <option value="geek-bar">Geek Bar</option>
+            <option value="fifty-bar">Fifty Bar</option>
+            <option value="lost-mary">Lost Mary</option>
+            <option value="scanned">Scanned products</option>
+            <option value="__custom">+ New brand…</option>
+          </select>
+        </label>
+        <label class="edit-label" id="edit-brand-custom-wrap" style="display:none">New brand name
+          <input id="edit-brand-custom" class="scan-input" type="text" autocomplete="off" placeholder="Brand name" />
+        </label>
+        <label class="edit-label">Series / line
+          <input id="edit-series" class="scan-input" type="text" autocomplete="off" list="edit-series-list" placeholder="e.g. Switch Pro Pod, Pulse X" />
+          <datalist id="edit-series-list"></datalist>
+        </label>
+      </div>
+
+      <!-- Card 2: Pricing & Barcode -->
+      <div class="np-card">
+        <div class="np-card-title">Pricing &amp; barcode</div>
+        <label class="edit-label">Price per box ($)
+          <input id="edit-price" class="scan-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional" />
+        </label>
+        <div class="edit-barcode" id="edit-barcode-line" style="margin-top: 10px;">Barcode — · read-only</div>
+        <div id="edit-code-section" style="display:none; margin-top: 10px;">
+          <div class="edit-label" style="margin-top:0;">Barcode
+            <div class="edit-code-current" id="edit-code-current">No code yet</div>
+            <div class="edit-code-row">
+              <input id="edit-code-input" class="scan-input" type="text" autocomplete="off" inputmode="numeric" placeholder="Type or scan the product code" />
+            </div>
+            <div class="edit-code-btns">
+              <button type="button" class="btn-mini-blue" id="edit-code-scan-btn" onclick="toggleEditorScan()">Scan barcode</button>
+              <button type="button" class="btn-mini-outline" id="edit-code-remove" onclick="clearEditorCode()">Remove code</button>
+            </div>
+            <div class="scan-video-wrap" id="edit-scan-wrap">
+              <video id="edit-scan-video" class="scan-video-box" playsinline muted></video>
+              <div class="scan-frame"><span class="scan-frame-label">Put the barcode inside the frame</span></div>
+            </div>
+            <div class="edit-code-status" id="edit-code-status"></div>
+            <div class="edit-code-conflict" id="edit-code-conflict">
+              <div id="edit-code-conflict-text"></div>
+              <div class="edit-code-conflict-btns">
+                <button type="button" class="btn-mini-blue" onclick="confirmCodeMove()">Move it here</button>
+                <button type="button" class="btn-mini-outline" onclick="cancelCodeMove()">Cancel</button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-      <label class="edit-label">Name
-        <input id="edit-name" class="scan-input" type="text" autocomplete="off" />
-      </label>
-      <label class="edit-label">Brand
-        <select id="edit-brand" class="scan-input" onchange="syncEditBrandCustom()">
-          <option value="foger">Foger</option>
-          <option value="geek-bar">Geek Bar</option>
-          <option value="fifty-bar">Fifty Bar</option>
-          <option value="lost-mary">Lost Mary</option>
-          <option value="scanned">Scanned products</option>
-          <option value="__custom">Other…</option>
-        </select>
-      </label>
-      <label class="edit-label" id="edit-brand-custom-wrap" style="display:none">Custom brand
-        <input id="edit-brand-custom" class="scan-input" type="text" autocomplete="off" placeholder="Brand name" />
-      </label>
-      <label class="edit-label">Series / line
-        <input id="edit-series" class="scan-input" type="text" autocomplete="off" list="edit-series-list" placeholder="e.g. Switch Pro Kit" />
-        <datalist id="edit-series-list"></datalist>
-      </label>
-      <label class="edit-label">Price per box ($)
-        <input id="edit-price" class="scan-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional" />
-      </label>
-      <div class="edit-label">Photo
-        <div id="edit-photo-preview" class="edit-photo-preview"></div>
-        <div class="edit-photo-btns">
-          <button type="button" class="btn-mini-blue" onclick="document.getElementById('edit-photo-camera').click()">Take photo</button>
-          <button type="button" class="btn-mini-outline" onclick="document.getElementById('edit-photo-library').click()">Choose from library</button>
-          <button type="button" class="btn-mini-outline" id="edit-photo-remove" onclick="removeEditPhoto()">Remove photo</button>
+
+      <!-- Card 3: Product Photo -->
+      <div class="np-card">
+        <div class="np-card-title">Product photo</div>
+        <div class="edit-label" style="margin-top:0;">
+          <div id="edit-photo-preview" class="edit-photo-preview"></div>
+          <div class="edit-photo-btns">
+            <button type="button" class="btn-mini-blue" onclick="document.getElementById('edit-photo-camera').click()">Take photo</button>
+            <button type="button" class="btn-mini-outline" onclick="document.getElementById('edit-photo-library').click()">Choose from library</button>
+            <button type="button" class="btn-mini-outline" id="edit-photo-remove" onclick="removeEditPhoto()">Remove photo</button>
+          </div>
+          <input type="file" id="edit-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+          <input type="file" id="edit-photo-library" accept="image/*" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+          <div class="edit-photo-error" id="edit-photo-error"></div>
         </div>
-        <input type="file" id="edit-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
-        <input type="file" id="edit-photo-library" accept="image/*" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
-        <div class="edit-photo-error" id="edit-photo-error"></div>
       </div>
+
       <div class="edit-actions">
-        <button type="button" class="unknown-choice" onclick="saveEditSheet()">Save and exit</button>
-        <button type="button" class="unknown-choice ghost" onclick="closeEditSheet()">Cancel</button>
+        <button type="button" class="np-save-btn" onclick="saveEditSheet()">Save &amp; Exit</button>
+        <button type="button" class="unknown-choice ghost" style="text-align:center;" onclick="closeEditSheet()">Cancel</button>
       </div>
       <div class="np-save-error" id="np-save-error"></div>
     </div>
-
   </section>
 
   <!-- =========================================================
-       VIEW: SETTINGS (Round 3) — active store, account, sign out
+       VIEW: SETTINGS — active store, Clover status, switch store, reset, sign out
        ========================================================= -->
   <section id="view-settings" class="view-section">
     <header class="app-header no-select">
-      <div class="header-top-row">
-        <h1 class="brand-title">Settings</h1>
+      <div class="pb-topbar">
+        <div class="pb-topbar-left">
+          <button type="button" class="pb-icon-btn" onclick="openPbMenu()" aria-label="Open menu">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+          <span class="pb-brand-word">Settings</span>
+        </div>
+        <div class="pb-topbar-right">
+          <button type="button" class="pb-back-pill" onclick="goHomeDashboard()">Home</button>
+        </div>
       </div>
     </header>
-    <div class="settings-row">
-      <div class="settings-label">Store</div>
-      <div class="settings-value" id="settings-store-name">—</div>
-    </div>
-    <div class="settings-row">
-      <div class="settings-label">Signed in as</div>
-      <div class="settings-value" id="settings-user-email">—</div>
-    </div>
-    <div class="settings-row">
-      <div class="settings-label">Last Clover check</div>
-      <div class="settings-value" id="settings-pos-check">No Clover check yet</div>
-    </div>
-    <div class="settings-row" id="settings-store-switch" style="display: none;">
-      <div class="settings-label">Switch store</div>
-      <div id="settings-store-list"></div>
-    </div>
-    <div class="settings-row">
-      <button type="button" class="btn-mini-outline" onclick="signOut()">Sign out</button>
+    <div class="pb-settings-wrap">
+      <div class="pb-settings-card">
+        <div class="settings-row">
+          <div class="settings-label">Active store</div>
+          <div class="settings-value" id="settings-store-name">—</div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">Signed in as</div>
+          <div class="settings-value" id="settings-user-email">—</div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">Last Clover check</div>
+          <div class="settings-value" id="settings-pos-check">No Clover check yet</div>
+        </div>
+      </div>
+      <div class="pb-settings-card" id="settings-store-switch" style="display: none;">
+        <div class="settings-row">
+          <div class="settings-label" style="margin-bottom: 6px;">Switch store</div>
+          <div id="settings-store-list"></div>
+        </div>
+      </div>
+      <div class="pb-settings-card">
+        <div class="settings-row" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-mini-outline" onclick="resetDemoState()">Reset local filters &amp; reload</button>
+          <button type="button" class="btn-mini-outline" style="color: var(--red-text); border-color: #FECACA;" onclick="signOut()">Sign out</button>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- Bottom Navigation -->
-  <nav class="bottom-nav no-select">
-    <button class="nav-item active" id="nav-count" onclick="switchTab('count')">
-      <span class="nav-icon">⊞</span>
-      <span>Count</span>
-    </button>
-    <button class="nav-item" id="nav-wholesale" onclick="switchTab('wholesale')">
-      <span class="nav-icon">🛒</span>
-      <span>Wholesale</span>
-    </button>
-    <button class="nav-item" onclick="openDispatchModal()">
-      <span class="nav-icon">📄</span>
-      <span>PO Summary</span>
-    </button>
-    <button class="nav-item" onclick="resetDemoState()">
-      <span class="nav-icon">↺</span>
-      <span>Reset</span>
-    </button>
-    <button class="nav-item" id="nav-settings" onclick="switchTab('settings')">
-      <span class="nav-icon">⚙</span>
-      <span>Settings</span>
-    </button>
+  <!-- Hidden legacy nav container (replaced by top header + slide-out drawer) -->
+  <nav class="bottom-nav no-select" aria-hidden="true">
+    <button class="nav-item active" id="nav-count" onclick="switchTab('count')"></button>
+    <button class="nav-item" id="nav-wholesale" onclick="switchTab('wholesale')"></button>
+    <button class="nav-item" id="nav-settings" onclick="switchTab('settings')"></button>
   </nav>
+
+  <!-- Slide-Out Menu Drawer -->
+  <div class="pb-drawer-backdrop" id="pb-menu-backdrop" onclick="closePbMenu(event)">
+    <div class="pb-drawer" onclick="event.stopPropagation()">
+      <div class="pb-drawer-head">
+        <div style="min-width:0;">
+          <div class="pb-drawer-brand">PuffBuddy</div>
+          <div class="pb-drawer-store" id="drawer-store-label">—</div>
+        </div>
+        <button type="button" class="pb-icon-btn" onclick="closePbMenu()" aria-label="Close menu">✕</button>
+      </div>
+      <nav class="pb-drawer-nav no-select">
+        <button type="button" class="pb-drawer-btn" id="drawer-nav-home" onclick="pbNav('home')">
+          <span>🏠 Home</span>
+        </button>
+        <button type="button" class="pb-drawer-btn" id="drawer-nav-count" onclick="pbNav('count')">
+          <span>📦 Count Shelf</span>
+          <span class="pb-drawer-pill" id="drawer-counted-pill">0/0</span>
+        </button>
+        <button type="button" class="pb-drawer-btn" id="drawer-nav-wholesale" onclick="pbNav('wholesale')">
+          <span>🛒 Wholesale Matrix</span>
+          <span class="pb-drawer-pill blue" id="drawer-order-pill">0</span>
+        </button>
+        <button type="button" class="pb-drawer-btn" onclick="pbNav('po')">
+          <span>📄 PO Summary</span>
+        </button>
+        <div class="pb-drawer-sep"></div>
+        <button type="button" class="pb-drawer-btn" id="drawer-nav-settings" onclick="pbNav('settings')">
+          <span>⚙️ Settings &amp; Stores</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Filters & Sheet View Bottom Sheet -->
+  <div class="modal-backdrop" id="pb-filter-backdrop" onclick="closeFilterSheet(event)">
+    <div class="modal-sheet no-select" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 class="modal-title">Filters &amp; Sheet View</h2>
+        <button type="button" class="header-action-btn" onclick="closeFilterSheet()">Close</button>
+      </div>
+
+      <div class="pb-filter-group">
+        <div class="pb-filter-label">Products per sheet</div>
+        <div class="pb-seg-grid g4" id="filter-sheet-sizes">
+          <button type="button" class="pb-seg-btn" data-size="10" onclick="setSheetSize(10)">10</button>
+          <button type="button" class="pb-seg-btn" data-size="25" onclick="setSheetSize(25)">25</button>
+          <button type="button" class="pb-seg-btn" data-size="50" onclick="setSheetSize(50)">50</button>
+          <button type="button" class="pb-seg-btn" data-size="9999" onclick="setSheetSize(9999)">All</button>
+        </div>
+      </div>
+
+      <div class="pb-filter-group">
+        <div class="pb-filter-label">Categories &amp; tiles per row</div>
+        <div class="pb-seg-grid g2" id="filter-cols-grid">
+          <button type="button" class="pb-seg-btn" data-cols="1" onclick="setTileCols(1)">1 per row</button>
+          <button type="button" class="pb-seg-btn" data-cols="2" onclick="setTileCols(2)">2 per row</button>
+        </div>
+      </div>
+
+      <div class="pb-filter-group">
+        <div class="pb-filter-label">Show products</div>
+        <label class="pb-check-row">
+          <span>Low stock only (In Hand ≤ 1)</span>
+          <input type="checkbox" id="chk-low-stock" onchange="toggleLowStock()" />
+        </label>
+        <label class="pb-check-row">
+          <span>Has order qty only</span>
+          <input type="checkbox" id="chk-order-only" onchange="toggleOrderOnly()" />
+        </label>
+      </div>
+
+      <div class="pb-filter-group">
+        <div class="pb-filter-label">Sort products</div>
+        <div class="pb-seg-grid g3" id="filter-sort-grid">
+          <button type="button" class="pb-seg-btn" data-sort="default" onclick="setSortBy('default')">Default</button>
+          <button type="button" class="pb-seg-btn" data-sort="az" onclick="setSortBy('az')">A–Z</button>
+          <button type="button" class="pb-seg-btn" data-sort="price" onclick="setSortBy('price')">Price</button>
+        </div>
+      </div>
+
+      <div class="modal-btn-row">
+        <button type="button" class="header-action-btn" style="height:42px; border-radius:11px;" onclick="resetCountFilters()">Reset</button>
+        <button type="button" class="btn-cta-blue" style="height:42px; border-radius:11px;" onclick="closeFilterSheet()">Done</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Slide-Up Order Dispatch Modal -->
   <div class="modal-backdrop" id="dispatch-modal" onclick="closeDispatchModal(event)">
@@ -1981,6 +3190,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Floating Toast -->
+  <div id="pb-toast" class="pb-toast"></div>
 
   <!-- ZXing 0.23.0 decoder (inlined UMD, 362,150 bytes) — camera fallback when
        BarcodeDetector is missing (iOS Safari/Chrome). Inlined, not CDN: the shop
@@ -2014,6 +3226,28 @@
     let dbProductRows = [];       // every products row, as last loaded
     let dbActivity = [];          // latest activity_log rows, newest first (cap 100)
     let priceColumnOk = true;     // products.user_price exists (probed at load; see loadAppData)
+    let categoryColumnOk = false; // products.category exists (probed at load; see loadAppData)
+    let countedDoneByItem = {};   // per-store map of itemId -> true for auto-saved/hidden Counted items
+    function countedDoneStorageKey() {
+      return activeStore ? ('puffbuddy_counted_done_v1_' + activeStore.id) : null;
+    }
+    function loadStoreCountedDone() {
+      countedDoneByItem = {};
+      const key = countedDoneStorageKey();
+      if (!key) return;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && typeof obj === 'object') countedDoneByItem = obj;
+        }
+      } catch (e) {}
+    }
+    function saveStoreCountedDone() {
+      const key = countedDoneStorageKey();
+      if (!key) return;
+      try { localStorage.setItem(key, JSON.stringify(countedDoneByItem)); } catch (e) {}
+    }
     // Assignment indexes, rebuilt by rebuildAssignmentIndexes() at load
     // and after every assignment write.
     let pendingAssignments = [];  // state = 'pending' rows
@@ -2250,6 +3484,7 @@
         if (row.approval_state === 'pending') {
           pendingDbProducts.push({
             id: 'dbp-' + row.id, uuid: row.id, dbPending: true, code: row.barcode || '', name: row.flavour,
+            category: row.category || 'Disposable Vapes',
             createdAt: row.created_at ? Date.parse(row.created_at) : Date.now(), pendingApproval: true,
             brandId: brandIdForName(row.brand), brandName: row.brand, seriesName: row.series || 'Unassigned',
             price: (typeof row.user_price === 'number' && row.user_price > 0) ? row.user_price : null, img: row.photo_url || ''
@@ -2350,19 +3585,23 @@
         const catById = {};
         (catRows || []).forEach(r => { catById[r.id] = r.category; });
         productRows.forEach(r => { r.category = catById[r.id] != null ? String(catById[r.id]) : null; });
-      } catch (e) { /* no category column: the fallback in buildCatalogFromDb applies */ }
+        categoryColumnOk = true;
+      } catch (e) { categoryColumnOk = false; /* no category column: the fallback in buildCatalogFromDb applies */ }
       dbAssignments = assignmentRows || [];
       dbActivity = (activityRows || []).slice(0, 100);
       dbProductRows = productRows;
       CATALOG = buildCatalogFromDb(productRows, priceRows, supplierRows);
       rebuildAssignmentIndexes();
+      loadStoreCountedDone();
       // Counts: the database rows are the truth for catalog products.
       (countRows || []).forEach(r => {
         const legacyId = legacyByProductUuid[r.product_id];
         if (!legacyId) return;
         const hand = r.in_hand || 0, order = r.order_qty || 0;
         state.counts[legacyId] = { hand, order, checked: hand > 0 || order > 0 };
+        if (hand > 0 || order > 0) countedDoneByItem[legacyId] = true;
       });
+      saveStoreCountedDone();
     }
 
     // --- Count sync: debounced upserts into inventory_counts. A failed
@@ -2558,10 +3797,14 @@
       Object.keys(posCacheByCode).forEach(k => delete posCacheByCode[k]);
       Object.keys(posStatusByCode).forEach(k => delete posStatusByCode[k]);
       Object.keys(posInFlight).forEach(k => delete posInFlight[k]);
+      activeTileId = null;
+      activeTileField = null;
+      activeTileTouched = false;
       try { await loadAppData(); }
       catch (e) { alert('Could not load that store. ' + e.message); return; }
       renderSettings();
       renderCountScreen();
+      updateTopChrome();
     }
     async function bootApp() {
       loadState();
@@ -2628,9 +3871,16 @@
     const STORAGE_KEY = 'puffbuddy_unified_scanner_v2';
     let state = {
       activeTab: 'count',
+      countHome: true,
       selectedBrandId: 'lost-mary',
       countPath: { category: null, brandId: null, seriesId: null },
       lowStockOnly: false,
+      orderOnly: false,
+      sortBy: 'default',
+      tileCols: 2,
+      sheetSize: 25,
+      page: 1,
+      countedTrayOpen: {},
       expandedItemId: null,
       scannedItemId: null,
       selectedSupplierId: null,
@@ -2640,6 +3890,13 @@
       counts: {}, // itemId -> { hand, order, checked }
       wsOrders: {}
     };
+
+    // Ephemeral UI v2 tile-editing & search state (not persisted)
+    let activeTileId = null;
+    let activeTileField = null; // 'hand' | 'order' | null
+    let activeTileTouched = false;
+    let countSearchQuery = '';
+    let pbToastTimer = null;
 
     function loadState() {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -3341,12 +4598,18 @@
         );
         if (exactBarcodeMatch) scannedCodeByItem[match.item.id] = cleaned;
         else delete scannedCodeByItem[match.item.id];
-        setScanStatus(`Matched: ${match.brand.brandName} · ${match.item.name}`, 'var(--green-text)');
-
+        setScanStatus(`Matched: ${fullProductName(match.brand.brandName, match.series.seriesName, match.item.name)}`, 'var(--green-text)');
+        commitActiveTile(false);
+        countSearchQuery = '';
+        const sb = document.getElementById('pb-search-bar');
+        if (sb) sb.classList.toggle('has-text', !!(document.getElementById('barcode-input') && document.getElementById('barcode-input').value));
         state.selectedBrandId = match.brand.brandId;
         drillPathToItem(match.item.id);
         state.scannedItemId = match.item.id;
         state.expandedItemId = match.item.id;
+        activeTileId = match.item.id;
+        activeTileField = null;
+        activeTileTouched = false;
         saveState();
         renderCountScreen();
         const tileWrap = document.getElementById('scan-result-wrap');
@@ -3402,7 +4665,7 @@
       const code = pendingLearnCode;
       if (!code) return;
       hideLearnPicker();
-      newProductDraft = { code };
+      newProductDraft = { code, manual: false };
       editTargetId = null;
       editPhotoDataUrl = null;
       editPhotoRemoved = false;
@@ -3414,10 +4677,49 @@
       codeConflictApproved = false;
       hideCodeConflict();
       document.getElementById('edit-name').value = 'Scanned product ' + code;
-      document.getElementById('edit-brand').value = 'scanned';
-      document.getElementById('edit-brand-custom').value = '';
-      syncEditBrandCustom();
+      const curPath = currentCountPath();
+      populateEditDropdowns(curPath.category || 'Disposable Vapes', 'scanned', 'Scanned products');
       document.getElementById('edit-series').value = '';
+      document.getElementById('edit-price').value = '';
+      renderEditPhotoPreview();
+      document.getElementById('edit-photo-error').style.display = 'none';
+      showNpSaveError('');
+      refreshEditSeriesSuggestions();
+      showNewProductPage();
+    }
+
+    // Manual "+ Add" from Count: create a new product (and optionally a new
+    // category/brand inline) without requiring a scanned barcode first.
+    function openManualNewProduct() {
+      commitActiveTile(false);
+      hideLearnPicker();
+      const curPath = currentCountPath();
+      const preCat = curPath.category || 'Disposable Vapes';
+      const preBrand = curPath.brandId && CATALOG.some(b => b.brandId === curPath.brandId) ? curPath.brandId : (CATALOG[0] ? CATALOG[0].brandId : 'scanned');
+      const preBrandObj = CATALOG.find(b => b.brandId === preBrand);
+      let preSeries = '';
+      if (preBrandObj && curPath.seriesId) {
+        const sObj = preBrandObj.series.find(s => s.seriesId === curPath.seriesId);
+        if (sObj && sObj.seriesName !== 'Unassigned') preSeries = sObj.seriesName;
+      }
+      newProductDraft = { code: '', manual: true };
+      editTargetId = null;
+      editPhotoDataUrl = null;
+      editPhotoRemoved = false;
+      document.getElementById('np-title').textContent = 'New product';
+      document.getElementById('edit-barcode-line').style.display = 'none';
+      document.getElementById('edit-code-section').style.display = 'block';
+      editCodeAtOpen = { raw: '', norm: '' };
+      document.getElementById('edit-code-current').textContent = 'Optional — type or scan barcode';
+      document.getElementById('edit-code-input').value = '';
+      document.getElementById('edit-code-remove').style.display = 'none';
+      setEditCodeStatus('');
+      stopEditorScan();
+      codeConflictApproved = false;
+      hideCodeConflict();
+      document.getElementById('edit-name').value = '';
+      populateEditDropdowns(preCat, preBrand, preBrandObj ? preBrandObj.brandName : '');
+      document.getElementById('edit-series').value = preSeries;
       document.getElementById('edit-price').value = '';
       renderEditPhotoPreview();
       document.getElementById('edit-photo-error').style.display = 'none';
@@ -3786,10 +5088,10 @@
     // its uuid — edits write to that row.
     function resolveEditTarget(itemId) {
       const p = pendingDbProducts.find(r => r.id === itemId);
-      if (p) return { uuid: p.uuid, itemKey: null, name: p.name || '', brandId: p.brandId || 'scanned', brandName: p.brandName || '', seriesName: p.seriesName || '', price: (typeof p.price === 'number' ? p.price : null), img: p.img || '', code: p.code || '' };
+      if (p) return { uuid: p.uuid, itemKey: null, name: p.name || '', category: p.category || 'Disposable Vapes', brandId: p.brandId || 'scanned', brandName: p.brandName || '', seriesName: p.seriesName || '', price: (typeof p.price === 'number' ? p.price : null), img: p.img || '', code: p.code || '' };
       const found = findCatalogItemById(itemId);
       if (!found) return null;
-      return { uuid: productUuidByLegacy[itemId], itemKey: itemId, name: found.item.name || '', brandId: found.brand.brandId, brandName: found.brand.brandName, seriesName: found.series.seriesName || '', price: (typeof found.item.userPrice === 'number' ? found.item.userPrice : null), img: found.item.img || '', code: codeForItem(found.item) || '' };
+      return { uuid: productUuidByLegacy[itemId], itemKey: itemId, name: found.item.name || '', category: categoryOfItem(found.item), brandId: found.brand.brandId, brandName: found.brand.brandName, seriesName: found.series.seriesName || '', price: (typeof found.item.userPrice === 'number' ? found.item.userPrice : null), img: found.item.img || '', code: codeForItem(found.item) || '' };
     }
     function brandDisplayName(brandId) {
       const known = { 'foger': 'Foger', 'geek-bar': 'Geek Bar', 'fifty-bar': 'Fifty Bar', 'lost-mary': 'Lost Mary', 'scanned': 'Scanned products' };
@@ -3816,8 +5118,10 @@
     // problem.
     function showNewProductPage() {
       stopCameraScan();
+      closePbMenu();
       document.getElementById('view-count').classList.remove('active');
       document.getElementById('view-wholesale').classList.remove('active');
+      document.getElementById('view-settings').classList.remove('active');
       document.getElementById('view-new-product').classList.add('active');
       document.getElementById('edit-sheet').style.display = 'block';
       document.body.classList.add('np-open');
@@ -3833,7 +5137,7 @@
       switchTab('count');
       window.scrollTo(0, 0);
       const inputEl = document.getElementById('barcode-input');
-      if (inputEl) inputEl.value = '';
+      if (inputEl && !countSearchQuery) inputEl.value = '';
     }
     // Cancel and exit: discard the draft / any unsaved edits, back to
     // ready-to-scan. Nothing is saved and nothing is logged.
@@ -3846,12 +5150,69 @@
       el.textContent = msg || '';
       el.style.display = msg ? 'block' : 'none';
     }
+    function populateEditDropdowns(curCategory, curBrandId, curBrandName) {
+      // Categories: every category currently in catalog + pending + "+ New category…"
+      const catSel = document.getElementById('edit-category');
+      if (catSel) {
+        const catNames = new Set(catalogCategories().map(c => c.name));
+        pendingDbProducts.forEach(p => { if (p.category) catNames.add(p.category); });
+        if (!catNames.size) catNames.add('Disposable Vapes');
+        const targetCat = (curCategory || 'Disposable Vapes').trim() || 'Disposable Vapes';
+        catNames.add(targetCat);
+        catSel.innerHTML = [...catNames].map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('') +
+          '<option value="__custom_cat">+ New category…</option>';
+        catSel.value = targetCat;
+        const customCat = document.getElementById('edit-category-custom');
+        if (customCat) customCat.value = '';
+        syncEditCategoryCustom();
+      }
+      // Brands: canonical + live catalog brands + Scanned products + "+ New brand…"
+      const brandSel = document.getElementById('edit-brand');
+      if (brandSel) {
+        const opts = [];
+        const seen = new Set();
+        const addOpt = (id, label) => { if (!seen.has(id)) { seen.add(id); opts.push({ id, label }); } };
+        [['foger', 'Foger'], ['geek-bar', 'Geek Bar'], ['fifty-bar', 'Fifty Bar'], ['lost-mary', 'Lost Mary']].forEach(([id, label]) => addOpt(id, label));
+        CATALOG.forEach(b => addOpt(b.brandId, b.brandName));
+        addOpt('scanned', 'Scanned products');
+        brandSel.innerHTML = opts.map(o => `<option value="${escHtml(o.id)}">${escHtml(o.label)}</option>`).join('') +
+          '<option value="__custom">+ New brand…</option>';
+        if (curBrandId && seen.has(curBrandId)) {
+          brandSel.value = curBrandId;
+          document.getElementById('edit-brand-custom').value = '';
+        } else if (curBrandId) {
+          brandSel.value = '__custom';
+          document.getElementById('edit-brand-custom').value = curBrandName || '';
+        } else {
+          brandSel.value = 'scanned';
+          document.getElementById('edit-brand-custom').value = '';
+        }
+        syncEditBrandCustom();
+      }
+    }
+    function syncEditCategoryCustom() {
+      const sel = document.getElementById('edit-category');
+      const wrap = document.getElementById('edit-category-custom-wrap');
+      if (!sel || !wrap) return;
+      wrap.style.display = sel.value === '__custom_cat' ? 'block' : 'none';
+    }
     // Read the full-page form into a scanned-product record. Returns the
     // trimmed name, or '' when the name is empty (caller focuses it).
     function readEditFormInto(rec) {
       const name = document.getElementById('edit-name').value.trim();
       if (!name) return '';
       rec.name = name;
+      const catSel = document.getElementById('edit-category');
+      if (catSel) {
+        if (catSel.value === '__custom_cat') {
+          const customCat = (document.getElementById('edit-category-custom').value || '').trim();
+          rec.category = customCat || 'Disposable Vapes';
+        } else {
+          rec.category = catSel.value || 'Disposable Vapes';
+        }
+      } else {
+        rec.category = 'Disposable Vapes';
+      }
       const brandVal = document.getElementById('edit-brand').value;
       if (brandVal === '__custom') {
         const customName = document.getElementById('edit-brand-custom').value.trim();
@@ -3871,6 +5232,7 @@
     function editChangesDetail(oldRec, rec) {
       const changed = [];
       if (oldRec.name !== rec.name) changed.push('Name');
+      if (oldRec.category && rec.category && oldRec.category !== rec.category) changed.push('Category');
       if (oldRec.brandId !== rec.brandId) changed.push('Brand');
       if (oldRec.seriesName !== rec.seriesName) changed.push('Series');
       if (oldRec.price !== rec.price) changed.push('Price');
@@ -3878,8 +5240,10 @@
       return changed.length ? changed.join(', ') : 'No changes';
     }
     async function saveNewProductDraft() {
-      const code = newProductDraft.code;
-      const tmp = { name: '', brandId: 'scanned', brandName: 'Scanned products', seriesName: 'Unassigned', price: null, img: '' };
+      const code = newProductDraft.manual
+        ? (document.getElementById('edit-code-input').value || '').trim()
+        : (newProductDraft.code || '');
+      const tmp = { name: '', category: 'Disposable Vapes', brandId: 'scanned', brandName: 'Scanned products', seriesName: 'Unassigned', price: null, img: '' };
       const name = readEditFormInto(tmp);
       if (!name) { document.getElementById('edit-name').focus(); return; }
       // A real products row, born pending: it waits in Review like any
@@ -3887,32 +5251,38 @@
       // flow (a pending proposal — approval writes products.barcode).
       const fields = { brand: tmp.brandName, series: tmp.seriesName, series_slug: seriesSlugFor(tmp.brandName, tmp.seriesName), flavour: tmp.name, photo_url: tmp.img || null, approval_state: 'pending' };
       if (priceColumnOk && typeof tmp.price === 'number' && tmp.price > 0) fields.user_price = tmp.price;
+      if (categoryColumnOk && tmp.category) fields.category = tmp.category;
       let row = null;
       try { row = await sbInsertProduct(fields); }
       catch (e) { showNpSaveError('Couldn’t save — ' + e.message); return; } // keep the page open so nothing is lost
       const entry = {
         id: 'dbp-' + row.id, uuid: row.id, dbPending: true, code, name: tmp.name,
+        category: tmp.category,
         createdAt: Date.now(), pendingApproval: true,
         brandId: tmp.brandId, brandName: tmp.brandName, seriesName: tmp.seriesName,
         price: (typeof tmp.price === 'number' && tmp.price > 0) ? tmp.price : null, img: tmp.img || ''
       };
       pendingDbProducts.push(entry);
       let codeLinked = true;
-      try {
-        const asg = await sbInsertAssignment({ barcode: code, product_id: row.id, state: 'pending', source: 'scan' });
-        dbAssignments.push(asg);
-      } catch (e) { codeLinked = false; }
+      if (code) {
+        try {
+          const asg = await sbInsertAssignment({ barcode: code, product_id: row.id, state: 'pending', source: newProductDraft.manual ? 'edit' : 'scan' });
+          dbAssignments.push(asg);
+        } catch (e) { codeLinked = false; }
+      }
       rebuildAssignmentIndexes();
       logScanActivity('added', { name: tmp.name, code, uuid: row.id }, brandSeriesDetail(tmp), 'store');
       newProductDraft = null;
       // Save and exit: back to ready-to-scan (no landing on the product).
       exitNewProductPage();
+      showPbToast(codeLinked ? 'Saved · ' + tmp.name : 'Saved · ' + tmp.name + ' (link code in Edit)');
       showTransientStatus(codeLinked ? 'Saved: ' + tmp.name : 'Saved: ' + tmp.name + ' (code link failed — add it from Edit)', 'var(--green-text)');
     }
     // The editor opens for ANY product now: scanned products edit their
     // record; catalog products edit through the local overlay (the
     // catalog data in this file is never rewritten).
     function openEditSheet(itemId) {
+      commitActiveTile(false);
       const target = resolveEditTarget(itemId);
       if (!target) return;
       newProductDraft = null;
@@ -3926,19 +5296,7 @@
       editPhotoDataUrl = cur.img || null;
       editPhotoRemoved = false;
       document.getElementById('edit-name').value = cur.name;
-      const knownBrands = ['foger', 'geek-bar', 'fifty-bar', 'lost-mary', 'scanned'];
-      const brandSel = document.getElementById('edit-brand');
-      if (cur.brandId && knownBrands.includes(cur.brandId)) {
-        brandSel.value = cur.brandId;
-        document.getElementById('edit-brand-custom').value = '';
-      } else if (cur.brandId) {
-        brandSel.value = '__custom';
-        document.getElementById('edit-brand-custom').value = cur.brandName || '';
-      } else {
-        brandSel.value = 'scanned';
-        document.getElementById('edit-brand-custom').value = '';
-      }
-      syncEditBrandCustom();
+      populateEditDropdowns(cur.category || 'Disposable Vapes', cur.brandId, cur.brandName);
       document.getElementById('edit-series').value = (cur.seriesName && cur.seriesName !== 'Unassigned') ? cur.seriesName : '';
       document.getElementById('edit-price').value = (typeof cur.price === 'number' && cur.price > 0) ? cur.price : '';
       renderEditPhotoPreview();
@@ -4295,13 +5653,14 @@
       hideCodeConflict();
       stopEditorScan();
 
-      const tmp = { name: '', brandId: '', brandName: '', seriesName: '', price: null, img: '' };
+      const tmp = { name: '', category: 'Disposable Vapes', brandId: '', brandName: '', seriesName: '', price: null, img: '' };
       readEditFormInto(tmp);
-      const old = { name: target.name, brandId: target.brandId, seriesName: target.seriesName, price: target.price, img: target.img };
+      const old = { name: target.name, category: target.category || 'Disposable Vapes', brandId: target.brandId, seriesName: target.seriesName, price: target.price, img: target.img };
       // Fields write to the products row. The typed price is display-only
       // (products.user_price) and never enters Wholesale math.
       const patch = { flavour: tmp.name, brand: tmp.brandName, series: tmp.seriesName, series_slug: seriesSlugFor(tmp.brandName, tmp.seriesName), photo_url: tmp.img || null };
       if (priceColumnOk) patch.user_price = (typeof tmp.price === 'number' && tmp.price > 0) ? tmp.price : null;
+      if (categoryColumnOk && tmp.category) patch.category = tmp.category;
       try { await sbUpdateProduct(target.uuid, patch); }
       catch (e) { showNpSaveError('Couldn’t save — ' + e.message); return; } // keep the page open so nothing is lost
       if (!priceColumnOk && tmp.price !== target.price) {
@@ -4339,10 +5698,11 @@
       if (target.itemKey) { try { await loadAppData(); } catch (e) {} }
       else {
         const entry = pendingDbProducts.find(r => r.uuid === target.uuid);
-        if (entry) { entry.name = tmp.name; entry.brandId = tmp.brandId; entry.brandName = tmp.brandName; entry.seriesName = tmp.seriesName; entry.price = tmp.price; entry.img = tmp.img || ''; }
+        if (entry) { entry.name = tmp.name; entry.category = tmp.category; entry.brandId = tmp.brandId; entry.brandName = tmp.brandName; entry.seriesName = tmp.seriesName; entry.price = tmp.price; entry.img = tmp.img || ''; }
       }
       // Save and exit: back to ready-to-scan (no landing on the product).
       closeEditSheet();
+      showPbToast('Saved · ' + tmp.name);
       showTransientStatus('Saved: ' + tmp.name, 'var(--green-text)');
     }
 
@@ -4392,10 +5752,22 @@
       openPendingReview('asg-' + asg.id);
     }
 
+    function finishScanTile() {
+      if (state.scannedItemId) {
+        finishTileCount(state.scannedItemId);
+      } else {
+        dismissScanCard();
+      }
+    }
+
     function dismissScanCard() {
+      commitActiveTile(false);
       state.scannedItemId = null;
       saveState();
       resetScanField();
+      countSearchQuery = '';
+      const sb = document.getElementById('pb-search-bar');
+      if (sb) sb.classList.remove('has-text');
       renderCountScreen();
     }
 
@@ -4417,61 +5789,41 @@
       const handQty = typeof c.hand === 'number' ? c.hand : 0;
       const orderQty = typeof c.order === 'number' ? c.order : 0;
 
-      // Count-style tile: same 56x56 photo (contain, "No photo" when none),
-      // full name, Brand . Series sublabel as the Count tiles.
       document.getElementById('scan-res-thumb').innerHTML = thumbHtml(item);
       const nameEl = document.getElementById('scan-res-name');
-      nameEl.textContent = item.name;
-      // Every product is editable from the tile now (catalog products
-      // edit through the local overlay — see openEditSheet).
+      nameEl.textContent = fullProductName(brand.brandName, series.seriesName, item.name);
       nameEl.classList.add('scan-name-editable');
-      nameEl.onclick = () => openEditSheet(item.id);
-      document.getElementById('scan-res-edit').style.display = '';
-      // Code belongs to THIS item (its own barcode, else a code learned to
-      // it) — never a stale "last scanned" global, which once showed
-      // another product's code on this tile.
-      // The code scanned to open this tile wins for THIS item (a
-      // product can carry several approved codes; the one in his hand
-      // is the one he expects to see). scannedCodeByItem is keyed by
-      // item and set only on a match for that item — never a stale
-      // global. After a reload it is empty and codeForItem answers.
       const code = scannedCodeByItem[item.id] || codeForItem(item);
       const metaParts = [brand.brandName, series.seriesName];
       if (code) metaParts.push('Code ' + code);
-      document.getElementById('scan-res-meta').textContent = metaParts.join(' · ');
-      // Fix #8: with no price anywhere, the tile's price line is the
-      // tappable jump to the product's Wholesale row; otherwise it is
-      // the plain price text (unit included, fix #6).
+      const metaEl = document.getElementById('scan-res-meta');
+      if (metaEl) metaEl.textContent = metaParts.join(' · ');
+
       const priceEl = document.getElementById('scan-res-price');
       if (hasAnyPrice(item)) {
         priceEl.textContent = displayPrice(item);
       } else {
-        priceEl.innerHTML = `<button type="button" class="no-price-link" onclick="jumpToWholesale('${item.id}')">No price yet ›</button>`;
+        priceEl.innerHTML = `<button type="button" class="no-price-link" onclick="event.stopPropagation(); jumpToWholesale('${item.id}')">No price yet ›</button>`;
       }
-      // POS stock comes from Clover through the clover-stock Edge
-      // Function (Round 4): a product with a code looks it up, a
-      // product without one keeps the not-connected line. Never
-      // compute variance against 0 and never show Missing / Over POS.
+
+      // POS stock comes from Clover through the clover-stock Edge Function.
       applyPosLine(item);
       if (code) fetchPosForTile(item, code);
 
-      const handInput = document.getElementById('scan-hand-input');
-      const orderInput = document.getElementById('scan-order-input');
-      handInput.value = handQty;
-      orderInput.value = orderQty;
+      // Fixed-height side-by-side morphing In Hand & Order boxes (exact IMG_7057.jpeg)
+      const boxesEl = document.getElementById('scan-qty-boxes');
+      if (boxesEl) {
+        const isActive = activeTileId === item.id;
+        boxesEl.innerHTML =
+          fixedQtyBoxHtml(item.id, 'hand', 'In Hand', handQty, isActive && activeTileField === 'hand', false) +
+          fixedQtyBoxHtml(item.id, 'order', 'Order', orderQty, isActive && activeTileField === 'order', false);
+      }
 
-      document.getElementById('scan-hand-minus').onclick = () => setItemField(item.id, 'hand', Math.max(0, handQty - 1));
-      document.getElementById('scan-hand-plus').onclick = () => setItemField(item.id, 'hand', handQty + 1);
-      handInput.onchange = () => setItemField(item.id, 'hand', Math.max(0, parseInt(handInput.value, 10) || 0));
-
-      document.getElementById('scan-order-minus').onclick = () => setItemField(item.id, 'order', Math.max(0, orderQty - 1));
-      document.getElementById('scan-order-plus').onclick = () => setItemField(item.id, 'order', orderQty + 1);
-      orderInput.onchange = () => setItemField(item.id, 'order', Math.max(0, parseInt(orderInput.value, 10) || 0));
-
-      // Big +1 in hand: the count action for a scanned product. Goes through
-      // the same setItemField store as the Count tiles, so it shows in Count,
-      // the summary bar, and totals.
-      document.getElementById('scan-plus-one').onclick = () => setItemField(item.id, 'hand', handQty + 1);
+      // Quick +1 in hand button
+      const plusOneBtn = document.getElementById('scan-plus-one');
+      if (plusOneBtn) {
+        plusOneBtn.onclick = () => stepTileBox(item.id, 'hand', 1);
+      }
 
       wrap.classList.add('visible');
     }
@@ -4480,7 +5832,11 @@
     // startCameraScan re-arms through the restart-robust path (clears stale
     // state, retries a dead start once).
     function scanNextFromTile() {
-      dismissScanCard();
+      if (state.scannedItemId && activeTileTouched) {
+        finishTileCount(state.scannedItemId);
+      } else {
+        dismissScanCard();
+      }
       startCameraScan();
     }
 
@@ -4489,11 +5845,26 @@
     function clearScanResults() {
       const inputEl = document.getElementById('barcode-input');
       if (inputEl) inputEl.value = '';
+      countSearchQuery = '';
+      const sb = document.getElementById('pb-search-bar');
+      if (sb) sb.classList.remove('has-text');
       hideLearnPicker();
       if (state.scannedItemId) { state.scannedItemId = null; saveState(); }
       const wrap = document.getElementById('scan-result-wrap');
       if (wrap) wrap.classList.remove('visible');
       setScanStatus('');
+    }
+
+    const CAM_ICON_IDLE_SVG = `<svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7V5a1 1 0 011-1h2m10 0h2a1 1 0 011 1v2M4 17v2a1 1 0 001 1h2m10 0h2a1 1 0 001-1v-2M7 9v6m3-6v6m4-6v6m3-6v6"/></svg>`;
+    const CAM_ICON_STOP_SVG = `<svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
+
+    function setCameraButtonState(isActive) {
+      const camBtn = document.getElementById('btn-camera-scan');
+      if (!camBtn) return;
+      camBtn.innerHTML = isActive ? CAM_ICON_STOP_SVG : CAM_ICON_IDLE_SVG;
+      camBtn.classList.toggle('active', !!isActive);
+      camBtn.setAttribute('aria-label', isActive ? 'Stop camera scan' : 'Camera scan barcode');
+      camBtn.setAttribute('title', isActive ? 'Stop camera' : 'Scan barcode with camera');
     }
 
     // --- Cropped-frame decode -------------------------------------------
@@ -4608,7 +5979,6 @@
 
     function stopCameraScan() {
       const videoEl = document.getElementById('scan-video');
-      const camBtn = document.getElementById('btn-camera-scan');
       const wrapEl = document.getElementById('scan-video-wrap');
       clearScanHint();
       scanDecoded = false;
@@ -4631,17 +6001,41 @@
         try { videoEl.load(); } catch (e) {} // reset the element for reuse on iOS
       }
       if (wrapEl) wrapEl.classList.remove('on');
-      if (camBtn) {
-        camBtn.textContent = 'Camera Scan';
-        camBtn.classList.remove('active');
+      setCameraButtonState(false);
+    }
+
+    function clearCountSearch() {
+      const inputEl = document.getElementById('barcode-input');
+      if (inputEl) inputEl.value = '';
+      countSearchQuery = '';
+      const sb = document.getElementById('pb-search-bar');
+      if (sb) sb.classList.remove('has-text');
+      hideLearnPicker();
+      if (state.scannedItemId) {
+        commitActiveTile(false);
+        state.scannedItemId = null;
+        saveState();
       }
+      setScanStatus(SCAN_READY_TEXT);
+      state.page = 1;
+      renderCountScreen();
     }
 
     function initScannerListeners() {
       const inputEl = document.getElementById('barcode-input');
       const camBtn = document.getElementById('btn-camera-scan');
-      const videoEl = document.getElementById('scan-video');
-      const statusEl = document.getElementById('scan-status');
+
+      inputEl.addEventListener('input', () => {
+        const val = inputEl.value || '';
+        const sb = document.getElementById('pb-search-bar');
+        if (sb) sb.classList.toggle('has-text', val.length > 0);
+        countSearchQuery = val;
+        state.page = 1;
+        if (!val.trim()) {
+          hideLearnPicker();
+        }
+        if (appReady) renderCountScreen();
+      });
 
       inputEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -4695,10 +6089,8 @@
     // restart scanning after an unknown-code sheet.
     async function startCameraScan(retryCount) {
       const inputEl = document.getElementById('barcode-input');
-      const camBtn = document.getElementById('btn-camera-scan');
       const videoEl = document.getElementById('scan-video');
       const wrapEl = document.getElementById('scan-video-wrap');
-      const statusEl = document.getElementById('scan-status');
       retryCount = retryCount || 0;
       // A stream left over from a failed start is dead: drop it so this tap
       // starts fresh instead of acting as Stop.
@@ -4732,8 +6124,7 @@
         if (wrapEl) wrapEl.classList.add('on');
         const playP = videoEl.play();
         if (playP && playP.catch) playP.catch(() => {});
-        camBtn.textContent = 'Stop Camera';
-        camBtn.classList.add('active');
+        setCameraButtonState(true);
         scanDecoded = false;
         scanLoopRunning = true;
         setScanStatus(useNativeDetector ? 'Scanning… point the camera at a barcode' : 'Scanning… (on-device decoder) point the camera at a barcode');
@@ -4768,32 +6159,12 @@
           scanRafId = requestAnimationFrame(tick);
         } else {
           // ZXing fallback (iOS Safari/Chrome have no BarcodeDetector).
-          // NOTE: do NOT use decodeFromVideoElementContinuously here. It waits
-          // for a 'playing' event that never fires again because the page
-          // already played the video above, so its loop silently never starts
-          // (verified in headless: video playing, status set, zero decodes).
-          // Instead drive decode attempts ourselves, ~150 ms apart with a
-          // busy flag so attempts never overlap. The crop attempt matches
-          // the on-screen frame.
-          //
-          // NO TRY_HARDER, anywhere: measured headless, a failed attempt on
-          // a blank frame costs ~652 ms with TRY_HARDER vs ~61 ms without
-          // (it scans every row + retries rotated). With TRY_HARDER the loop
-          // starved to <1 attempt/s, delayed the 5 s hint to ~8 s, and a
-          // 4-angle deskew phase blocked the thread for ~6 s. Tilt is
-          // handled by the deskew angles instead (see tryDecodeScanFrame):
-          // verified statically, a 30-degree tilt decodes at deskew 20-40
-          // degrees with plain hints, so a 15-degree angle grid covers
-          // tilts to ~55 degrees plus vertical (90).
           const hints = new Map();
           hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
             ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
             ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.EAN_13,
             ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39
           ]);
-          // Low-level reader for the cropped-frame attempts. (ZXing's
-          // decode() already tries Hybrid then GlobalHistogram binarizers —
-          // tryDecodeCanvas mirrors that sequence for the crop.)
           zxingMultiReader = new ZXing.MultiFormatReader();
           zxingMultiReader.setHints(hints);
           zxingHints = hints;
@@ -4830,62 +6201,268 @@
           if (live && flowing) return; // healthy
           stopCameraScan();
           if (retryCount < 1) { startCameraScan(retryCount + 1); return; }
-          setScanStatus("Camera didn't start — tap Camera Scan again.");
+          setScanStatus("Camera didn't start — tap the scanner icon again.");
         }, 1000);
       } catch (err) {
-        // A failed start must not leave a leaked stream behind: the next tap
-        // would otherwise act as Stop instead of starting the camera.
         if (cameraStream) {
           try { cameraStream.getTracks().forEach(t => t.stop()); } catch (_) {}
           cameraStream = null;
         }
         scanLoopRunning = false;
         if (scanHealthTimer) { clearTimeout(scanHealthTimer); scanHealthTimer = null; }
-        camBtn.textContent = 'Camera Scan';
-        camBtn.classList.remove('active');
+        setCameraButtonState(false);
         setScanStatus(`Camera unavailable (${err.message}).`);
       }
     }
 
     // =========================================================
-    // 5. NAVIGATION
+    // 5. NAVIGATION, TOP CHROME, DRAWER & FILTERS (UI v2)
     // =========================================================
+    function showPbToast(msg) {
+      const el = document.getElementById('pb-toast');
+      if (!el || !msg) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      if (pbToastTimer) clearTimeout(pbToastTimer);
+      pbToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function fullProductName(brandName, seriesName, flavour) {
+      const b = String(brandName || '').trim();
+      const s = String(seriesName || '').trim();
+      const f = String(flavour || '').trim();
+      const prefixParts = [];
+      if (b && b.toLowerCase() !== 'scanned products') prefixParts.push(b);
+      if (s && s.toLowerCase() !== 'unassigned') prefixParts.push(s);
+      const prefix = prefixParts.join(' ');
+      if (!prefix) return f || 'Unnamed product';
+      if (f && f.toLowerCase().startsWith(prefix.toLowerCase())) return f;
+      return f ? `${prefix} - ${f}` : prefix;
+    }
+
+    function isItemCounted(itemId) {
+      if (countedDoneByItem[itemId]) return true;
+      const c = state.counts[itemId];
+      return !!(c && (c.hand > 0 || c.order > 0));
+    }
+
+    function computeCountTotals() {
+      let totalItems = 0;
+      let countedItems = 0;
+      let totalInHand = 0;
+      let flavoursToOrder = 0;
+      let totalOrderBoxes = 0;
+      let estCost = 0;
+      CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => {
+        totalItems++;
+        const c = state.counts[it.id] || { hand: 0, order: 0, checked: false };
+        if (isItemCounted(it.id)) countedItems++;
+        totalInHand += c.hand || 0;
+        if (c.order > 0) {
+          flavoursToOrder++;
+          totalOrderBoxes += c.order;
+          estCost += c.order * getBestPrice(it.prices);
+        }
+      })));
+      // Include wholesale matrix quantities if higher than count order boxes
+      let wsBoxes = 0;
+      Object.values(state.wsOrders || {}).forEach(q => { if (typeof q === 'number' && q > 0) wsBoxes += q; });
+      return { totalItems, countedItems, totalInHand, flavoursToOrder, totalOrderBoxes, wsBoxes, estCost };
+    }
+
+    function updateTopChrome() {
+      const storeName = activeStore ? activeStore.name : 'Store';
+      const hdrStore = document.getElementById('hdr-store-name');
+      if (hdrStore) hdrStore.textContent = storeName;
+      const drawerStore = document.getElementById('drawer-store-label');
+      if (drawerStore) drawerStore.textContent = storeName;
+
+      const dot = document.getElementById('hdr-clover-dot');
+      if (dot) {
+        const noClover = posLastCheck && !posLastCheck.ok && (posLastCheck.error === 'no_clover_store' || posLastCheck.error === 'clover_auth');
+        dot.classList.toggle('off', !!noClover);
+      }
+
+      const totals = computeCountTotals();
+      const badgeVal = totals.wsBoxes > 0 ? totals.wsBoxes : totals.totalOrderBoxes;
+      ['hdr-order-badge', 'ws-order-badge', 'drawer-order-pill'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(badgeVal);
+      });
+      const cntPill = document.getElementById('drawer-counted-pill');
+      if (cntPill) cntPill.textContent = `${totals.countedItems}/${totals.totalItems}`;
+
+      const isHome = state.activeTab === 'count' && state.countHome !== false && !countSearchQuery.trim();
+      const isCount = state.activeTab === 'count' && !isHome;
+      const map = {
+        'drawer-nav-home': isHome,
+        'drawer-nav-count': isCount,
+        'drawer-nav-wholesale': state.activeTab === 'wholesale',
+        'drawer-nav-settings': state.activeTab === 'settings'
+      };
+      Object.keys(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', !!map[id]);
+      });
+    }
+
+    function openPbMenu() {
+      updateTopChrome();
+      const el = document.getElementById('pb-menu-backdrop');
+      if (el) el.classList.add('open');
+    }
+    function closePbMenu(e) {
+      if (!e || e.target.id === 'pb-menu-backdrop') {
+        const el = document.getElementById('pb-menu-backdrop');
+        if (el) el.classList.remove('open');
+      }
+    }
+    function pbNav(dest) {
+      closePbMenu();
+      if (dest === 'home') { goHomeDashboard(); return; }
+      if (dest === 'count') { openCountBrowse(); return; }
+      if (dest === 'wholesale') { switchTab('wholesale'); return; }
+      if (dest === 'po') { openDispatchModal(); return; }
+      if (dest === 'settings') { switchTab('settings'); return; }
+    }
+
+    function goHomeDashboard() {
+      commitActiveTile(false);
+      state.countHome = true;
+      countSearchQuery = '';
+      const inputEl = document.getElementById('barcode-input');
+      if (inputEl) inputEl.value = '';
+      const sb = document.getElementById('pb-search-bar');
+      if (sb) sb.classList.remove('has-text');
+      saveState();
+      switchTab('count');
+    }
+
+    function openCountBrowse(resetToRoot) {
+      commitActiveTile(false);
+      state.countHome = false;
+      if (resetToRoot) {
+        state.countPath = { category: null, brandId: null, seriesId: null };
+      }
+      state.page = 1;
+      saveState();
+      switchTab('count');
+    }
+
     function switchTab(tab) {
       if (!appReady) return; // nothing renders before sign-in + data load
+      commitActiveTile(false);
       if (tab !== 'count') stopCameraScan();
       state.activeTab = tab;
       document.getElementById('view-count').classList.toggle('active', tab === 'count');
       document.getElementById('view-wholesale').classList.toggle('active', tab === 'wholesale');
       document.getElementById('view-settings').classList.toggle('active', tab === 'settings');
-      document.getElementById('nav-count').classList.toggle('active', tab === 'count');
-      document.getElementById('nav-wholesale').classList.toggle('active', tab === 'wholesale');
-      document.getElementById('nav-settings').classList.toggle('active', tab === 'settings');
+      const nc = document.getElementById('nav-count'); if (nc) nc.classList.toggle('active', tab === 'count');
+      const nw = document.getElementById('nav-wholesale'); if (nw) nw.classList.toggle('active', tab === 'wholesale');
+      const ns = document.getElementById('nav-settings'); if (ns) ns.classList.toggle('active', tab === 'settings');
       saveState();
       if (tab === 'count') renderCountScreen();
       if (tab === 'wholesale') renderWholesaleTable();
       if (tab === 'settings') renderSettings();
+      updateTopChrome();
     }
 
-    // =========================================================
-    // 6. COUNT (HOME) SCREEN RENDERING
-    // =========================================================
-    function selectCountBrand(brandId) {
-      // The brand pills stay at the top at every level (owner, Dec 7)
-      // and now act as a quick jump: straight to that brand's lines.
-      drillIntoBrand(brandId);
+    // --- Filters & Sheet View bottom sheet ---
+    function syncFilterSheetUi() {
+      const sheetSize = Number(state.sheetSize) || 25;
+      const tileCols = state.tileCols === 1 ? 1 : 2;
+      const sortBy = state.sortBy || 'default';
+      document.querySelectorAll('#filter-sheet-sizes .pb-seg-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.getAttribute('data-size')) === sheetSize);
+      });
+      document.querySelectorAll('#filter-cols-grid .pb-seg-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.getAttribute('data-cols')) === tileCols);
+      });
+      document.querySelectorAll('#filter-sort-grid .pb-seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-sort') === sortBy);
+      });
+      const lowChk = document.getElementById('chk-low-stock');
+      if (lowChk) lowChk.checked = !!state.lowStockOnly;
+      const ordChk = document.getElementById('chk-order-only');
+      if (ordChk) ordChk.checked = !!state.orderOnly;
     }
 
+    function openFilterSheet() {
+      syncFilterSheetUi();
+      const el = document.getElementById('pb-filter-backdrop');
+      if (el) el.classList.add('open');
+    }
+    function closeFilterSheet(e) {
+      if (!e || e.target.id === 'pb-filter-backdrop') {
+        const el = document.getElementById('pb-filter-backdrop');
+        if (el) el.classList.remove('open');
+      }
+    }
+    function setSheetSize(size) {
+      state.sheetSize = size;
+      state.page = 1;
+      saveState();
+      syncFilterSheetUi();
+      renderCountScreen();
+    }
+    function setTileCols(cols) {
+      state.tileCols = cols === 1 ? 1 : 2;
+      saveState();
+      syncFilterSheetUi();
+      renderCountScreen();
+    }
     function toggleLowStock() {
       state.lowStockOnly = !state.lowStockOnly;
+      state.page = 1;
+      saveState();
+      syncFilterSheetUi();
+      renderCountScreen();
+    }
+    function toggleOrderOnly() {
+      state.orderOnly = !state.orderOnly;
+      state.page = 1;
+      saveState();
+      syncFilterSheetUi();
+      renderCountScreen();
+    }
+    function setSortBy(sortKey) {
+      state.sortBy = sortKey || 'default';
+      state.page = 1;
+      saveState();
+      syncFilterSheetUi();
+      renderCountScreen();
+    }
+    function resetCountFilters() {
+      state.lowStockOnly = false;
+      state.orderOnly = false;
+      state.sortBy = 'default';
+      state.sheetSize = 25;
+      state.tileCols = 2;
+      state.page = 1;
+      saveState();
+      syncFilterSheetUi();
+      renderCountScreen();
+    }
+    function setCountPage(p) {
+      commitActiveTile(false);
+      state.page = Math.max(1, p);
       saveState();
       renderCountScreen();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================
+    // 6. COUNT (HOME + BROWSE + FIXED-HEIGHT MEDUSA TILES)
+    // =========================================================
+    function selectCountBrand(brandId) {
+      state.countHome = false;
+      drillIntoBrand(brandId);
     }
 
     function expandCountCard(itemId) {
       drillPathToItem(itemId);
-      state.expandedItemId = state.expandedItemId === itemId ? null : itemId;
-      saveState();
-      renderCountScreen();
+      state.countHome = false;
+      openTileBox(itemId, 'hand');
     }
 
     function setItemField(itemId, field, value) {
@@ -4905,11 +6482,182 @@
     }
 
     function toggleItemChecked(itemId) {
-      const entry = state.counts[itemId] || { hand: 0, order: 0, checked: false };
-      entry.checked = !entry.checked;
-      state.counts[itemId] = entry;
+      finishTileCount(itemId);
+    }
+
+    // --- Auto-save & auto-hide when moving from one product tile to another ---
+    function commitActiveTile(explicitDone) {
+      if (!activeTileId) return;
+      const id = activeTileId;
+      const c = state.counts[id] || { hand: 0, order: 0, checked: false };
+      if (explicitDone || activeTileTouched) {
+        c.checked = true;
+        state.counts[id] = c;
+        countedDoneByItem[id] = true;
+        saveStoreCountedDone();
+        persistCount(id);
+        showPbToast('Saved · moved to Counted');
+      }
+      activeTileId = null;
+      activeTileField = null;
+      activeTileTouched = false;
+    }
+
+    // Tap one of the TWO FIXED BOXES ('hand' or 'order') inside a tile:
+    // - Moving from a DIFFERENT tile auto-saves & hides the previous tile.
+    // - Moving from In Hand -> Order on the SAME tile immediately closes
+    //   In Hand's +/trash buttons in-place and opens Order in-place.
+    // - ZERO layout shift!
+    function openTileBox(itemId, field) {
+      if (activeTileId && activeTileId !== itemId) {
+        commitActiveTile(false);
+      }
+      const c = state.counts[itemId] || { hand: 0, order: 0, checked: false };
+      const wasZero = (c[field] || 0) === 0;
+      if (wasZero) {
+        c[field] = 1;
+        c.checked = true;
+        state.counts[itemId] = c;
+        activeTileTouched = true;
+        persistCount(itemId);
+      }
+      delete countedDoneByItem[itemId];
+      saveStoreCountedDone();
+      activeTileId = itemId;
+      activeTileField = field;
+      renderCountScreen();
+    }
+
+    function stepTileBox(itemId, field, delta) {
+      if (activeTileId && activeTileId !== itemId) {
+        commitActiveTile(false);
+      }
+      const c = state.counts[itemId] || { hand: 0, order: 0, checked: false };
+      const nextVal = Math.max(0, (c[field] || 0) + delta);
+      c[field] = nextVal;
+      c.checked = nextVal > 0 || (c.hand > 0 || c.order > 0);
+      state.counts[itemId] = c;
+      delete countedDoneByItem[itemId];
+      saveStoreCountedDone();
+      activeTileId = itemId;
+      activeTileTouched = true;
+      activeTileField = nextVal === 0 ? null : field;
+      persistCount(itemId);
+      renderCountScreen();
+    }
+
+    function finishTileCount(itemId) {
+      activeTileId = itemId;
+      commitActiveTile(true);
+      if (state.scannedItemId === itemId) {
+        state.scannedItemId = null;
+        saveState();
+        resetScanField();
+        countSearchQuery = '';
+        const sb = document.getElementById('pb-search-bar');
+        if (sb) sb.classList.remove('has-text');
+      }
+      renderCountScreen();
+    }
+
+    function reopenCountedTile(itemId, field) {
+      if (activeTileId && activeTileId !== itemId) {
+        commitActiveTile(false);
+      }
+      delete countedDoneByItem[itemId];
+      saveStoreCountedDone();
+      const c = state.counts[itemId] || { hand: 0, order: 0, checked: false };
+      const targetField = field || 'hand';
+      if ((c[targetField] || 0) === 0) {
+        c[targetField] = 1;
+        c.checked = true;
+        state.counts[itemId] = c;
+        activeTileTouched = true;
+        persistCount(itemId);
+      } else {
+        activeTileTouched = false;
+      }
+      activeTileId = itemId;
+      activeTileField = targetField;
+      showPbToast('Re-opened to edit');
+      renderCountScreen();
+    }
+
+    function toggleCountedTray(trayKey) {
+      if (!state.countedTrayOpen) state.countedTrayOpen = {};
+      state.countedTrayOpen[trayKey] = !state.countedTrayOpen[trayKey];
       saveState();
       renderCountScreen();
+    }
+
+    // One strictly fixed 38px-tall morphing box (exact Medusa / IMG_7057 behavior)
+    function fixedQtyBoxHtml(itemId, field, label, val, isOpen, inTray) {
+      const idArg = jsStr(itemId);
+      const isOrder = field === 'order';
+      if (isOpen) {
+        return `
+          <div class="pb-qty-box pb-qty-open ${isOrder ? 'order' : ''}">
+            <button type="button" class="pb-qty-step" onclick="stepTileBox('${idArg}','${field}',-1)" aria-label="Decrease ${label}">${val <= 1 ? '🗑' : '−'}</button>
+            <span class="pb-qty-val">${val}</span>
+            <button type="button" class="pb-qty-step plus" onclick="stepTileBox('${idArg}','${field}',1)" aria-label="Increase ${label}">+</button>
+          </div>`;
+      }
+      const clickAction = inTray
+        ? `reopenCountedTile('${idArg}','${field}')`
+        : `openTileBox('${idArg}','${field}')`;
+      if (val > 0) {
+        return `
+          <button type="button" class="pb-qty-box pb-qty-saved ${isOrder ? 'order' : 'hand'}" onclick="${clickAction}">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>
+            <span>✓ ${val}</span>
+          </button>`;
+      }
+      return `
+        <button type="button" class="pb-qty-box pb-qty-idle" onclick="${clickAction}">
+          <span>${label}</span>
+          <span class="pb-qty-idle-plus">+</span>
+        </button>`;
+    }
+
+    // Fixed-height Medusa-style product tile (matches IMG_7057.jpeg sketch)
+    function renderFixedProductTile(brand, series, item, opts) {
+      const inTray = !!(opts && opts.inTray);
+      const c = state.counts[item.id] || { hand: 0, order: 0, checked: false };
+      const handQty = c.hand || 0;
+      const orderQty = c.order || 0;
+      const isActive = activeTileId === item.id;
+      const handOpen = isActive && activeTileField === 'hand';
+      const orderOpen = isActive && activeTileField === 'order';
+      const fName = fullProductName(brand.brandName, series.seriesName, item.name);
+      const code = scannedCodeByItem[item.id] || codeForItem(item);
+      const posHit = code ? posCacheByCode[code] : null;
+      const posBadge = (posHit && typeof posHit.posQty === 'number')
+        ? `<span class="pb-pos-chip">POS ${posHit.posQty} · Var ${posHit.posQty - handQty}</span>`
+        : '';
+      const idArg = jsStr(item.id);
+
+      return `
+        <div class="pb-tile ${isActive ? 'is-active' : ''} ${inTray ? 'in-tray' : ''}">
+          <button type="button" class="pb-tile-thumb-btn" onclick="openEditSheet('${idArg}')" aria-label="Edit ${escHtml(fName)}">
+            ${thumbHtml(item)}
+          </button>
+          <div class="pb-tile-body">
+            <div class="pb-tile-top">
+              <div role="button" tabindex="0" class="pb-tile-info-btn" onclick="openEditSheet('${idArg}')">
+                <div class="pb-tile-fullname">${escHtml(fName)}</div>
+                <div class="pb-tile-sub">
+                  ${priceMetaHtml(item)}
+                  ${posBadge}
+                </div>
+              </div>
+              ${isActive ? `<button type="button" class="pb-tile-done-btn" onclick="finishTileCount('${idArg}')" title="Save &amp; move to Counted" aria-label="Save and move to Counted">✓</button>` : ''}
+            </div>
+            <div class="pb-qty-grid">
+              ${fixedQtyBoxHtml(item.id, 'hand', 'In Hand', handQty, handOpen, inTray)}
+              ${fixedQtyBoxHtml(item.id, 'order', 'Order', orderQty, orderOpen, inTray)}
+            </div>
+          </div>
+        </div>`;
     }
 
     function getBestPrice(prices) {
@@ -4936,17 +6684,13 @@
 
     // Count-row price slot: the price with its unit (fix #6), or —
     // when the product has no price anywhere — a tappable "No price
-    // yet" that jumps to the product's Wholesale row (fix #8). Prices
-    // come from the supplier snapshot and are never typed into the
-    // matrix; the jump just shows the product's supplier state.
+    // yet" that jumps to the product's Wholesale row (fix #8).
     function priceMetaHtml(item) {
       if (hasAnyPrice(item)) return `<span>${displayPrice(item)}</span>`;
       return `<button type="button" class="no-price-link" onclick="event.stopPropagation(); jumpToWholesale('${item.id}')">No price yet ›</button>`;
     }
 
-    // Fix #8: land on this product in the Wholesale matrix — the
-    // view's own search filters to it, its series is expanded if it
-    // was collapsed, and its row is highlighted and scrolled to.
+    // Fix #8: land on this product in the Wholesale matrix
     function jumpToWholesale(itemId) {
       const found = findCatalogItemById(itemId);
       if (!found) return;
@@ -4984,16 +6728,8 @@
     }
 
     // =========================================================
-    // COUNT DRILL-DOWN (parked item #1)
+    // COUNT DRILL-DOWN (category -> brand -> series -> fixed product tiles)
     // =========================================================
-    // The path is the single source of truth for which level the
-    // Count list shows: category -> brand -> series -> flavour rows.
-    // It persists with the rest of the UI state (saveState), and
-    // renderCountScreen validates it against the live catalog on
-    // every render, so a stale segment falls back a level instead
-    // of rendering a dead end. Navigation never scrolls the page:
-    // the header above is untouched, only the list and the
-    // breadcrumb swap — no screen jump.
     function categoryOfItem(item) {
       return item.category || 'Disposable Vapes';
     }
@@ -5003,15 +6739,14 @@
       return state.countPath;
     }
 
-    // Categories present in the data, in catalog order, with the
-    // first product photo in each as the tile cover.
     function catalogCategories() {
       const out = [];
       const seen = {};
       CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => {
         const name = categoryOfItem(it);
-        if (!seen[name]) { seen[name] = { name, itemCount: 0, coverImg: '' }; out.push(seen[name]); }
+        if (!seen[name]) { seen[name] = { name, itemCount: 0, countedCount: 0, coverImg: '' }; out.push(seen[name]); }
         seen[name].itemCount++;
+        if (isItemCounted(it.id)) seen[name].countedCount++;
         if (!seen[name].coverImg && it.img) seen[name].coverImg = it.img;
       })));
       return out;
@@ -5020,11 +6755,15 @@
     function brandsInCategory(catName) {
       const out = [];
       CATALOG.forEach(b => {
-        let n = 0, img = '';
+        let n = 0, cnt = 0, img = '';
         b.series.forEach(s => s.items.forEach(it => {
-          if (categoryOfItem(it) === catName) { n++; if (!img && it.img) img = it.img; }
+          if (categoryOfItem(it) === catName) {
+            n++;
+            if (isItemCounted(it.id)) cnt++;
+            if (!img && it.img) img = it.img;
+          }
         }));
-        if (n) out.push({ brand: b, itemCount: n, coverImg: img });
+        if (n) out.push({ brand: b, itemCount: n, countedCount: cnt, coverImg: img });
       });
       return out;
     }
@@ -5032,24 +6771,31 @@
     function seriesInBrandCategory(brand, catName) {
       const out = [];
       brand.series.forEach(s => {
-        let n = 0, img = '';
+        let n = 0, cnt = 0, img = '';
         s.items.forEach(it => {
-          if (categoryOfItem(it) === catName) { n++; if (!img && it.img) img = it.img; }
+          if (categoryOfItem(it) === catName) {
+            n++;
+            if (isItemCounted(it.id)) cnt++;
+            if (!img && it.img) img = it.img;
+          }
         });
-        if (n) out.push({ series: s, itemCount: n, coverImg: img });
+        if (n) out.push({ series: s, itemCount: n, countedCount: cnt, coverImg: img });
       });
       return out;
     }
 
-    function countTileHtml(name, count, img, onclick) {
+    function countTileHtml(name, count, countedCount, img, onclick) {
       const cover = img
         ? `<span class="no-photo">No photo</span><img src="${img}" alt="" loading="lazy" onerror="this.remove()">`
         : `<span class="no-photo">No photo</span>`;
+      const sub = countedCount > 0 ? `${count} items · ${countedCount} counted` : `${count} items`;
       return `
         <button type="button" class="count-tile" onclick="${onclick}">
           <span class="count-tile-cover">${cover}</span>
-          <span class="count-tile-name">${escHtml(name)}</span>
-          <span class="count-tile-count">${count} items</span>
+          <span class="count-tile-meta">
+            <span class="count-tile-name">${escHtml(name)}</span>
+            <span class="count-tile-count">${sub}</span>
+          </span>
         </button>`;
     }
 
@@ -5058,12 +6804,17 @@
     }
 
     function drillIntoCategory(name) {
+      commitActiveTile(false);
+      state.countHome = false;
       state.countPath = { category: name, brandId: null, seriesId: null };
+      state.page = 1;
       saveState();
       renderCountScreen();
     }
 
     function drillIntoBrand(brandId) {
+      commitActiveTile(false);
+      state.countHome = false;
       const path = currentCountPath();
       const b = CATALOG.find(x => x.brandId === brandId);
       if (!b) return;
@@ -5074,39 +6825,51 @@
       }
       state.countPath = { category: cat, brandId, seriesId: null };
       state.selectedBrandId = brandId;
+      state.page = 1;
       saveState();
       renderCountScreen();
     }
 
     function drillIntoSeries(seriesId) {
+      commitActiveTile(false);
+      state.countHome = false;
       const path = currentCountPath();
       path.seriesId = seriesId;
+      state.page = 1;
       saveState();
       renderCountScreen();
     }
 
     function drillBack() {
+      commitActiveTile(false);
       const path = currentCountPath();
       if (path.seriesId) path.seriesId = null;
       else if (path.brandId) path.brandId = null;
       else if (path.category) path.category = null;
+      else state.countHome = true;
+      state.page = 1;
       saveState();
       renderCountScreen();
     }
 
-    // Breadcrumb tap: 0 = Count root, 1 = category, 2 = brand.
+    function countNavBack() {
+      drillBack();
+    }
+
+    // Breadcrumb tap: -1 = Home, 0 = Count root, 1 = category, 2 = brand.
     function drillToLevel(level) {
+      commitActiveTile(false);
+      if (level < 0) { goHomeDashboard(); return; }
+      state.countHome = false;
       const path = currentCountPath();
-      if (level <= 0) { path.category = null; path.brandId = null; path.seriesId = null; }
+      if (level === 0) { path.category = null; path.brandId = null; path.seriesId = null; }
       else if (level === 1) { path.brandId = null; path.seriesId = null; }
       else if (level === 2) { path.seriesId = null; }
+      state.page = 1;
       saveState();
       renderCountScreen();
     }
 
-    // Point the path at one item's own series — used by every
-    // landing that focuses a product (scan match, post-save landing,
-    // card expand), so the row being focused is the one on screen.
     function drillPathToItem(itemId) {
       const f = findCatalogItemById(itemId);
       if (!f) return;
@@ -5114,13 +6877,37 @@
       state.selectedBrandId = f.brand.brandId;
     }
 
+    function sortProductEntries(entries) {
+      const sortBy = state.sortBy || 'default';
+      if (sortBy === 'az') {
+        return [...entries].sort((a, b) => a.item.name.localeCompare(b.item.name));
+      }
+      if (sortBy === 'price') {
+        return [...entries].sort((a, b) => {
+          const pa = getBestPrice(a.item.prices || {}) || a.item.userPrice || 999999;
+          const pb = getBestPrice(b.item.prices || {}) || b.item.userPrice || 999999;
+          return pa - pb;
+        });
+      }
+      return entries;
+    }
+
+    function renderPagerHtml(page, totalPages) {
+      if (totalPages <= 1) return '';
+      return `
+        <div class="pb-pager no-select">
+          <button type="button" class="pb-pager-btn" ${page <= 1 ? 'disabled' : ''} onclick="setCountPage(${page - 1})">← Prev</button>
+          <span class="pb-pager-label">Sheet ${page} of ${totalPages}</span>
+          <button type="button" class="pb-pager-btn" ${page >= totalPages ? 'disabled' : ''} onclick="setCountPage(${page + 1})">Next →</button>
+        </div>`;
+    }
+
     function renderCountScreen() {
       renderScanResultCard();
       renderPendingReview();
       renderActivityLog();
 
-      // Validate the drill path against the live catalog before
-      // anything renders from it (pills highlight follows the path).
+      // Validate the drill path against the live catalog before rendering
       const path = currentCountPath();
       const cats = catalogCategories();
       if (path.category && !cats.some(c => c.name === path.category)) {
@@ -5139,131 +6926,243 @@
       }
       if (pathBrand) state.selectedBrandId = pathBrand.brandId;
 
-      const pillsEl = document.getElementById('count-brand-pills');
-      pillsEl.innerHTML = CATALOG.map(b => `
-        <button class="brand-pill ${b.brandId === state.selectedBrandId ? 'active' : ''}" onclick="selectCountBrand('${b.brandId}')">
-          ${b.brandName}
-        </button>
-      `).join('');
-
-      document.getElementById('low-stock-switch').classList.toggle('on', state.lowStockOnly);
-
-      // Breadcrumb: tappable segments back up the path, plus the
-      // current level's product count. The back button mirrors the
-      // last segment. Neither moves the page — the header is steady.
-      const totalItems = cats.reduce((n, c) => n + c.itemCount, 0);
-      const crumbs = [`<button type="button" class="crumb-btn" onclick="drillToLevel(0)">Count</button>`];
-      let crumbCount = totalItems;
-      if (path.category) {
-        crumbs.push(`<button type="button" class="crumb-btn" onclick="drillToLevel(1)">${escHtml(path.category)}</button>`);
-        crumbCount = (cats.find(c => c.name === path.category) || { itemCount: 0 }).itemCount;
-      }
-      if (pathBrand) {
-        crumbs.push(`<button type="button" class="crumb-btn" onclick="drillToLevel(2)">${escHtml(pathBrand.brandName)}</button>`);
-        crumbCount = pathBrandCount;
-      }
-      if (pathSeries) {
-        crumbs.push(`<span class="crumb-current">${escHtml(pathSeries.seriesName)}</span>`);
-        crumbCount = pathSeries.items.filter(it => categoryOfItem(it) === path.category).length;
-      }
-      document.getElementById('count-breadcrumb').innerHTML =
-        crumbs.join(' › ') + ` <span class="crumb-count">· ${crumbCount} items</span>`;
-      const backBtn = document.getElementById('count-back-btn');
-      if (backBtn) backBtn.style.display = (path.category || pathBrand || pathSeries) ? '' : 'none';
-
+      const totals = computeCountTotals();
       const container = document.getElementById('count-list-container');
-      if (!path.category) {
-        container.innerHTML = `<div class="count-tile-grid">${cats.map(c =>
-          countTileHtml(c.name, c.itemCount, c.coverImg, `drillIntoCategory('${jsStr(c.name)}')`)).join('')}</div>`;
-      } else if (!pathBrand) {
-        container.innerHTML = `<div class="count-tile-grid">${brandsInCategory(path.category).map(x =>
-          countTileHtml(x.brand.brandName, x.itemCount, x.coverImg, `drillIntoBrand('${x.brand.brandId}')`)).join('')}</div>`;
-      } else if (!pathSeries) {
-        container.innerHTML = `<div class="count-tile-grid">${seriesInBrandCategory(pathBrand, path.category).map(x =>
-          countTileHtml(x.series.seriesName, x.itemCount, x.coverImg, `drillIntoSeries('${x.series.seriesId}')`)).join('')}</div>`;
-      } else {
-      container.innerHTML = [pathSeries].map(s => {
-        const filteredItems = s.items.filter(it => {
-          if (categoryOfItem(it) !== path.category) return false;
-          const c = state.counts[it.id] || { hand: 0, order: 0 };
-          return !state.lowStockOnly || c.hand <= 1;
-        });
-        if (!filteredItems.length) return '';
+      const navEl = document.getElementById('pb-count-nav');
+      const searchTrim = (countSearchQuery || '').trim();
+      const learnOpen = document.getElementById('learn-picker') && document.getElementById('learn-picker').style.display !== 'none';
 
-        const cardsHtml = filteredItems.map(it => {
-          const c = state.counts[it.id] || { hand: 0, order: 0, checked: false };
-          const isExpanded = state.expandedItemId === it.id;
+      // MODE 1: Live search results right below the search bar
+      if (searchTrim && !learnOpen && !state.scannedItemId) {
+        if (navEl) navEl.style.display = 'none';
+        let hits = searchCatalogItems(searchTrim, 500);
+        if (state.lowStockOnly) hits = hits.filter(x => ((state.counts[x.item.id] || {}).hand || 0) <= 1);
+        if (state.orderOnly) hits = hits.filter(x => ((state.counts[x.item.id] || {}).order || 0) > 0);
+        hits = sortProductEntries(hits);
 
-          return `
-            <div class="flavor-card ${isExpanded ? 'selected' : ''}">
-              <div class="flavor-card-top" onclick="expandCountCard('${it.id}')">
-                ${thumbHtml(it)}
-                <div class="flavor-info">
-                  <div class="flavor-name">${it.name}</div>
-                  <div class="flavor-meta">
-                    ${priceMetaHtml(it)}${it.barcode ? `<span>Code ${escHtml(it.barcode)}</span>` : ''}
-                    ${(c.hand > 0 || c.order > 0) ? `<span class="badge-counted">Hand ${c.hand} · Order ${c.order}</span>` : ''}
+        const sheetSize = Number(state.sheetSize) || 25;
+        const totalPages = Math.max(1, Math.ceil(hits.length / sheetSize));
+        const page = Math.min(Math.max(1, state.page || 1), totalPages);
+        state.page = page;
+        const pageHits = hits.slice((page - 1) * sheetSize, page * sheetSize);
+
+        if (!hits.length) {
+          container.innerHTML = `
+            <div class="pb-sheet-wrap">
+              <div class="pb-sheet-card">
+                <div class="pb-sheet-head"><span>Search results</span><span>0 found</span></div>
+                <div class="pb-empty-box">
+                  No products match “${escHtml(searchTrim)}”.
+                  <div style="margin-top:10px;">
+                    <button type="button" class="btn-cta-blue" onclick="openManualNewProduct()">+ Add as New Product</button>
                   </div>
-                </div>
-                <div class="card-actions-right" onclick="event.stopPropagation()">
-                  ${!isExpanded ? `<button class="btn-add-pill" onclick="updateItemCount('${it.id}', 'order', 1)">ADD +</button>` : ''}
-                  <button class="btn-mini-outline" onclick="openEditSheet('${it.id}')">Edit</button>
-                  <button class="btn-check-square ${c.checked ? 'done' : ''}" onclick="toggleItemChecked('${it.id}')">✓</button>
                 </div>
               </div>
-              ${isExpanded ? `
-                <div class="dual-stepper-grid">
-                  <div class="stepper-box-wrap">
-                    <span class="stepper-label">HAND · units</span>
-                    <div class="pill-stepper">
-                      <button onclick="updateItemCount('${it.id}', 'hand', -1)">−</button>
-                      <span>${c.hand}</span>
-                      <button onclick="updateItemCount('${it.id}', 'hand', 1)">+</button>
-                    </div>
-                  </div>
-                  <div class="stepper-box-wrap">
-                    <span class="stepper-label">ORDER · boxes</span>
-                    <div class="pill-stepper">
-                      <button onclick="updateItemCount('${it.id}', 'order', -1)">−</button>
-                      <span>${c.order}</span>
-                      <button onclick="updateItemCount('${it.id}', 'order', 1)">+</button>
-                    </div>
-                  </div>
-                  <button class="btn-check-square done" style="height: 38px; width: 38px;" onclick="expandCountCard('${it.id}')">✓</button>
+            </div>`;
+        } else {
+          container.innerHTML = `
+            <div class="pb-sheet-wrap">
+              <div class="pb-sheet-card">
+                <div class="pb-sheet-head">
+                  <span>Matches for “${escHtml(searchTrim)}”</span>
+                  <span>${hits.length} product${hits.length === 1 ? '' : 's'}</span>
                 </div>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
+                <div class="pb-tile-list">
+                  ${pageHits.map(x => renderFixedProductTile(x.brand, x.series, x.item, { inTray: false })).join('')}
+                </div>
+              </div>
+              ${renderPagerHtml(page, totalPages)}
+            </div>`;
+        }
+      }
+      // MODE 2: Clean Home Dashboard (first open)
+      else if (state.countHome !== false) {
+        if (navEl) navEl.style.display = 'none';
+        const pct = totals.totalItems ? Math.round((totals.countedItems / totals.totalItems) * 100) : 0;
+        let continueHtml = '';
+        if (path.category) {
+          const crumbBits = [path.category];
+          if (pathBrand) crumbBits.push(pathBrand.brandName);
+          if (pathSeries) crumbBits.push(pathSeries.seriesName);
+          continueHtml = `
+            <button type="button" class="pb-continue-card" onclick="openCountBrowse(false)">
+              <div style="min-width:0;">
+                <div class="pb-continue-kicker">Continue counting</div>
+                <div class="pb-continue-title">${escHtml(crumbBits.join(' › '))}</div>
+              </div>
+              <span style="font-size:13px;font-weight:800;color:var(--blue-primary);flex-shrink:0;">Resume →</span>
+            </button>`;
+        }
+        const orderBadgeText = totals.flavoursToOrder > 0
+          ? `${totals.flavoursToOrder} flavour${totals.flavoursToOrder === 1 ? '' : 's'} · Est. $${totals.estCost.toFixed(2)}`
+          : 'Compare 4 suppliers';
 
-        return `
-          <div class="series-group">
-            <div class="series-heading">
-              <div>${s.seriesName}<span class="series-count-tag">${filteredItems.length} items</span></div>
+        container.innerHTML = `
+          <div class="pb-home-wrap">
+            <div class="pb-progress-card">
+              <div class="pb-progress-head">
+                <span class="pb-progress-title">Shelf count progress</span>
+                <span class="pb-progress-num">${totals.countedItems} / ${totals.totalItems} (${pct}%)</span>
+              </div>
+              <div class="pb-progress-track">
+                <div class="pb-progress-fill" style="width:${pct}%"></div>
+              </div>
+              <div class="pb-progress-sub">
+                <span>${totals.totalInHand} units in hand</span>
+                <span>${totals.totalOrderBoxes} boxes to order</span>
+              </div>
             </div>
-            ${cardsHtml}
-          </div>
-        `;
-      }).join('');
+
+            ${continueHtml}
+
+            <div class="pb-home-grid no-select">
+              <button type="button" class="pb-home-card primary" onclick="openCountBrowse(true)">
+                <span class="pb-home-card-icon">📦</span>
+                <span class="pb-home-card-title">Count Shelf</span>
+                <span class="pb-home-card-sub">${cats.length} categor${cats.length === 1 ? 'y' : 'ies'} · ${totals.totalItems} products</span>
+              </button>
+              <button type="button" class="pb-home-card" onclick="switchTab('wholesale')">
+                <span class="pb-home-card-icon">🛒</span>
+                <span class="pb-home-card-title">Wholesale</span>
+                <span class="pb-home-card-sub">${orderBadgeText}</span>
+              </button>
+              <button type="button" class="pb-home-card" onclick="openDispatchModal()">
+                <span class="pb-home-card-icon">📄</span>
+                <span class="pb-home-card-title">PO Summary</span>
+                <span class="pb-home-card-sub">Copy text or export CSV</span>
+              </button>
+              <button type="button" class="pb-home-card" onclick="switchTab('settings')">
+                <span class="pb-home-card-icon">⚙️</span>
+                <span class="pb-home-card-title">Settings</span>
+                <span class="pb-home-card-sub">Switch store &amp; Clover log</span>
+              </button>
+            </div>
+          </div>`;
+      }
+      // MODE 3: Count Browse (Category -> Brand -> Series -> Fixed Product Sheet)
+      else {
+        if (navEl) navEl.style.display = 'flex';
+
+        // Breadcrumbs: Home › Count › Category › Brand › Series · N items
+        const crumbs = [
+          `<button type="button" class="crumb-btn" onclick="drillToLevel(-1)">Home</button>`,
+          `<button type="button" class="crumb-btn" onclick="drillToLevel(0)">Count</button>`
+        ];
+        let crumbCount = totals.totalItems;
+        if (path.category) {
+          crumbs.push(pathBrand
+            ? `<button type="button" class="crumb-btn" onclick="drillToLevel(1)">${escHtml(path.category)}</button>`
+            : `<span class="crumb-current">${escHtml(path.category)}</span>`);
+          crumbCount = (cats.find(c => c.name === path.category) || { itemCount: 0 }).itemCount;
+        }
+        if (pathBrand) {
+          crumbs.push(pathSeries
+            ? `<button type="button" class="crumb-btn" onclick="drillToLevel(2)">${escHtml(pathBrand.brandName)}</button>`
+            : `<span class="crumb-current">${escHtml(pathBrand.brandName)}</span>`);
+          crumbCount = pathBrandCount;
+        }
+        if (pathSeries) {
+          crumbs.push(`<span class="crumb-current">${escHtml(pathSeries.seriesName)}</span>`);
+          crumbCount = pathSeries.items.filter(it => categoryOfItem(it) === path.category).length;
+        }
+        document.getElementById('count-breadcrumb').innerHTML =
+          crumbs.join(' › ') + ` <span class="crumb-count">· ${crumbCount} items</span>`;
+
+        // Sync Filter & Layout control buttons
+        const activeFilterCount = (state.lowStockOnly ? 1 : 0) + (state.orderOnly ? 1 : 0) + (state.sortBy && state.sortBy !== 'default' ? 1 : 0);
+        const filterBtn = document.getElementById('btn-open-filters');
+        if (filterBtn) filterBtn.classList.toggle('has-active', activeFilterCount > 0);
+        const filterBadge = document.getElementById('filter-active-badge');
+        if (filterBadge) {
+          filterBadge.textContent = String(activeFilterCount);
+          filterBadge.style.display = activeFilterCount > 0 ? 'inline-flex' : 'none';
+        }
+        const sheetSize = Number(state.sheetSize) || 25;
+        const sheetBtn = document.getElementById('btn-sheet-size');
+        if (sheetBtn) sheetBtn.textContent = `Sheet: ${sheetSize >= 9999 ? 'All' : sheetSize} ▾`;
+
+        const isTileLevel = !pathSeries;
+        const colsToggle = document.getElementById('pb-cols-toggle');
+        if (colsToggle) colsToggle.style.display = isTileLevel ? 'inline-flex' : 'none';
+        const tileCols = state.tileCols === 1 ? 1 : 2;
+        const c1 = document.getElementById('btn-cols-1'); if (c1) c1.classList.toggle('active', tileCols === 1);
+        const c2 = document.getElementById('btn-cols-2'); if (c2) c2.classList.toggle('active', tileCols === 2);
+
+        const colsClass = tileCols === 1 ? 'cols-1' : 'cols-2';
+        if (!path.category) {
+          container.innerHTML = `<div class="count-tile-grid ${colsClass}">${cats.map(c =>
+            countTileHtml(c.name, c.itemCount, c.countedCount, c.coverImg, `drillIntoCategory('${jsStr(c.name)}')`)).join('')}</div>`;
+        } else if (!pathBrand) {
+          container.innerHTML = `<div class="count-tile-grid ${colsClass}">${brandsInCategory(path.category).map(x =>
+            countTileHtml(x.brand.brandName, x.itemCount, x.countedCount, x.coverImg, `drillIntoBrand('${x.brand.brandId}')`)).join('')}</div>`;
+        } else if (!pathSeries) {
+          container.innerHTML = `<div class="count-tile-grid ${colsClass}">${seriesInBrandCategory(pathBrand, path.category).map(x =>
+            countTileHtml(x.series.seriesName, x.itemCount, x.countedCount, x.coverImg, `drillIntoSeries('${x.series.seriesId}')`)).join('')}</div>`;
+        } else {
+          // Product list sheet (Medusa-style fixed-height tiles + auto-hide Counted tray)
+          let entries = pathSeries.items
+            .filter(it => categoryOfItem(it) === path.category)
+            .map(it => ({ brand: pathBrand, series: pathSeries, item: it }));
+
+          if (state.lowStockOnly) entries = entries.filter(x => ((state.counts[x.item.id] || {}).hand || 0) <= 1);
+          if (state.orderOnly) entries = entries.filter(x => ((state.counts[x.item.id] || {}).order || 0) > 0);
+          entries = sortProductEntries(entries);
+
+          // Separate active (uncounted or currently being edited) vs counted (auto-hidden into collapsible tray)
+          let activeEntries = [];
+          let countedEntries = [];
+          if (state.orderOnly) {
+            activeEntries = entries;
+          } else {
+            entries.forEach(x => {
+              if (isItemCounted(x.item.id) && activeTileId !== x.item.id) countedEntries.push(x);
+              else activeEntries.push(x);
+            });
+          }
+
+          const totalPages = Math.max(1, Math.ceil(activeEntries.length / sheetSize));
+          const page = Math.min(Math.max(1, state.page || 1), totalPages);
+          state.page = page;
+          const pageEntries = activeEntries.slice((page - 1) * sheetSize, page * sheetSize);
+
+          const trayKey = pathSeries.seriesId;
+          const trayOpen = !!(state.countedTrayOpen && state.countedTrayOpen[trayKey]);
+
+          const activeSheetHtml = pageEntries.length
+            ? `<div class="pb-tile-list">${pageEntries.map(x => renderFixedProductTile(x.brand, x.series, x.item, { inTray: false })).join('')}</div>`
+            : `<div class="pb-empty-box">${countedEntries.length ? 'All products in this series are counted! Tap Counted below to review or edit.' : 'No products match the current filters.'}</div>`;
+
+          const countedTrayHtml = countedEntries.length ? `
+            <div class="pb-counted-tray">
+              <button type="button" class="pb-counted-toggle" onclick="toggleCountedTray('${jsStr(trayKey)}')">
+                <span>✓ Counted (${countedEntries.length}) ${trayOpen ? '▾' : '▸'}</span>
+                <span class="pb-counted-toggle-hint">${trayOpen ? 'Tap a box to edit' : 'Tap to expand'}</span>
+              </button>
+              ${trayOpen ? `
+                <div class="pb-counted-body pb-tile-list">
+                  ${countedEntries.map(x => renderFixedProductTile(x.brand, x.series, x.item, { inTray: true })).join('')}
+                </div>` : ''}
+            </div>` : '';
+
+          container.innerHTML = `
+            <div class="pb-sheet-wrap">
+              <div class="pb-sheet-card">
+                <div class="pb-sheet-head">
+                  <span>${escHtml(pathBrand.brandName)} · ${escHtml(pathSeries.seriesName)}</span>
+                  <span>${activeEntries.length} to count</span>
+                </div>
+                ${activeSheetHtml}
+              </div>
+              ${renderPagerHtml(page, totalPages)}
+              ${countedTrayHtml}
+            </div>`;
+        }
       }
 
-      // Summary Totals
-      let flavoursToOrder = 0;
-      let estCost = 0;
-      let countedItems = 0;
-      let totalInHand = 0;
-      CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => {
-        const c = state.counts[it.id] || { hand: 0, order: 0, checked: false };
-        if (c.order > 0) {
-          flavoursToOrder++;
-          estCost += c.order * getBestPrice(it.prices);
-        }
-        if (c.checked || c.hand > 0 || c.order > 0) countedItems++;
-        totalInHand += c.hand;
-      })));
-
-      document.getElementById('count-summary-top').textContent = `${flavoursToOrder} flavours to order · Est. $${estCost.toFixed(2)}`;
-      document.getElementById('count-summary-sub').textContent = `${countedItems} counted · ${totalInHand} in hand`;
+      // Docked Summary Totals + Top Header Badges
+      document.getElementById('count-summary-top').textContent = `${totals.flavoursToOrder} flavours to order · Est. $${totals.estCost.toFixed(2)}`;
+      document.getElementById('count-summary-sub').textContent = `${totals.countedItems} counted · ${totals.totalInHand} in hand`;
+      updateTopChrome();
     }
 
     // =========================================================
@@ -5554,6 +7453,7 @@
         document.getElementById('ws-summary-sub').textContent = `${totalUnits} units · ${totalLines} active lines`;
         document.getElementById('btn-open-dispatch').textContent = `Review Order →`;
       }
+      updateTopChrome();
     }
 
     // =========================================================
