@@ -25,7 +25,7 @@
       --red-text: #DC2626;
       --amber-bg: #FFFBEB;
       --amber-text: #D97706;
-      --nav-height: 60px;
+      --nav-height: 84px;
       --summary-height: 58px;
     }
 
@@ -1617,6 +1617,94 @@
     .settings-value { font-size: 16px; font-weight: 600; margin-top: 2px; }
     .pending-name-static { font-size: 15px; font-weight: 600; padding: 3px 2px; }
     .saved-pill.sync-error { cursor: pointer; }
+
+    /* Phase 1 shell (owner-approved redesign, Dec 11): floating pill
+       nav, shared top bar, admin drawer, product bottom sheet,
+       sellers and restock views. Black-and-white per the board. */
+    body.pb-locked .app-topbar { display: none; }
+    body.np-open .app-topbar { display: none; }
+    .app-topbar { position: sticky; top: 0; z-index: 46; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bg-canvas); border-bottom: 1px solid var(--border-hairline); }
+    .avatar-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border-hairline); background: #111; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: inherit; }
+    .topbar-title { flex: 1; min-width: 0; }
+    .topbar-name { font-size: 16px; font-weight: 800; line-height: 1.15; }
+    .topbar-store { font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bottom-nav { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); height: 62px; border: 1px solid var(--border-hairline); border-radius: 999px; box-shadow: 0 8px 24px rgba(17, 24, 39, .18); grid-template-columns: repeat(4, 1fr); padding: 4px; }
+    .nav-item { border-radius: 999px; position: relative; }
+    .nav-item.active { background: #ECECEC; color: var(--text-primary); }
+    .nav-badge { position: absolute; top: 1px; right: calc(50% - 21px); background: #111; color: #fff; font-size: 10px; font-weight: 800; min-width: 17px; height: 17px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+    .admin-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 84%; max-width: 320px; background: var(--bg-card); z-index: 70; transform: translateX(-105%); transition: transform .25s ease; overflow-y: auto; box-shadow: 8px 0 24px rgba(17, 24, 39, .18); padding: 16px 0 24px; }
+    .admin-drawer.open { transform: translateX(0); }
+    .drawer-scrim { display: none; position: fixed; inset: 0; background: rgba(17, 24, 39, .45); z-index: 65; }
+    .drawer-scrim.open { display: block; }
+    .drawer-head { display: flex; align-items: center; gap: 10px; padding: 0 16px 12px; }
+    .drawer-name { font-size: 16px; font-weight: 800; }
+    .drawer-sub { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+    .drawer-close { margin-left: auto; border: none; background: transparent; font-size: 17px; cursor: pointer; color: var(--text-secondary); padding: 6px; font-family: inherit; }
+    .drawer-section-label { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); padding: 14px 16px 6px; }
+    .drawer-row { display: flex; align-items: center; gap: 10px; width: 100%; border: none; background: transparent; font-family: inherit; text-align: left; padding: 9px 16px; cursor: pointer; font-size: 14px; color: var(--text-primary); }
+    .drawer-row:disabled { cursor: default; opacity: .8; }
+    .drawer-row-icon { width: 34px; height: 34px; border-radius: 10px; background: #F3F4F6; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex-shrink: 0; }
+    .drawer-row-main { flex: 1; font-weight: 700; display: block; min-width: 0; }
+    .drawer-row-sub { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 1px; }
+    .drawer-check { font-weight: 800; }
+    .drawer-chev { color: var(--text-secondary); font-weight: 800; }
+    .drawer-note { font-size: 12px; color: var(--text-secondary); padding: 6px 16px; line-height: 1.45; }
+    .drawer-settings .settings-row { padding: 10px 16px; }
+    .sheet-backdrop { display: none; position: fixed; inset: 0; background: rgba(17, 24, 39, .45); z-index: 60; align-items: flex-end; }
+    .sheet-backdrop.open { display: flex; }
+    .product-sheet { background: var(--bg-card); width: 100%; max-height: 88vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); }
+    .sheet-grab { width: 40px; height: 4px; border-radius: 999px; background: #D1D5DB; margin: 4px auto 12px; }
+    .sheet-head { display: flex; gap: 12px; align-items: center; }
+    .sheet-name { font-size: 17px; font-weight: 800; }
+    .sheet-sub { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-top: 2px; }
+    .sheet-barcode { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border-hairline); border-radius: 12px; padding: 10px 12px; margin: 14px 0; }
+    .bc-bars { display: flex; align-items: stretch; height: 38px; }
+    .bc-bars i { background: #111; display: block; }
+    .bc-bars b { display: block; }
+    .bc-num { font-size: 15px; font-weight: 800; letter-spacing: .08em; }
+    .sheet-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+    .sheet-fact { background: #F3F4F6; border-radius: 10px; padding: 8px 10px; }
+    .sheet-fact-label { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+    .sheet-fact-value { font-size: 14px; font-weight: 800; margin-top: 2px; }
+    .sheet-action { display: flex; align-items: center; gap: 10px; width: 100%; border: none; border-top: 1px solid var(--border-hairline); background: transparent; font-family: inherit; text-align: left; padding: 13px 2px; cursor: pointer; color: var(--text-primary); }
+    .sheet-action-title { font-size: 14.5px; font-weight: 800; display: block; }
+    .sheet-action-sub { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-top: 1px; }
+    .sheet-action .drawer-chev { margin-left: auto; }
+    .sheet-cancel { width: 100%; border: none; background: #F3F4F6; border-radius: 12px; font-family: inherit; font-size: 14.5px; font-weight: 800; padding: 13px; margin-top: 10px; cursor: pointer; color: var(--text-primary); }
+    .inv-crumb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 2px 2px; font-size: 13px; font-weight: 700; }
+    .inv-meta { color: var(--text-secondary); font-weight: 700; font-size: 12px; }
+    .inv-row { display: flex; align-items: center; gap: 10px; width: 100%; border: none; border-bottom: 1px solid var(--border-hairline); background: transparent; font-family: inherit; text-align: left; padding: 9px 4px; cursor: pointer; color: var(--text-primary); }
+    .inv-row-name { font-size: 14.5px; font-weight: 700; display: block; }
+    .inv-row-meta { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 1px; display: block; }
+    .inv-row-meta .low { color: var(--amber-text); font-weight: 800; }
+    .inv-add-tile { display: flex; align-items: center; gap: 10px; width: 100%; border: 1px dashed var(--border-hairline); border-radius: 14px; background: transparent; font-family: inherit; text-align: left; padding: 12px; margin-top: 12px; cursor: pointer; color: var(--text-primary); }
+    .session-line { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); padding: 10px 2px 0; }
+    .session-actions { display: flex; gap: 8px; padding: 10px 0 2px; }
+    .session-btn { flex: 1; font-family: inherit; font-size: 13.5px; font-weight: 800; border-radius: 12px; padding: 12px 8px; cursor: pointer; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); }
+    .session-btn.primary { background: #111; color: #fff; border-color: #111; }
+    .session-btn:disabled { opacity: .45; cursor: default; }
+    .manage-sellers-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0 0; font-size: 13px; font-weight: 700; }
+    .seller-card { border: 1px solid var(--border-hairline); border-radius: 14px; padding: 12px 14px; margin: 0 16px 10px; }
+    .seller-card.removed { opacity: .55; }
+    .seller-card.removed .seller-name { text-decoration: line-through; }
+    .seller-top { display: flex; align-items: center; gap: 8px; }
+    .seller-name { font-size: 15px; font-weight: 800; }
+    .seller-status { font-size: 10.5px; font-weight: 800; border-radius: 999px; padding: 2px 8px; background: var(--green-bg); color: var(--green-text); }
+    .seller-card.removed .seller-status { background: #F3F4F6; color: var(--text-secondary); }
+    .seller-meta { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin: 4px 0 10px; line-height: 1.45; }
+    .seller-form { border: 1px solid var(--border-hairline); border-radius: 14px; padding: 14px; margin: 0 16px 10px; }
+    .seller-form label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+    .seller-form input { margin-top: 4px; }
+    .restock-label { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); padding: 14px 16px 8px; }
+    .po-card { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-card); font-family: inherit; text-align: left; padding: 12px 14px; margin: 0 16px 10px; cursor: pointer; color: var(--text-primary); }
+    .po-card.dim { opacity: .6; cursor: default; }
+    .po-title { font-size: 14.5px; font-weight: 800; display: block; }
+    .po-sub { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-top: 1px; }
+    .po-status { margin-left: auto; background: #111; color: #fff; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 9px; flex-shrink: 0; }
+    .inv-scan-overlay { display: none; position: fixed; inset: 0; background: var(--bg-canvas); z-index: 55; padding: 14px 16px; }
+    .inv-scan-overlay.open { display: block; }
+    .inv-scan-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+    .np-save-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: #111; color: #fff; font-size: 17px; font-weight: 800; cursor: pointer; flex-shrink: 0; font-family: inherit; }
   </style>
 </head>
 <body class="pb-locked">
@@ -1656,16 +1744,59 @@
     </div>
   </section>
 
+  <!-- App top bar (Phase 1 shell): the avatar opens the admin
+       drawer; the sync pill lives here now so it shows on every
+       tab. -->
+  <div class="app-topbar no-select" id="app-topbar">
+    <button type="button" class="avatar-btn" id="avatar-btn" onclick="openAdminDrawer()" aria-label="Open admin menu — profile, stores, employees, tasks">R</button>
+    <div class="topbar-title">
+      <div class="topbar-name">PuffBuddy</div>
+      <div class="topbar-store" id="topbar-store">—</div>
+    </div>
+    <span class="saved-pill" id="sync-pill" onclick="retrySyncCounts()"><span class="saved-dot" id="sync-dot"></span><span id="sync-text">Saved</span></span>
+  </div>
+
+  <!-- =========================================================
+       VIEW: INVENTORY (Phase 1) — browse-only catalog: the drill-
+       down tiles WITHOUT count steppers. The approved Review
+       panel (pending chip + list) sits at the top, internals
+       unchanged — only its home tab moved. Tapping a product or
+       scanning one opens the product bottom sheet.
+       ========================================================= -->
+  <section id="view-inventory" class="view-section">
+    <header class="app-header no-select">
+      <button id="pending-chip" class="pending-chip" type="button" onclick="togglePendingList()" style="display:none"></button>
+      <div id="pending-review" class="pending-review" style="display:none">
+        <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span><button type="button" class="info-btn" data-info-target="pending-review-info" aria-label="About pending products">ⓘ</button><button type="button" class="pending-close" onclick="closePendingList()" aria-label="Close">✕</button></div>
+        <div class="pending-review-sub info-text" id="pending-review-info">Not counted and not in Wholesale until you approve them. Tap the name to rename, or Edit for brand, series, price, and photo.</div>
+        <div id="pending-list"></div>
+        <div id="set-aside-wrap" style="display:none">
+          <button type="button" class="set-aside-toggle" onclick="toggleSetAside()">Set aside <span id="set-aside-count"></span><span class="activity-chevron" id="set-aside-chevron">›</span></button>
+          <div id="set-aside-list"></div>
+        </div>
+      </div>
+      <div class="scan-toolbar">
+        <div class="scan-input-wrap">
+          <input
+            id="inv-search-input"
+            class="scan-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Search the catalog — brand, flavour, MT35…"
+          />
+          <button id="btn-inv-camera-scan" class="btn-scan-icon" type="button" aria-label="Camera Scan"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7.5 8v8"/><path d="M11 8v8"/><path d="M14.5 8v8"/><path d="M17.5 8v8"/></svg></button>
+        </div>
+      </div>
+      <div class="inv-crumb-row">
+        <span id="inv-breadcrumb">Inventory</span>
+        <span class="inv-meta" id="inv-meta"></span>
+      </div>
+    </header>
+    <div id="inv-list-container"></div>
+  </section>
+
   <section id="view-count" class="view-section">
     <header class="app-header no-select">
-      <div class="header-top-row">
-        <h1 class="brand-title">
-          PuffBuddy
-          <span class="saved-pill" id="sync-pill" onclick="retrySyncCounts()"><span class="saved-dot" id="sync-dot"></span><span id="sync-text">Saved</span></span>
-        </h1>
-        <button class="header-action-btn" onclick="switchTab('wholesale')">Wholesale Matrix →</button>
-      </div>
-
       <!-- Barcode / UPC / SKU Scanner Input -->
       <div class="scan-toolbar">
         <div class="scan-input-wrap">
@@ -1705,18 +1836,11 @@
         </div>
       </div>
 
-      <button id="pending-chip" class="pending-chip" type="button" onclick="togglePendingList()" style="display:none"></button>
-      <div id="pending-review" class="pending-review" style="display:none">
-        <div class="pending-review-title">New scanned products — awaiting your approval <span id="pending-count"></span><button type="button" class="info-btn" data-info-target="pending-review-info" aria-label="About pending products">ⓘ</button><button type="button" class="pending-close" onclick="closePendingList()" aria-label="Close">✕</button></div>
-        <div class="pending-review-sub info-text" id="pending-review-info">Not counted and not in Wholesale until you approve them. Tap the name to rename, or Edit for brand, series, price, and photo.</div>
-        <div id="pending-list"></div>
-        <div id="set-aside-wrap" style="display:none">
-          <button type="button" class="set-aside-toggle" onclick="toggleSetAside()">Set aside <span id="set-aside-count"></span><span class="activity-chevron" id="set-aside-chevron">›</span></button>
-          <div id="set-aside-list"></div>
-        </div>
-      </div>
+
 
     </header>
+
+    <div class="session-line" id="session-line">Counting session · counts save as you go</div>
 
     <!-- Scanned Item: Count-style found tile (photo, name, HAND/ORDER, +1, Scan next) -->
     <div id="scan-result-wrap" class="scan-result-wrap">
@@ -1758,6 +1882,11 @@
           <button type="button" class="btn-scan-next" onclick="scanNextFromTile()">Scan next</button>
         </div>
       </div>
+    </div>
+
+    <div class="session-actions no-select">
+      <button type="button" class="session-btn" id="btn-save-exit" onclick="saveCountSession(false)">Save &amp; exit</button>
+      <button type="button" class="session-btn primary" id="btn-save-proceed" onclick="saveCountSession(true)">Save &amp; proceed → Wholesaler</button>
     </div>
 
     <div class="subfilter-bar no-select">
@@ -1807,6 +1936,10 @@
         />
       </div>
       <div class="snapshot-note">Prices per box · stock from the Dec 3, 2026 snapshot · not live data</div>
+      <div class="manage-sellers-bar no-select">
+        <span id="manage-sellers-bar-text">4 sellers feed this matrix</span>
+        <button type="button" class="btn-mini-blue" onclick="openSellersView()">Manage sellers</button>
+      </div>
     </header>
 
     <div class="active-supplier-banner no-select" id="active-supplier-banner">
@@ -1855,8 +1988,9 @@
        ========================================================= -->
   <section id="view-new-product" class="view-section">
     <div class="np-header">
+      <button class="header-action-btn" type="button" onclick="cancelNewProductPage()">✕ Cancel</button>
       <h1 class="brand-title" id="np-title">New product</h1>
-      <button class="header-action-btn" type="button" onclick="cancelNewProductPage()">Cancel</button>
+      <button class="np-save-btn" type="button" onclick="saveEditSheet()" aria-label="Save">✓</button>
     </div>
     <!-- Product form (name / brand / series / price / photo). For a NEW
          product the barcode line is read-only (it is the product's
@@ -1889,6 +2023,17 @@
           </div>
         </div>
       </div>
+      <div class="edit-label">Photo
+        <div id="edit-photo-preview" class="edit-photo-preview"></div>
+        <div class="edit-photo-btns">
+          <button type="button" class="btn-mini-blue" onclick="document.getElementById('edit-photo-camera').click()">Take photo</button>
+          <button type="button" class="btn-mini-outline" onclick="document.getElementById('edit-photo-library').click()">Choose from library</button>
+          <button type="button" class="btn-mini-outline" id="edit-photo-remove" onclick="removeEditPhoto()">Remove photo</button>
+        </div>
+        <input type="file" id="edit-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+        <input type="file" id="edit-photo-library" accept="image/*" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
+        <div class="edit-photo-error" id="edit-photo-error"></div>
+      </div>
       <label class="edit-label">Name
         <input id="edit-name" class="scan-input" type="text" autocomplete="off" />
       </label>
@@ -1912,17 +2057,6 @@
       <label class="edit-label">Price per box ($)
         <input id="edit-price" class="scan-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional" />
       </label>
-      <div class="edit-label">Photo
-        <div id="edit-photo-preview" class="edit-photo-preview"></div>
-        <div class="edit-photo-btns">
-          <button type="button" class="btn-mini-blue" onclick="document.getElementById('edit-photo-camera').click()">Take photo</button>
-          <button type="button" class="btn-mini-outline" onclick="document.getElementById('edit-photo-library').click()">Choose from library</button>
-          <button type="button" class="btn-mini-outline" id="edit-photo-remove" onclick="removeEditPhoto()">Remove photo</button>
-        </div>
-        <input type="file" id="edit-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
-        <input type="file" id="edit-photo-library" accept="image/*" style="display:none" onchange="handleEditPhotoFile(this.files[0]); this.value='';" />
-        <div class="edit-photo-error" id="edit-photo-error"></div>
-      </div>
       <div class="edit-actions">
         <button type="button" class="unknown-choice" onclick="saveEditSheet()">Save and exit</button>
         <button type="button" class="unknown-choice ghost" onclick="closeEditSheet()">Cancel</button>
@@ -1932,15 +2066,108 @@
 
   </section>
 
-  <!-- =========================================================
-       VIEW: SETTINGS (Round 3) — active store, account, sign out
+    <!-- =========================================================
+       VIEW: RESTOCK (Phase 1) — draft POs from Wholesaler picks.
+       Receiving (scan-in against a PO, partial receives) is
+       Phase 2 and is NOT built here; this tab shows draft POs
+       and their status only.
        ========================================================= -->
-  <section id="view-settings" class="view-section">
+  <section id="view-restock" class="view-section">
     <header class="app-header no-select">
       <div class="header-top-row">
-        <h1 class="brand-title">Settings</h1>
+        <h1 class="brand-title">Restock</h1>
       </div>
+      <div class="snapshot-note">Purchase orders · owners make them, anyone can receive</div>
     </header>
+    <div class="restock-label">Purchase orders</div>
+    <div id="restock-list"></div>
+  </section>
+
+  <!-- =========================================================
+       VIEW: WHOLESALE SELLERS (Phase 1) — Manage sellers, reached
+       from the Wholesaler tab or the admin drawer (not a pill
+       tab). The matrix reads the same seller list this screen
+       manages.
+       ========================================================= -->
+  <section id="view-sellers" class="view-section">
+    <header class="app-header no-select">
+      <div class="header-top-row">
+        <button type="button" class="crumb-back-btn" onclick="switchTab('wholesale')" aria-label="Back to Wholesaler">‹</button>
+        <h1 class="brand-title">Wholesale sellers</h1>
+      </div>
+      <div class="snapshot-note">Add or remove sellers — the price matrix follows this list</div>
+    </header>
+    <div style="padding: 12px 20px 2px;">
+      <div class="settings-label">Already have it, or new?</div>
+      <div class="seller-meta" style="margin: 4px 0 0;">The sellers and prices in the matrix today — AWS, FS, Ludicrous, Xpress — were fetched and seeded by Buddy when the data was built. Managing the list yourself, on this screen, is the new addition. Removing a seller takes their prices out of the matrix and out of the totals; their saved prices aren’t deleted, and Restore brings the seller straight back.</div>
+    </div>
+    <div class="restock-label">In the matrix now</div>
+    <div id="sellers-list"></div>
+    <div class="seller-form">
+      <div class="settings-label" style="margin-bottom: 8px;">Add a seller</div>
+      <label>Seller name *
+        <input id="seller-name" class="scan-input" type="text" autocomplete="off" placeholder="e.g. Medusa" />
+      </label>
+      <label>Website — where their prices get checked
+        <input id="seller-website" class="scan-input" type="text" autocomplete="off" placeholder="e.g. medusadistribution.com" />
+      </label>
+      <button type="button" class="btn-cta-blue" style="width: 100%;" onclick="addSeller()">Add seller</button>
+      <div class="seller-meta" style="margin: 10px 0 0;">A new seller starts at 0 priced rows. They appear in the matrix as “—” on every line until their prices are fetched from their site or entered — the name alone never fills in a price.</div>
+    </div>
+  </section>
+
+  <!-- Bottom Navigation — floating pill, 4 work tabs (Phase 1) -->
+  <nav class="bottom-nav no-select">
+    <button class="nav-item active" id="nav-inventory" onclick="switchTab('inventory')">
+      <span class="nav-icon">▦</span>
+      <span>Inventory</span>
+      <span class="nav-badge" id="nav-inventory-badge" style="display:none"></span>
+    </button>
+    <button class="nav-item" id="nav-counts" onclick="switchTab('counts')">
+      <span class="nav-icon">▥</span>
+      <span>Counts</span>
+    </button>
+    <button class="nav-item" id="nav-wholesale" onclick="switchTab('wholesale')">
+      <span class="nav-icon">🛒</span>
+      <span>Wholesaler</span>
+    </button>
+    <button class="nav-item" id="nav-restock" onclick="switchTab('restock')">
+      <span class="nav-icon">▣</span>
+      <span>Restock</span>
+    </button>
+  </nav>
+
+  <!-- Admin drawer (Phase 1): profile, stores, employees, tasks,
+       Wholesale > Manage sellers, and Settings — re-homed from
+       the old Settings tab, rows keeping their ids. -->
+  <div class="drawer-scrim" id="drawer-scrim" onclick="closeAdminDrawer()"></div>
+  <aside class="admin-drawer" id="admin-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <span class="avatar-btn" id="drawer-avatar">R</span>
+      <div>
+        <div class="drawer-name" id="drawer-user-name">—</div>
+        <div class="drawer-sub" id="drawer-user-role">—</div>
+      </div>
+      <button type="button" class="drawer-close" onclick="closeAdminDrawer()" aria-label="Close admin menu">✕</button>
+    </div>
+    <div class="drawer-section-label">Stores</div>
+    <div id="drawer-store-list"></div>
+    <div class="drawer-section-label">Employees</div>
+    <div id="drawer-employee-list"><div class="drawer-note">Loading…</div></div>
+    <div class="drawer-section-label">Tasks</div>
+    <button type="button" class="drawer-row" onclick="drawerTaskTap()">
+      <span class="drawer-row-icon">✓</span>
+      <span class="drawer-row-main">Assign a task<span class="drawer-row-sub">Pick the job, pick the person</span></span>
+    </button>
+    <div class="drawer-note" id="drawer-task-note" style="display:none">Task assignment arrives in a later phase.</div>
+    <div class="drawer-section-label">Wholesale</div>
+    <button type="button" class="drawer-row" onclick="closeAdminDrawer(); openSellersView()">
+      <span class="drawer-row-icon">$</span>
+      <span class="drawer-row-main">Manage sellers<span class="drawer-row-sub" id="drawer-sellers-sub">4 sellers feed the price matrix</span></span>
+      <span class="drawer-chev">›</span>
+    </button>
+    <div class="drawer-section-label">Settings</div>
+    <div class="drawer-settings">
     <div class="settings-row">
       <div class="settings-label">Store</div>
       <div class="settings-value" id="settings-store-name">—</div>
@@ -1960,31 +2187,27 @@
     <div class="settings-row">
       <button type="button" class="btn-mini-outline" onclick="signOut()">Sign out</button>
     </div>
-  </section>
+    </div>
+    <div class="drawer-note">Settings lives here now, under your face — that’s why there’s no Settings tab anymore.</div>
+  </aside>
 
-  <!-- Bottom Navigation -->
-  <nav class="bottom-nav no-select">
-    <button class="nav-item active" id="nav-count" onclick="switchTab('count')">
-      <span class="nav-icon">⊞</span>
-      <span>Count</span>
-    </button>
-    <button class="nav-item" id="nav-wholesale" onclick="switchTab('wholesale')">
-      <span class="nav-icon">🛒</span>
-      <span>Wholesale</span>
-    </button>
-    <button class="nav-item" onclick="openDispatchModal()">
-      <span class="nav-icon">📄</span>
-      <span>PO Summary</span>
-    </button>
-    <button class="nav-item" onclick="resetDemoState()">
-      <span class="nav-icon">↺</span>
-      <span>Reset</span>
-    </button>
-    <button class="nav-item" id="nav-settings" onclick="switchTab('settings')">
-      <span class="nav-icon">⚙</span>
-      <span>Settings</span>
-    </button>
-  </nav>
+  <!-- Product bottom sheet (Phase 1): one sheet for Inventory
+       taps and scans — found and unknown states. -->
+  <div class="sheet-backdrop" id="product-sheet" onclick="closeProductSheet(event)">
+    <div class="product-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-grab"></div>
+      <div id="sheet-content"></div>
+      <button type="button" class="sheet-cancel" onclick="closeProductSheet()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Inventory camera overlay: hosts the shared scan video wrap
+       while scanning from Inventory (the wrap moves back to the
+       Stock Counts header when the scan ends). -->
+  <div class="inv-scan-overlay" id="inv-scan-overlay">
+    <div class="inv-scan-head"><span>Scan a barcode</span><button type="button" class="drawer-close" onclick="closeInvScan()" aria-label="Close scanner">✕</button></div>
+    <div id="inv-scan-slot"></div>
+  </div>
 
   <!-- Slide-Up Order Dispatch Modal -->
   <div class="modal-backdrop" id="dispatch-modal" onclick="closeDispatchModal(event)">
@@ -1995,6 +2218,7 @@
       </div>
       <div class="po-preview-box" id="po-preview-text"></div>
       <div class="modal-btn-row">
+        <button class="btn-cta-blue" onclick="closeDispatchModal(); switchTab('restock')">Draft PO → Restock</button>
         <button class="btn-cta-blue" onclick="copyOrderText()">Copy Order Text</button>
         <button class="header-action-btn" style="height: 38px;" onclick="downloadOrderCSV()">Download CSV</button>
       </div>
@@ -2030,6 +2254,8 @@
     let legacyByProductUuid = {}; // products.id (uuid) -> '11709'
     let pendingDbProducts = [];   // products rows with approval_state = 'pending', Review-shaped
     let dbAssignments = [];       // every barcode_assignments row (any state)
+    let dbSuppliers = [];         // suppliers rows as loaded (id, name) — Manage sellers counts
+    let dbPriceRows = [];         // supplier_prices rows as loaded — priced-row counts
     let dbProductRows = [];       // every products row, as last loaded
     let dbActivity = [];          // latest activity_log rows, newest first (cap 100)
     let priceColumnOk = true;     // products.user_price exists (probed at load; see loadAppData)
@@ -2370,6 +2596,8 @@
         (catRows || []).forEach(r => { catById[r.id] = r.category; });
         productRows.forEach(r => { r.category = catById[r.id] != null ? String(catById[r.id]) : null; });
       } catch (e) { /* no category column: the fallback in buildCatalogFromDb applies */ }
+      dbSuppliers = supplierRows || [];
+      dbPriceRows = priceRows || [];
       dbAssignments = assignmentRows || [];
       dbActivity = (activityRows || []).slice(0, 100);
       dbProductRows = productRows;
@@ -2471,7 +2699,7 @@
       appReady = true;
       document.body.classList.remove('pb-locked');
       document.getElementById('view-auth').classList.remove('active');
-      switchTab(['count', 'wholesale', 'settings'].includes(state.activeTab) ? state.activeTab : 'count');
+      switchTab(['inventory', 'counts', 'wholesale', 'restock'].includes(state.activeTab) ? state.activeTab : (state.activeTab === 'count' ? 'counts' : 'inventory'));
       renderSettings();
     }
     async function loadIntoStore(store) {
@@ -2564,6 +2792,7 @@
       }
       const posEl = document.getElementById('settings-pos-check');
       if (posEl) posEl.textContent = posLastCheckText();
+      renderDrawerChrome();
     }
     async function switchStore(storeId) {
       const s = userStores.find(x => x.id === storeId);
@@ -2581,6 +2810,7 @@
       catch (e) { alert('Could not load that store. ' + e.message); return; }
       renderSettings();
       renderCountScreen();
+      renderInventoryScreen();
     }
     async function bootApp() {
       loadState();
@@ -2646,7 +2876,7 @@
     // =========================================================
     const STORAGE_KEY = 'puffbuddy_unified_scanner_v2';
     let state = {
-      activeTab: 'count',
+      activeTab: 'inventory',
       selectedBrandId: 'lost-mary',
       countPath: { category: null, brandId: null, seriesId: null },
       lowStockOnly: false,
@@ -2657,7 +2887,10 @@
       collapsedSeries: {},
       collapseAll: false,
       counts: {}, // itemId -> { hand, order, checked }
-      wsOrders: {}
+      wsOrders: {},
+      invPath: { category: null, brandId: null, seriesId: null },
+      hiddenSuppliers: [], // Manage sellers: removed from the matrix (in-app only)
+      localSuppliers: []   // Manage sellers: added here first; no prices until fetched
     };
 
     function loadState() {
@@ -2715,8 +2948,7 @@
     function recordPosCheck(rec) {
       posLastCheck = rec;
       try { localStorage.setItem(POS_LAST_CHECK_KEY, JSON.stringify(rec)); } catch (e) {}
-      const settingsView = document.getElementById('view-settings');
-      if (settingsView && settingsView.classList.contains('active')) renderSettings();
+      renderSettings(); // Settings lives in the admin drawer now; refreshing its lines is cheap
     }
 
     // The function's error names, in the owner's language.
@@ -3318,6 +3550,10 @@
 
     function handleBarcodeScan(rawCode, fromCamera) {
       const cleaned = String(rawCode || '').trim();
+      // A scan that started on Inventory lands on the product sheet,
+      // not the count tile (the tile still renders, ready in Counts).
+      const invScan = scanContext === 'inventory';
+      if (invScan) { scanContext = 'counts'; closeInvScan(); }
       const statusEl = document.getElementById('scan-status');
       if (!cleaned) return;
       if (!appReady) return; // sign-in gate: no data loaded, no scan actions
@@ -3368,6 +3604,7 @@
         state.expandedItemId = match.item.id;
         saveState();
         renderCountScreen();
+        if (invScan) { openProductSheet(match.item.id); return; }
         const tileWrap = document.getElementById('scan-result-wrap');
         if (tileWrap) scrollIntoUsableView(tileWrap, 'smooth');
         return;
@@ -3393,6 +3630,7 @@
 
       pendingLearnCode = cleaned;
       setScanStatus(`Scanned: ${cleaned} — not in catalog`, 'var(--red-text)');
+      if (invScan) { openUnknownSheet(cleaned); return; }
       showUnknownSheet(cleaned);
     }
 
@@ -3516,6 +3754,8 @@
       const totalPending = pendingDbProducts.length + asgRows.length;
       const asideRows = setAsideRows();
       if (!totalPending && !asideRows.length) {
+        const badge0 = document.getElementById('nav-inventory-badge');
+        if (badge0) badge0.style.display = 'none';
         pendingListOpen = false;
         wrap.style.display = 'none';
         if (chip) chip.style.display = 'none';
@@ -3524,6 +3764,8 @@
         if (saList) saList.innerHTML = '';
         return;
       }
+      const badge = document.getElementById('nav-inventory-badge');
+      if (badge) { badge.style.display = totalPending ? '' : 'none'; badge.textContent = totalPending || ''; }
       if (chip) {
         chip.style.display = '';
         // The chip count is pending-only: set-aside items never
@@ -3637,6 +3879,7 @@
     }
     function openPendingReview(id) {
       pendingListOpen = true;
+      if (state.activeTab !== 'inventory') switchTab('inventory');
       pendingHighlightId = id;
       if (pendingHighlightTimer) clearTimeout(pendingHighlightTimer);
       renderCountScreen();
@@ -3651,6 +3894,7 @@
     function landOnScannedProduct(rec) {
       if (!rec) return;
       if (rec.pendingApproval) { openPendingReview(rec.id); return; }
+      if (state.activeTab !== 'counts') switchTab('counts');
       state.selectedBrandId = (rec.brandId && CATALOG.some(b => b.brandId === rec.brandId)) ? rec.brandId : 'scanned';
       drillPathToItem(rec.id);
       state.scannedItemId = rec.id;
@@ -3833,10 +4077,15 @@
     // (no sticky header over it) so fields stay visible above the
     // keyboard while typing — the structural fix for the rename-field
     // problem.
+    let npReturnTab = 'counts';
     function showNewProductPage() {
       stopCameraScan();
+      npReturnTab = ['inventory', 'counts', 'wholesale', 'restock'].includes(state.activeTab) ? state.activeTab : 'counts';
       document.getElementById('view-count').classList.remove('active');
       document.getElementById('view-wholesale').classList.remove('active');
+      document.getElementById('view-inventory').classList.remove('active');
+      document.getElementById('view-restock').classList.remove('active');
+      document.getElementById('view-sellers').classList.remove('active');
       document.getElementById('view-new-product').classList.add('active');
       document.getElementById('edit-sheet').style.display = 'block';
       document.body.classList.add('np-open');
@@ -3849,7 +4098,7 @@
       document.getElementById('edit-sheet').style.display = 'none';
       document.getElementById('view-new-product').classList.remove('active');
       document.body.classList.remove('np-open');
-      switchTab('count');
+      switchTab(npReturnTab);
       window.scrollTo(0, 0);
       const inputEl = document.getElementById('barcode-input');
       if (inputEl) inputEl.value = '';
@@ -3917,10 +4166,12 @@
       };
       pendingDbProducts.push(entry);
       let codeLinked = true;
-      try {
-        const asg = await sbInsertAssignment({ barcode: code, product_id: row.id, state: 'pending', source: 'scan' });
-        dbAssignments.push(asg);
-      } catch (e) { codeLinked = false; }
+      if (code) {
+        try {
+          const asg = await sbInsertAssignment({ barcode: code, product_id: row.id, state: 'pending', source: 'scan' });
+          dbAssignments.push(asg);
+        } catch (e) { codeLinked = false; }
+      }
       rebuildAssignmentIndexes();
       logScanActivity('added', { name: tmp.name, code, uuid: row.id }, brandSeriesDetail(tmp), 'store');
       newProductDraft = null;
@@ -4686,7 +4937,7 @@
 
       // Global listener for rapid USB / Bluetooth HID scanner keystrokes
       window.addEventListener('keydown', (e) => {
-        if (state.activeTab !== 'count') return;
+        if (state.activeTab !== 'counts') return;
         // While the full-page editor is open, a HID blast belongs to the
         // editor's own code field, not the scanner behind it.
         if (document.body.classList.contains('np-open')) return;
@@ -4883,18 +5134,26 @@
     // =========================================================
     function switchTab(tab) {
       if (!appReady) return; // nothing renders before sign-in + data load
-      if (tab !== 'count') stopCameraScan();
+      if (tab === 'count') tab = 'counts'; // legacy name (saved state, older suites)
+      if (tab === 'settings') { openAdminDrawer(); return; } // Settings lives in the drawer now
+      if (tab !== 'counts') stopCameraScan();
+      if (tab !== 'inventory') closeInvScan();
       state.activeTab = tab;
-      document.getElementById('view-count').classList.toggle('active', tab === 'count');
+      document.getElementById('view-inventory').classList.toggle('active', tab === 'inventory');
+      document.getElementById('view-count').classList.toggle('active', tab === 'counts');
       document.getElementById('view-wholesale').classList.toggle('active', tab === 'wholesale');
-      document.getElementById('view-settings').classList.toggle('active', tab === 'settings');
-      document.getElementById('nav-count').classList.toggle('active', tab === 'count');
-      document.getElementById('nav-wholesale').classList.toggle('active', tab === 'wholesale');
-      document.getElementById('nav-settings').classList.toggle('active', tab === 'settings');
+      document.getElementById('view-restock').classList.toggle('active', tab === 'restock');
+      document.getElementById('view-sellers').classList.toggle('active', tab === 'sellers');
+      document.getElementById('nav-inventory').classList.toggle('active', tab === 'inventory');
+      document.getElementById('nav-counts').classList.toggle('active', tab === 'counts');
+      document.getElementById('nav-wholesale').classList.toggle('active', tab === 'wholesale' || tab === 'sellers');
+      document.getElementById('nav-restock').classList.toggle('active', tab === 'restock');
       saveState();
-      if (tab === 'count') renderCountScreen();
+      if (tab === 'counts') renderCountScreen();
+      if (tab === 'inventory') renderInventoryScreen();
       if (tab === 'wholesale') renderWholesaleTable();
-      if (tab === 'settings') renderSettings();
+      if (tab === 'restock') renderRestock();
+      if (tab === 'sellers') renderSellers();
     }
 
     // =========================================================
@@ -5290,6 +5549,13 @@
 
       document.getElementById('count-summary-top').textContent = `${flavoursToOrder} flavours to order · Est. $${estCost.toFixed(2)}`;
       document.getElementById('count-summary-sub').textContent = `${countedItems} counted · ${totalInHand} in hand`;
+      const canFinish = countedItems > 0 || Boolean(state.scannedItemId);
+      const seBtn = document.getElementById('btn-save-exit');
+      const spBtn = document.getElementById('btn-save-proceed');
+      if (seBtn) seBtn.disabled = !canFinish;
+      if (spBtn) spBtn.disabled = !canFinish;
+      const sLine = document.getElementById('session-line');
+      if (sLine) sLine.textContent = `Counting session · ${activeStore ? activeStore.name : ''} · counts save as you go`;
     }
 
     // =========================================================
@@ -5378,6 +5644,7 @@
     }
 
     function renderWholesaleTable() {
+      const supList = activeSuppliers();
       const queryRaw = (document.getElementById('wholesale-search').value || '').trim();
       const query = queryRaw.toLowerCase();
       // Indexed search: one hit-set for the whole table, so brand / series /
@@ -5389,7 +5656,7 @@
 
       const bannerEl = document.getElementById('active-supplier-banner');
       if (sid) {
-        const supObj = SUPPLIERS.find(s => s.id === sid);
+        const supObj = allSuppliers().find(s => s.id === sid);
         const allInStock = CATALOG.flatMap(b => b.series.flatMap(s => s.items)).filter(it => typeof it.prices[sid] === 'number');
         const allChecked = allInStock.length > 0 && allInStock.every(it => getWsQty(it.id, sid) > 0);
         document.getElementById('active-supplier-label').textContent = `Ordering: ${supObj.name}`;
@@ -5403,7 +5670,7 @@
       if (state.activeCell) {
         const { itemId, supplierId } = state.activeCell;
         const itemObj = CATALOG.flatMap(b => b.series.flatMap(s => s.items)).find(i => i.id === itemId);
-        const supObj = SUPPLIERS.find(s => s.id === supplierId);
+        const supObj = allSuppliers().find(s => s.id === supplierId);
         const qty = getWsQty(itemId, supplierId);
         if (itemObj && supObj && qty > 0) {
           document.getElementById('quick-edit-title').textContent = `${itemObj.name} (${supObj.name})`;
@@ -5419,7 +5686,7 @@
       document.getElementById('supplier-thead').innerHTML = `
         <tr>
           <th class="sticky-col">Brand / Product</th>
-          ${SUPPLIERS.map(s => `
+          ${supList.map(s => `
             <th class="${s.id === sid ? 'col-selected' : ''}" onclick="selectSupplierColumn('${s.id}')">
               ${s.name}${s.id === sid ? ' ✓' : ''}
             </th>
@@ -5443,7 +5710,7 @@
               <span>${brand.brandName}</span>
             </div>
           </td>
-          ${SUPPLIERS.map(s => `<td class="${s.id === sid ? 'col-selected-cell' : ''}"></td>`).join('')}
+          ${supList.map(s => `<td class="${s.id === sid ? 'col-selected-cell' : ''}"></td>`).join('')}
         `;
         tbodyEl.appendChild(bTr);
 
@@ -5472,7 +5739,7 @@
                 <span>${isCollapsed ? '▸' : '▾'} ${series.seriesName}</span>
               </div>
             </td>
-            ${SUPPLIERS.map(s => {
+            ${supList.map(s => {
               const prices = seriesItems.map(it => it.prices[s.id]).filter(p => typeof p === 'number');
               const subTotal = seriesItems.reduce((sum, it) => sum + getWsQty(it.id, s.id) * (it.prices[s.id] || 0), 0);
               let cellHtml = '—';
@@ -5521,7 +5788,7 @@
                   <span class="product-name-text">${item.name}</span>
                 </div>
               </td>
-              ${SUPPLIERS.map(s => {
+              ${supList.map(s => {
                 const p = item.prices[s.id];
                 const qty = getWsQty(item.id, s.id);
                 const isActiveCell = state.activeCell && state.activeCell.itemId === item.id && state.activeCell.supplierId === s.id;
@@ -5549,6 +5816,10 @@
         });
       });
 
+      const msBar = document.getElementById('manage-sellers-bar-text');
+      if (msBar) msBar.textContent = `${supList.length} seller${supList.length === 1 ? '' : 's'} feed this matrix`;
+      const msSub = document.getElementById('drawer-sellers-sub');
+      if (msSub) msSub.textContent = `${supList.length} sellers feed the price matrix`;
       updateWholesaleFooter();
     }
 
@@ -5559,7 +5830,7 @@
       let totalLines = 0;
 
       CATALOG.forEach(b => b.series.forEach(s => s.items.forEach(it => {
-        SUPPLIERS.forEach(sup => {
+        activeSuppliers().forEach(sup => {
           if (sid && sup.id !== sid) return;
           const qty = getWsQty(it.id, sup.id);
           if (qty > 0 && typeof it.prices[sup.id] === 'number') {
@@ -5571,7 +5842,7 @@
       })));
 
       if (sid) {
-        const supName = SUPPLIERS.find(s => s.id === sid).name;
+        const supName = (allSuppliers().find(s => s.id === sid) || { name: sid }).name;
         document.getElementById('ws-summary-top').textContent = `${supName}: $${totalCost.toFixed(2)}`;
         document.getElementById('ws-summary-sub').textContent = `${totalUnits} units · ${totalLines} flavours selected`;
         document.getElementById('btn-open-dispatch').textContent = `Send ${supName.split(' ')[0]} Order →`;
@@ -5587,7 +5858,7 @@
     // =========================================================
     function buildOrderSummaryData() {
       const sid = state.selectedSupplierId;
-      const targetSuppliers = sid ? SUPPLIERS.filter(s => s.id === sid) : SUPPLIERS;
+      const targetSuppliers = sid ? activeSuppliers().filter(s => s.id === sid) : activeSuppliers();
       const lines = [];
       let grandTotal = 0;
 
@@ -5665,6 +5936,530 @@
     // else waits behind the sign-in gate — bootApp (section 0) restores
     // the session, loads the catalog + counts from Supabase, and only
     // then renders. No data is fetched while signed out.
+
+    // =========================================================
+    // 9. PHASE 1 SHELL — admin drawer, Inventory browse, product
+    // sheet, Manage sellers, Restock drafts
+    // =========================================================
+    let scanContext = 'counts'; // 'inventory' while a scan starts on Inventory
+    let sheetItemId = null;
+    let sheetUnknownCode = null;
+    let storeEmployees = [];
+    let scanWrapHome = null;
+
+    // --- Admin drawer -------------------------------------------
+    function openAdminDrawer() {
+      renderSettings();
+      const d = document.getElementById('admin-drawer');
+      const sc = document.getElementById('drawer-scrim');
+      if (d) { d.classList.add('open'); d.setAttribute('aria-hidden', 'false'); }
+      if (sc) sc.classList.add('open');
+      loadStoreEmployees();
+    }
+
+    function closeAdminDrawer() {
+      const d = document.getElementById('admin-drawer');
+      const sc = document.getElementById('drawer-scrim');
+      if (d) { d.classList.remove('open'); d.setAttribute('aria-hidden', 'true'); }
+      if (sc) sc.classList.remove('open');
+    }
+
+    function drawerTaskTap() {
+      const n = document.getElementById('drawer-task-note');
+      if (n) n.style.display = '';
+    }
+
+    function drawerSwitchStore(id) {
+      closeAdminDrawer();
+      switchStore(id);
+    }
+
+    function renderDrawerChrome() {
+      const storeEl = document.getElementById('topbar-store');
+      if (storeEl) storeEl.textContent = activeStore ? activeStore.name : '—';
+      const email = (sbSession && sbSession.user && sbSession.user.email) || '';
+      const initial = email ? email.trim().charAt(0).toUpperCase() : 'R';
+      ['avatar-btn', 'drawer-avatar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = initial;
+      });
+      const nameEl = document.getElementById('drawer-user-name');
+      if (nameEl) nameEl.textContent = email || '—';
+      const mine = activeStore ? userStores.find(s => s.id === activeStore.id) : null;
+      const roleEl = document.getElementById('drawer-user-role');
+      if (roleEl) roleEl.textContent = mine ? (mine.role === 'owner' ? 'Owner · admin' : mine.role) : '—';
+      const list = document.getElementById('drawer-store-list');
+      if (list) {
+        list.innerHTML = userStores.map(s => {
+          const cur = activeStore && s.id === activeStore.id;
+          const ini = escHtml(s.name.split(/\s+/).map(w => w.charAt(0)).join('').slice(0, 2).toUpperCase());
+          return `<button type="button" class="drawer-row" ${cur ? 'disabled' : ''} onclick="drawerSwitchStore('${s.id}')">
+            <span class="drawer-row-icon">${ini}</span>
+            <span class="drawer-row-main">${escHtml(s.name)}<span class="drawer-row-sub">${s.role === 'owner' ? 'Owner' : 'Staff'}</span></span>
+            ${cur ? '<span class="drawer-check">✓</span>' : ''}
+          </button>`;
+        }).join('');
+      }
+      renderDrawerEmployees();
+    }
+
+    async function loadStoreEmployees() {
+      if (!activeStore) return;
+      try {
+        const rows = await sbSelectAll('store_members?select=user_id,role&store_id=eq.' + encodeURIComponent(activeStore.id));
+        storeEmployees = rows || [];
+      } catch (e) { storeEmployees = []; }
+      renderDrawerEmployees();
+    }
+
+    function renderDrawerEmployees() {
+      const list = document.getElementById('drawer-employee-list');
+      if (!list) return;
+      if (!storeEmployees.length) {
+        list.innerHTML = '<div class="drawer-note">Just you so far.</div>';
+        return;
+      }
+      const myId = sbSession && sbSession.user ? sbSession.user.id : null;
+      list.innerHTML = storeEmployees.map(m => {
+        const isMe = m.user_id === myId;
+        const name = isMe ? ((sbSession.user && sbSession.user.email) || 'You') : 'Team member';
+        const sub = m.role === 'owner' ? 'Owner · admin' : 'Can count · can receive · can’t order';
+        return `<div class="drawer-row"><span class="drawer-row-icon">${escHtml(name.charAt(0).toUpperCase())}</span><span class="drawer-row-main">${escHtml(name)}<span class="drawer-row-sub">${sub}</span></span></div>`;
+      }).join('');
+    }
+
+    // --- Inventory browse (no steppers — counting lives in
+    // Stock Counts; the same catalog helpers drive both) --------
+    function currentInvPath() {
+      if (!state.invPath) state.invPath = { category: null, brandId: null, seriesId: null };
+      return state.invPath;
+    }
+
+    function drillInvCategory(name) {
+      state.invPath = { category: name, brandId: null, seriesId: null };
+      saveState();
+      renderInventoryScreen();
+    }
+
+    function drillInvBrand(brandId) {
+      const path = currentInvPath();
+      const b = CATALOG.find(x => x.brandId === brandId);
+      if (!b) return;
+      let cat = path.category;
+      if (!cat || !brandsInCategory(cat).some(x => x.brand.brandId === brandId)) {
+        const first = b.series.flatMap(s => s.items)[0];
+        cat = first ? categoryOfItem(first) : null;
+      }
+      state.invPath = { category: cat, brandId, seriesId: null };
+      saveState();
+      renderInventoryScreen();
+    }
+
+    function drillInvSeries(seriesId) {
+      const path = currentInvPath();
+      path.seriesId = seriesId;
+      saveState();
+      renderInventoryScreen();
+    }
+
+    function drillInvBack() {
+      const path = currentInvPath();
+      if (path.seriesId) path.seriesId = null;
+      else if (path.brandId) path.brandId = null;
+      else if (path.category) path.category = null;
+      saveState();
+      renderInventoryScreen();
+    }
+
+    function drillInvToLevel(level) {
+      const path = currentInvPath();
+      if (level <= 0) { path.category = null; path.brandId = null; path.seriesId = null; }
+      else if (level === 1) { path.brandId = null; path.seriesId = null; }
+      else if (level === 2) { path.seriesId = null; }
+      saveState();
+      renderInventoryScreen();
+    }
+
+    function invRowHtml(item) {
+      const c = state.counts[item.id] || { hand: 0, order: 0 };
+      const bits = [`${c.hand} in hand`];
+      if (item.posQty != null) bits.push(`POS ${item.posQty}`);
+      // Low only once the product has actually been counted —
+      // an uncounted shelf is not a low shelf.
+      const low = Boolean(state.counts[item.id]) && c.hand <= 1;
+      return `<button type="button" class="inv-row" onclick="openProductSheet('${item.id}')">
+        ${thumbHtml(item)}
+        <span style="flex: 1; min-width: 0;"><span class="inv-row-name">${escHtml(item.name)}</span><span class="inv-row-meta">${low ? '<span class="low">Low · </span>' : ''}${escHtml(bits.join(' · '))}</span></span>
+        <span class="drawer-chev">›</span>
+      </button>`;
+    }
+
+    function renderInventoryScreen() {
+      renderPendingReview();
+      const container = document.getElementById('inv-list-container');
+      if (!container) return;
+      const crumbEl = document.getElementById('inv-breadcrumb');
+      const metaEl = document.getElementById('inv-meta');
+      const searchEl = document.getElementById('inv-search-input');
+      const query = searchEl ? (searchEl.value || '').trim() : '';
+
+      if (query) {
+        const hits = searchCatalogItems(query, 60);
+        if (crumbEl) crumbEl.textContent = 'Inventory';
+        if (metaEl) metaEl.textContent = hits.length + (hits.length === 1 ? ' match' : ' matches');
+        container.innerHTML = hits.length
+          ? hits.map(h => invRowHtml(h.item)).join('')
+          : '<div class="drawer-note">No matches in the catalog.</div>';
+        return;
+      }
+
+      const path = currentInvPath();
+      const cats = catalogCategories();
+      if (path.category && !cats.some(c => c.name === path.category)) {
+        path.category = null; path.brandId = null; path.seriesId = null;
+      }
+      let pathBrand = null, pathSeries = null, pathBrandCount = 0;
+      if (path.category && path.brandId) {
+        const hit = brandsInCategory(path.category).find(x => x.brand.brandId === path.brandId);
+        if (hit) { pathBrand = hit.brand; pathBrandCount = hit.itemCount; }
+        else { path.brandId = null; path.seriesId = null; }
+      }
+      if (pathBrand && path.seriesId) {
+        const hitS = seriesInBrandCategory(pathBrand, path.category).find(x => x.series.seriesId === path.seriesId);
+        if (hitS) pathSeries = hitS.series;
+        else path.seriesId = null;
+      }
+
+      const totalItems = cats.reduce((n, c) => n + c.itemCount, 0);
+      const crumbs = [`<button type="button" class="crumb-btn" onclick="drillInvToLevel(0)">Inventory</button>`];
+      let crumbCount = totalItems;
+      if (path.category) {
+        crumbs.push(`<button type="button" class="crumb-btn" onclick="drillInvToLevel(1)">${escHtml(path.category)}</button>`);
+        crumbCount = (cats.find(c => c.name === path.category) || { itemCount: 0 }).itemCount;
+      }
+      if (pathBrand) {
+        crumbs.push(`<button type="button" class="crumb-btn" onclick="drillInvToLevel(2)">${escHtml(pathBrand.brandName)}</button>`);
+        crumbCount = pathBrandCount;
+      }
+      if (pathSeries) {
+        crumbs.push(`<span class="crumb-current">${escHtml(pathSeries.seriesName)}</span>`);
+        crumbCount = pathSeries.items.filter(it => categoryOfItem(it) === path.category).length;
+      }
+      if (crumbEl) crumbEl.innerHTML = (path.category || pathBrand || pathSeries)
+        ? `<button type="button" class="crumb-back-btn" onclick="drillInvBack()" aria-label="Back one level">‹</button> ` + crumbs.join(' › ')
+        : crumbs.join(' › ');
+      if (metaEl) metaEl.textContent = `${crumbCount} products`;
+
+      if (!path.category) {
+        container.innerHTML = `<div class="count-tile-grid">${cats.map(c =>
+          countTileHtml(c.name, c.itemCount, c.coverImg, `drillInvCategory('${jsStr(c.name)}')`)).join('')}</div>
+          <button type="button" class="inv-add-tile" onclick="openAddItemPage()">
+            <span class="drawer-row-icon">+</span>
+            <span class="drawer-row-main">Add item<span class="drawer-row-sub">Photo, name, barcode — goes to review as pending</span></span>
+            <span class="drawer-chev">›</span>
+          </button>`;
+      } else if (!pathBrand) {
+        container.innerHTML = `<div class="count-tile-grid">${brandsInCategory(path.category).map(x =>
+          countTileHtml(x.brand.brandName, x.itemCount, x.coverImg, `drillInvBrand('${x.brand.brandId}')`)).join('')}</div>`;
+      } else if (!pathSeries) {
+        container.innerHTML = `<div class="count-tile-grid">${seriesInBrandCategory(pathBrand, path.category).map(x =>
+          countTileHtml(x.series.seriesName, x.itemCount, x.coverImg, `drillInvSeries('${x.series.seriesId}')`)).join('')}</div>`;
+      } else {
+        const items = pathSeries.items.filter(it => categoryOfItem(it) === path.category);
+        container.innerHTML = items.map(it => invRowHtml(it)).join('');
+      }
+    }
+
+    // Manual Add item (no scanned code): the same full-page form
+    // as a scanned new entry; saving sends it to Review as
+    // pending, and no barcode assignment is written.
+    function openAddItemPage() {
+      hideLearnPicker();
+      newProductDraft = { code: '' };
+      editTargetId = null;
+      editPhotoDataUrl = null;
+      editPhotoRemoved = false;
+      document.getElementById('np-title').textContent = 'Add item';
+      document.getElementById('edit-barcode-line').textContent = 'Barcode — · none yet';
+      document.getElementById('edit-barcode-line').style.display = '';
+      document.getElementById('edit-code-section').style.display = 'none';
+      stopEditorScan();
+      codeConflictApproved = false;
+      hideCodeConflict();
+      document.getElementById('edit-name').value = '';
+      document.getElementById('edit-brand').value = 'scanned';
+      document.getElementById('edit-brand-custom').value = '';
+      syncEditBrandCustom();
+      document.getElementById('edit-series').value = '';
+      document.getElementById('edit-price').value = '';
+      renderEditPhotoPreview();
+      document.getElementById('edit-photo-error').style.display = 'none';
+      showNpSaveError('');
+      refreshEditSeriesSuggestions();
+      showNewProductPage();
+    }
+
+    // --- Product bottom sheet ------------------------------------
+    // Decorative barcode graphic: bar widths derive from the
+    // code's digits so each code draws a distinct pattern; the
+    // number beside it is the code itself.
+    function barcodeGraphicHtml(code) {
+      const digits = String(code || '').replace(/\D/g, '');
+      if (!digits) return '';
+      let bars = '';
+      for (let i = 0; i < digits.length; i++) {
+        const d = digits.charCodeAt(i) - 48;
+        bars += `<i style="width:${(d % 3) + 1}px"></i><b style="width:${(d % 2) + 1}px"></b><i style="width:${((d + 1) % 3) + 1}px"></i><b style="width:${((d + 2) % 2) + 1}px"></b>`;
+      }
+      return `<span class="bc-bars" aria-hidden="true">${bars}</span>`;
+    }
+
+    function sheetActionHtml(title, sub, onclick) {
+      return `<button type="button" class="sheet-action" onclick="${onclick}"><span><span class="sheet-action-title">${title}</span><span class="sheet-action-sub">${sub}</span></span><span class="drawer-chev">›</span></button>`;
+    }
+
+    function openProductSheet(itemId) {
+      const found = findCatalogItemById(itemId);
+      if (!found) return;
+      sheetItemId = itemId;
+      sheetUnknownCode = null;
+      const { brand, series, item } = found;
+      const c = state.counts[item.id] || { hand: 0, order: 0 };
+      const code = codeForItem(item);
+      const best = getBestPrice(item.prices);
+      document.getElementById('sheet-content').innerHTML = `
+        <div class="sheet-head">${thumbHtml(item)}<div style="min-width: 0;"><div class="sheet-name">${escHtml(item.name)}</div><div class="sheet-sub">${escHtml(brand.brandName)} · ${escHtml(series.seriesName)}</div></div></div>
+        ${code
+          ? `<div class="sheet-barcode">${barcodeGraphicHtml(code)}<span class="bc-num">${escHtml(code)}</span></div>`
+          : '<div class="sheet-barcode"><span class="sheet-sub">No barcode yet</span></div>'}
+        <div class="sheet-facts">
+          <div class="sheet-fact"><div class="sheet-fact-label">POS says</div><div class="sheet-fact-value">${item.posQty != null ? item.posQty : '—'}</div></div>
+          <div class="sheet-fact"><div class="sheet-fact-label">Last count</div><div class="sheet-fact-value">${c.hand} in hand</div></div>
+          <div class="sheet-fact"><div class="sheet-fact-label">Best price</div><div class="sheet-fact-value">${typeof best === 'number' ? '$' + best.toFixed(2) + ' / box' : '—'}</div></div>
+        </div>
+        ${sheetActionHtml('Count it', 'Adds it to the Stock Counts session', 'sheetCountIt()')}
+        ${sheetActionHtml('Edit item', 'Name, brand, series, price, photo', 'sheetEditItem()')}
+        ${sheetActionHtml('Assign barcode', 'Link a different code to this product', 'sheetAssignBarcode()')}`;
+      document.getElementById('product-sheet').classList.add('open');
+    }
+
+    function openUnknownSheet(code) {
+      sheetItemId = null;
+      sheetUnknownCode = code;
+      document.getElementById('sheet-content').innerHTML = `
+        <div class="sheet-head"><div class="flavor-thumb"><span class="no-photo">?</span></div><div><div class="sheet-name">Not in the catalog</div><div class="sheet-sub">This code isn’t linked to any product yet</div></div></div>
+        <div class="sheet-barcode">${barcodeGraphicHtml(code)}<span class="bc-num">${escHtml(code)}</span></div>
+        ${sheetActionHtml('Add as new item', 'Opens the Add item form with this code filled in', 'sheetAddNew()')}
+        ${sheetActionHtml('Assign to existing product', 'Pick the product this code belongs to', 'sheetAssignExisting()')}
+        ${sheetActionHtml('Ignore it', 'Not ours — close and keep scanning', 'sheetIgnore()')}`;
+      document.getElementById('product-sheet').classList.add('open');
+    }
+
+    function closeProductSheet(e) {
+      if (e && e.target && e.target.id !== 'product-sheet') return;
+      const el = document.getElementById('product-sheet');
+      if (el) el.classList.remove('open');
+    }
+
+    function sheetCountIt() {
+      const id = sheetItemId;
+      closeProductSheet();
+      if (!id) return;
+      const f = findCatalogItemById(id);
+      if (f) { state.selectedBrandId = f.brand.brandId; drillPathToItem(id); }
+      state.scannedItemId = id;
+      state.expandedItemId = id;
+      saveState();
+      switchTab('counts');
+    }
+
+    function sheetEditItem() {
+      const id = sheetItemId;
+      closeProductSheet();
+      if (id) openEditSheet(id);
+    }
+
+    function sheetAssignBarcode() {
+      // The barcode section lives on the product's edit page
+      // (type or scan a code onto the product) — same flow the
+      // tile's Edit button has always used.
+      const id = sheetItemId;
+      closeProductSheet();
+      if (id) openEditSheet(id);
+    }
+
+    function sheetAddNew() {
+      closeProductSheet();
+      openNewEntryFromSheet();
+    }
+
+    function sheetAssignExisting() {
+      const code = sheetUnknownCode;
+      closeProductSheet();
+      switchTab('counts');
+      if (code) { showUnknownSheet(code); showAssignView(); }
+    }
+
+    function sheetIgnore() {
+      closeProductSheet();
+      ignoreScannedCode();
+    }
+
+    // --- Inventory camera scan -----------------------------------
+    // The camera machinery (and its video element) belongs to the
+    // Stock Counts header; scanning from Inventory borrows the
+    // video wrap into a full-screen overlay and puts it back when
+    // the scan ends. handleBarcodeScan routes the result to the
+    // product sheet while scanContext is 'inventory'.
+    function openInvScan() {
+      scanContext = 'inventory';
+      const wrap = document.getElementById('scan-video-wrap');
+      const slot = document.getElementById('inv-scan-slot');
+      if (wrap && slot) {
+        if (!scanWrapHome) scanWrapHome = { parent: wrap.parentNode, next: wrap.nextSibling };
+        slot.appendChild(wrap);
+      }
+      document.getElementById('inv-scan-overlay').classList.add('open');
+      startCameraScan();
+    }
+
+    function closeInvScan() {
+      const ov = document.getElementById('inv-scan-overlay');
+      if (ov && ov.classList.contains('open')) {
+        stopCameraScan();
+        ov.classList.remove('open');
+      }
+      restoreScanWrap();
+      if (scanContext === 'inventory') scanContext = 'counts';
+    }
+
+    function restoreScanWrap() {
+      const wrap = document.getElementById('scan-video-wrap');
+      if (wrap && scanWrapHome && wrap.parentNode !== scanWrapHome.parent) {
+        scanWrapHome.parent.insertBefore(wrap, scanWrapHome.next);
+      }
+    }
+
+    // --- Stock Counts session commit points ----------------------
+    // Counts autosave to the database as they are tapped (the
+    // existing behaviour); these buttons close the session out:
+    // back to Inventory, or on to the Wholesaler comparison.
+    function saveCountSession(proceed) {
+      if (proceed) switchTab('wholesale');
+      else switchTab('inventory');
+    }
+
+    // --- Manage sellers ------------------------------------------
+    // The seeded four (SUPPLIERS) plus sellers added here; removed
+    // sellers keep their saved prices — they only leave the
+    // matrix. The suppliers table has no website/active columns,
+    // so the list is managed in the app's local UI state until a
+    // schema migration gives it a server home.
+    function allSuppliers() {
+      const extra = (state.localSuppliers || []).filter(ls => !SUPPLIERS.some(s => s.id === ls.id));
+      return SUPPLIERS.concat(extra);
+    }
+
+    function activeSuppliers() {
+      const hidden = state.hiddenSuppliers || [];
+      return allSuppliers().filter(s => !hidden.includes(s.id));
+    }
+
+    function supplierPricedRows(appId) {
+      const dbRow = (dbSuppliers || []).find(r => String(r.name || '').toLowerCase() === appId);
+      if (!dbRow) return 0;
+      return (dbPriceRows || []).filter(r => String(r.supplier_id) === String(dbRow.id)).length;
+    }
+
+    function openSellersView() {
+      switchTab('sellers');
+    }
+
+    function renderSellers() {
+      const list = document.getElementById('sellers-list');
+      if (!list) return;
+      const hidden = state.hiddenSuppliers || [];
+      list.innerHTML = allSuppliers().map(s => {
+        const removed = hidden.includes(s.id);
+        const isLocal = (state.localSuppliers || []).some(ls => ls.id === s.id);
+        const meta = isLocal
+          ? '0 priced rows · just added by you — no prices yet, so the matrix shows “—” for them'
+          : `${supplierPricedRows(s.id)} priced rows in the matrix · prices fetched by Buddy`;
+        return `<div class="seller-card ${removed ? 'removed' : ''}">
+          <div class="seller-top"><span class="seller-name">${escHtml(s.name)}</span><span class="seller-status">${removed ? 'Removed' : 'Active'}</span></div>
+          <div class="seller-meta">${escHtml(meta)}</div>
+          <button type="button" class="${removed ? 'btn-mini-blue' : 'btn-mini-outline'}" onclick="toggleSellerRemoved('${s.id}')">${removed ? 'Restore' : 'Remove from matrix'}</button>
+        </div>`;
+      }).join('');
+    }
+
+    function toggleSellerRemoved(id) {
+      const hidden = state.hiddenSuppliers || (state.hiddenSuppliers = []);
+      const i = hidden.indexOf(id);
+      if (i >= 0) hidden.splice(i, 1);
+      else {
+        hidden.push(id);
+        if (state.selectedSupplierId === id) { state.selectedSupplierId = null; state.activeCell = null; }
+      }
+      saveState();
+      renderSellers();
+      renderWholesaleTable();
+    }
+
+    function addSeller() {
+      const nameEl = document.getElementById('seller-name');
+      const webEl = document.getElementById('seller-website');
+      const name = (nameEl.value || '').trim();
+      if (!name) { nameEl.focus(); return; }
+      let id = slugify(name);
+      if (allSuppliers().some(s => s.id === id)) id = id + '-' + Math.floor(Date.now() / 1000);
+      state.localSuppliers = state.localSuppliers || [];
+      state.localSuppliers.push({ id, name, website: (webEl.value || '').trim() });
+      nameEl.value = '';
+      webEl.value = '';
+      saveState();
+      renderSellers();
+      renderWholesaleTable();
+    }
+
+    // --- Restock: draft POs from Wholesaler picks ----------------
+    function renderRestock() {
+      const list = document.getElementById('restock-list');
+      if (!list) return;
+      const { lines, grandTotal } = buildOrderSummaryData();
+      const note = '<div class="drawer-note">Receiving — scanning boxes in against a PO, partial deliveries included — arrives in the next phase.</div>';
+      if (!lines.length) {
+        list.innerHTML = `<div class="po-card dim"><span class="drawer-row-icon">+</span><span><span class="po-title">No draft yet</span><span class="po-sub">Compare prices in Wholesaler, then send the picks here as a draft PO</span></span></div>` + note;
+        return;
+      }
+      const boxes = lines.reduce((n, g) => n + g.items.reduce((m, i) => m + i.qty, 0), 0);
+      const supNames = lines.map(g => g.supplier).join(' + ');
+      list.innerHTML = `<button type="button" class="po-card" onclick="openDispatchModal()"><span class="drawer-row-icon">▤</span><span><span class="po-title">Draft PO · from Wholesaler</span><span class="po-sub">$${grandTotal.toFixed(2)} · ${boxes} boxes · ${escHtml(supNames)} · owner sends it</span></span><span class="po-status">Draft</span></button>` + note;
+    }
+
+    // Inventory search + scan wiring (the shared search behaviour:
+    // typing filters product rows; a typed code + Enter scans).
+    (function initInventoryListeners() {
+      const invInput = document.getElementById('inv-search-input');
+      if (invInput) {
+        invInput.addEventListener('input', () => renderInventoryScreen());
+        invInput.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter') return;
+          const v = invInput.value.trim();
+          if (!v) return;
+          if (findItemByBarcode(v) || /^[0-9][0-9\- ]{5,}$/.test(v)) {
+            e.preventDefault();
+            scanContext = 'inventory';
+            handleBarcodeScan(v);
+            invInput.value = '';
+            renderInventoryScreen();
+          }
+        });
+      }
+      const invCam = document.getElementById('btn-inv-camera-scan');
+      if (invCam) invCam.addEventListener('click', () => { ensureScanAudio(); openInvScan(); });
+    })();
+
     initScannerListeners();
     bootApp();
   </script>
