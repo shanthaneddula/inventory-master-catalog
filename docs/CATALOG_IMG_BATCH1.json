@@ -1,0 +1,305 @@
+{
+ "batch": 1,
+ "series": "Geek Bar Pulse",
+ "date": "2026-12-07",
+ "source": "https://www.geekbar.com/product/pulse.html",
+ "before": {
+  "seriesMissing": 59,
+  "catalogMissing": 274
+ },
+ "after": {
+  "seriesMissing": 2,
+  "catalogMissing": 217
+ },
+ "unmatched": [
+  50152,
+  50153
+ ],
+ "images": [
+  {
+   "id": 50001,
+   "flavor": "Strawberry Kiwi",
+   "img": "https://oss.geekbar.com/products/pulse/20251105/2.png"
+  },
+  {
+   "id": 50002,
+   "flavor": "Raspberry Watermelon",
+   "img": "https://oss.geekbar.com/products/pulse/20251105/3.png"
+  },
+  {
+   "id": 50003,
+   "flavor": "Punch",
+   "img": "https://oss.geekbar.com/products/pulse/20251105/4.png"
+  },
+  {
+   "id": 50004,
+   "flavor": "Banana Ice",
+   "img": "https://oss.geekbar.com/products/pulse/20251105/5.png"
+  },
+  {
+   "id": 50005,
+   "flavor": "Peach Lemonade",
+   "img": "https://oss.geekbar.com/products/pulse/20251105/6.png"
+  },
+  {
+   "id": 50006,
+   "flavor": "Watermelon Ice",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Watermelon%20Ice.png"
+  },
+  {
+   "id": 50007,
+   "flavor": "Fcuking FAB",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/fcukin%20FAB.png"
+  },
+  {
+   "id": 50008,
+   "flavor": "Wild Berry Savers",
+   "img": "https://oss.geekbar.com/products/pulse/20250421/img1.png"
+  },
+  {
+   "id": 50009,
+   "flavor": "Strawberry Savers",
+   "img": "https://oss.geekbar.com/products/pulse/20250421/img2.png"
+  },
+  {
+   "id": 50010,
+   "flavor": "Pineapple Savers",
+   "img": "https://oss.geekbar.com/products/pulse/20250421/img3.png"
+  },
+  {
+   "id": 50011,
+   "flavor": "Orange Mint Savers",
+   "img": "https://oss.geekbar.com/products/pulse/20250421/img4.png"
+  },
+  {
+   "id": 50012,
+   "flavor": "Drop Sour Savers",
+   "img": "https://oss.geekbar.com/products/pulse/20250421/img5.png"
+  },
+  {
+   "id": 50013,
+   "flavor": "Icey Mintz",
+   "img": "https://oss.geekbar.com/uploads/image/editor/202501031535227027_307X288.png"
+  },
+  {
+   "id": 50014,
+   "flavor": "Creamy Mintz",
+   "img": "https://oss.geekbar.com/uploads/image/editor/202501031535375904_307X288.png"
+  },
+  {
+   "id": 50015,
+   "flavor": "Black Mintz",
+   "img": "https://oss.geekbar.com/uploads/image/editor/202501031535494398_307X288.png"
+  },
+  {
+   "id": 50016,
+   "flavor": "Stone Mintz",
+   "img": "https://oss.geekbar.com/uploads/image/editor/202501031536045956_307X288.png"
+  },
+  {
+   "id": 50017,
+   "flavor": "Pepper Mintz",
+   "img": "https://oss.geekbar.com/uploads/image/editor/202501031536204349_307X288.png"
+  },
+  {
+   "id": 50018,
+   "flavor": "Haunted Blueberry",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202409201126362002_354X288.jpg"
+  },
+  {
+   "id": 50019,
+   "flavor": "Spooky Vanilla",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202409201126505602_354X288.jpg"
+  },
+  {
+   "id": 50020,
+   "flavor": "Sour Cranapple",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202408281011474647_299X288.png"
+  },
+  {
+   "id": 50021,
+   "flavor": "Sour Gush",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202408281012041970_299X288.png"
+  },
+  {
+   "id": 50022,
+   "flavor": "Sour Blue Dust",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202408281011114495_299X288.png"
+  },
+  {
+   "id": 50023,
+   "flavor": "Sour Strawberry",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202408281012209287_299X288.png"
+  },
+  {
+   "id": 50024,
+   "flavor": "Sour Watermelon Drop",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202408281012341545_299X288.png"
+  },
+  {
+   "id": 50025,
+   "flavor": "Frozen Strawberry",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/1/Frozen%20Strawberry.png"
+  },
+  {
+   "id": 50026,
+   "flavor": "Frozen Pina Colada",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/1/Frozen%20Pina%20Colada.png"
+  },
+  {
+   "id": 50027,
+   "flavor": "Frozen Cherry Apple",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/1/Frozen%20Cherry%20Apple.png"
+  },
+  {
+   "id": 50028,
+   "flavor": "Frozen Blackberry Fab",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/1/Frozen%20Blackberry%20Fab.png"
+  },
+  {
+   "id": 50029,
+   "flavor": "Frozen Watermelon",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/1/Frozen%20Watermelon.png"
+  },
+  {
+   "id": 50030,
+   "flavor": "Frozen White Grape",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/1/Frozen%20White%20Grape.png"
+  },
+  {
+   "id": 50031,
+   "flavor": "Sour Apple B-Pop",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Sour%20Apple%20B%20-%20Pop.png"
+  },
+  {
+   "id": 50032,
+   "flavor": "Grape Lemon",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Grape%20Lemon.png"
+  },
+  {
+   "id": 50033,
+   "flavor": "Orange Creamsicle",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Orange%20Creamsicle.png"
+  },
+  {
+   "id": 50034,
+   "flavor": "Dragon Melon",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Dragon%20Melon.png"
+  },
+  {
+   "id": 50035,
+   "flavor": "OMG B-Pop",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/OMG%20B%20-%20Pop.png"
+  },
+  {
+   "id": 50036,
+   "flavor": "Grape B-Pop",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Grape%20B%20-%20Pop.png"
+  },
+  {
+   "id": 50037,
+   "flavor": "Crazy Melon",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Crazy%20Melon.png"
+  },
+  {
+   "id": 50038,
+   "flavor": "Black Cherry",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Black%20Cherry.png"
+  },
+  {
+   "id": 50039,
+   "flavor": "Blueberry Watermelon",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Blueberry%20Watermelon.png"
+  },
+  {
+   "id": 50040,
+   "flavor": "Berry Bliss",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Berry%20Bliss.png"
+  },
+  {
+   "id": 50041,
+   "flavor": "Cherry Bomb",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Cherry%20Bomb.png"
+  },
+  {
+   "id": 50042,
+   "flavor": "Blue Mint",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/2/Blue%20Mint.png"
+  },
+  {
+   "id": 50043,
+   "flavor": "Cool Mint",
+   "img": "https://oss.geekbar.com/uploads/upload/upload/202408281011265585_650X650.png"
+  },
+  {
+   "id": 50044,
+   "flavor": "Tropical Rainbow Blast",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Tropical%20Rainbow%20Blast.png"
+  },
+  {
+   "id": 50045,
+   "flavor": "White Gummy Ice",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/White%20Gummy%20Ice.png"
+  },
+  {
+   "id": 50046,
+   "flavor": "Strawberry Mango",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Strawberry%20Mango.png"
+  },
+  {
+   "id": 50047,
+   "flavor": "Sour Apple Ice",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Sour%20Apple%20Ice.png"
+  },
+  {
+   "id": 50048,
+   "flavor": "Strawberry Banana",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Strawberry%20Banana.png"
+  },
+  {
+   "id": 50049,
+   "flavor": "Miami Mint",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Miami%20Mint.png"
+  },
+  {
+   "id": 50050,
+   "flavor": "Pink Lemonade",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Pink%20Lemonade.png"
+  },
+  {
+   "id": 50051,
+   "flavor": "Mexico Mango",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Mexico%20Mango.png"
+  },
+  {
+   "id": 50052,
+   "flavor": "B-Pop",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/B%20-%20Pop.png"
+  },
+  {
+   "id": 50053,
+   "flavor": "Juicy Peach Ice",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Juicy%20Peach%20Ice.png"
+  },
+  {
+   "id": 50054,
+   "flavor": "Meta Moon",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Meta%20Moon.png"
+  },
+  {
+   "id": 50055,
+   "flavor": "California Cherry",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/California%20Cherry.png"
+  },
+  {
+   "id": 50056,
+   "flavor": "Blue Razz Ice",
+   "img": "https://oss.geekbar.com/products/meloso-ultra/3/Blue%20Razz%20Ice.png"
+  },
+  {
+   "id": 50057,
+   "flavor": "Strawberry B-Pop",
+   "img": "https://oss.geekbar.com/uploads/image/editor/202407291905116390_650X650.png"
+  }
+ ]
+}
