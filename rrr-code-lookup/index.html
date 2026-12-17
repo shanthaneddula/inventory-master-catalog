@@ -54,8 +54,8 @@ function card(d){
 function render(){
   const needle = q.value.trim().toLowerCase();
   if(!needle){
-    count.textContent = DATA.length + ' items loaded. Start typing a code above.';
-    results.innerHTML = '<div class="empty">Enter a code to see price, quantity and image.</div>';
+    count.textContent = 'All ' + DATA.length + ' items:';
+    results.innerHTML = DATA.map(card).join('');
     return;
   }
   const exact = DATA.filter(d => (d.code||'').toLowerCase() === needle);
