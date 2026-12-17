@@ -9,16 +9,39 @@
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#fff;color:#000}
 header{position:sticky;top:0;background:#fff;border-bottom:2px solid #000;padding:12px 12px 10px;z-index:10}
 h1{font-size:19px;margin:0 0 2px}
-.sub{font-size:13px;color:#555;margin:0 0 8px}
-#q{width:100%;font-size:20px;padding:14px 12px;border:2px solid #000;border-radius:10px;outline:none}
-.hint{font-size:13px;color:#555;margin-top:8px}
+.sub{font-size:12px;color:#555;margin:0 0 8px}
+#q{width:100%;font-size:19px;padding:12px;border:2px solid #000;border-radius:10px;outline:none}
+.howto{font-size:13px;color:#555;margin-top:8px}
+.howto summary{font-weight:700;color:#000;font-size:13px;cursor:pointer}
+.howto p{margin:6px 0 0;line-height:1.45}
 .progress{font-size:15px;font-weight:700;margin-top:8px}
+.tabs{display:flex;gap:8px;margin-top:10px}
+.tabs button{flex:1;font-size:15px;font-weight:700;padding:10px;border-radius:10px;border:2px solid #000;background:#fff;color:#000}
+.tabs button.on{background:#000;color:#fff}
+@media (prefers-color-scheme: dark){
+body{background:#111;color:#f2f2f2}
+header{background:#111;border-bottom-color:#f2f2f2}
+.sub,.howto,.sync,.count,.src{color:#aaa}
+.howto summary{color:#f2f2f2}
+#q{background:#000;color:#fff;border-color:#f2f2f2}
+.card{border-color:#888;background:#1a1a1a}
+.card.confirmed{border-color:#2ecc71;background:#122b16}
+.card.flagged{border-color:#ff5555;background:#2b1212}
+.code{background:#f2f2f2;color:#000}
+.tagrow input,.countrow input{background:#000;color:#fff;border-color:#f2f2f2}
+.tabs button{background:#111;color:#f2f2f2;border-color:#f2f2f2}
+.tabs button.on{background:#f2f2f2;color:#000}
+#submitbar{background:#111;border-top-color:#f2f2f2}
+#sharepage{background:#111;color:#f2f2f2;border-color:#f2f2f2}
+#summary{background:#1a1a1a;border-color:#888}
+#summary button{background:#111;color:#f2f2f2;border-color:#f2f2f2}
+}
 main{padding:10px 12px 30px;max-width:640px;margin:0 auto}
 .card{display:flex;gap:12px;border:1.5px solid #000;border-radius:12px;padding:10px;margin-bottom:10px;align-items:flex-start}
 .card.confirmed{border-color:#0a7d00;background:#f2fbf2}
 .card.flagged{border-color:#cc0000;background:#fff5f5}
-.card img{width:100px;height:100px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff;flex:none}
-.noimg{width:100px;height:100px;flex:none;border:1px dashed #999;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#777;font-size:13px;text-align:center;padding:6px}
+.card img{width:84px;height:84px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff;flex:none}
+.noimg{width:84px;height:84px;flex:none;border:1px dashed #999;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#777;font-size:12px;text-align:center;padding:6px}
 .name{font-size:16px;font-weight:700;line-height:1.25}
 .code{font-size:14px;font-weight:700;background:#000;color:#fff;display:inline-block;padding:2px 8px;border-radius:6px;margin:5px 0}
 .meta{font-size:15px;line-height:1.45}
@@ -36,9 +59,9 @@ main{padding:10px 12px 30px;max-width:640px;margin:0 auto}
 .src{font-size:12px;color:#666;margin-top:4px}
 .empty{font-size:16px;color:#555;padding:24px 6px;text-align:center}
 .count{font-size:13px;color:#555;margin:4px 0 10px}
-#submitbar{position:sticky;bottom:0;background:#fff;border-top:2px solid #000;padding:10px 12px}
-#submit{width:100%;font-size:18px;font-weight:800;padding:14px;border-radius:11px;border:2px solid #000;background:#000;color:#fff}
-#sharepage{width:100%;font-size:16px;font-weight:700;padding:12px;border-radius:11px;border:2px solid #000;background:#fff;color:#000;margin-top:8px}
+#submitbar{position:sticky;bottom:0;background:#fff;border-top:2px solid #000;padding:10px 12px;display:flex;gap:8px}
+#submit{flex:1;font-size:15px;font-weight:800;padding:11px;border-radius:11px;border:2px solid #000;background:#000;color:#fff}
+#sharepage{flex:1;font-size:15px;font-weight:700;padding:11px;border-radius:11px;border:2px solid #000;background:#fff;color:#000}
 #summary{display:none;border:1.5px solid #000;border-radius:12px;padding:12px;margin-bottom:12px}
 #summary pre{white-space:pre-wrap;font-size:13px;max-height:300px;overflow:auto}
 #summary button{font-size:15px;font-weight:700;padding:9px 14px;border-radius:9px;border:1.5px solid #000;background:#fff;color:#000;margin-right:8px}
@@ -49,8 +72,9 @@ main{padding:10px 12px 30px;max-width:640px;margin:0 auto}
 <h1>RRR Code Lookup</h1>
 <p class="sub">Order #1418 (Dec 9, 2026) + Invoice #19881 (Dec 11, 2026) — Z Smoke Shop</p>
 <input id="q" type="text" inputmode="search" placeholder="Enter code or product name…" autocomplete="off" autocapitalize="characters">
-<div class="hint">Tag price = cost × 2 + 20%. Glass / nectar items under $10 tag at $9.99. Rest rounded to display prices (.99). Check each tag price — just type numbers, no dot needed (999 becomes $9.99). Enter the count you actually received, then tap Confirm. Not sure about an item? Tap Flag. Every Confirm / Flag saves to the shared list right away, so Shanthan sees it live.</div>
+<details class="howto"><summary>How it works</summary><p>Tag price = cost × 2 + 20%. Glass / nectar items under $10 tag at $9.99. Rest rounded to display prices (.99). Check each tag price — just type numbers, no dot needed (999 becomes $9.99). Enter the count you actually received, then tap Confirm. Not sure about an item? Tap Flag. Confirmed items move to the Done tab. Every Confirm / Flag saves to the shared list right away, so Shanthan sees it live.</p></details>
 <div class="progress" id="progress"></div><div class="sync" id="syncstatus">Loading shared list…</div>
+<div class="tabs"><button id="tab-todo" class="on">To do</button><button id="tab-done">Done ✓</button></div>
 </header>
 <main>
 <div class="count" id="count"></div>
@@ -92,9 +116,15 @@ function stats(){
   DATA.forEach((d, i) => { const s = effState(d, i); if (s && s.confirmed) c++; if (s && s.flagged) f++; });
   return {c, f};
 }
+let currentTab = 'todo';
 function updateProgress(){
   const s = stats();
   progress.textContent = 'Confirmed: ' + s.c + ' / ' + DATA.length + '   ·   Flagged: ' + s.f;
+  const tt = document.getElementById('tab-todo'), td = document.getElementById('tab-done');
+  if (tt) tt.textContent = 'To do · ' + (DATA.length - s.c);
+  if (td) td.textContent = 'Done ✓ · ' + s.c;
+  if (tt) tt.classList.toggle('on', currentTab === 'todo');
+  if (td) td.classList.toggle('on', currentTab === 'done');
 }
 function cardHTML(d, i){
   const k = keyOf(d, i);
@@ -122,6 +152,7 @@ async function fetchRemote(){
     const r = await fetch(SB_URL + '/rest/v1/rrr_tag_reviews?select=*', {headers:{apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY}});
     if (!r.ok) throw new Error('load ' + r.status);
     const rows = await r.json();
+    window.__remoteSeen = new Set(rows.map(row => row.item_index));
     rows.forEach(row => {
       const d = DATA[row.item_index]; if (!d) return;
       state[keyOf(d, row.item_index)] = {tag: row.tag_price !== null ? Number(row.tag_price) : undefined, countReceived: row.count_received, confirmed: row.status === 'confirmed', flagged: row.status === 'flagged', remote:true};
@@ -154,12 +185,24 @@ function applyFilter(){
   DATA.forEach((d, i) => {
     const el = document.getElementById('card-' + i);
     if (!el) return;
-    const hit = !needle || (d.code || '').toLowerCase().includes(needle) || d.name.toLowerCase().includes(needle);
+    const s = effState(d, i);
+    let hit;
+    if (needle) {
+      hit = (d.code || '').toLowerCase().includes(needle) || d.name.toLowerCase().includes(needle);
+    } else {
+      hit = (currentTab === 'done') ? !!s.confirmed : !s.confirmed;
+    }
     el.style.display = hit ? 'flex' : 'none';
     if (hit) shown++;
   });
-  count.textContent = needle ? shown + ' match' + (shown === 1 ? '' : 'es') : 'All ' + DATA.length + ' items:';
+  count.textContent = needle ? shown + ' match' + (shown === 1 ? '' : 'es') + ' (searching all items)'
+    : (currentTab === 'done' ? shown + ' done' : shown + ' to do');
+  if (!needle && shown === 0) {
+    count.textContent = currentTab === 'done' ? 'Nothing confirmed yet — confirmed items land here.' : 'All done 🎉 — everything is in the Done tab.';
+  }
 }
+document.getElementById('tab-todo').addEventListener('click', function(){ currentTab = 'todo'; updateProgress(); applyFilter(); window.scrollTo(0, 0); });
+document.getElementById('tab-done').addEventListener('click', function(){ currentTab = 'done'; updateProgress(); applyFilter(); window.scrollTo(0, 0); });
 q.addEventListener('input', applyFilter);
 results.addEventListener('click', function(e){
   const btn = e.target.closest('button'); if (!btn) return;
@@ -229,8 +272,24 @@ document.getElementById('submit').addEventListener('click', function(){
     if (navigator.clipboard) { navigator.clipboard.writeText(text); this.textContent = 'Copied ✓'; }
   });
 });
+let mergedOnce = false;
+async function pushLocalExtras(){
+  // Items confirmed/flagged on this phone but not yet in the shared list get uploaded once.
+  const seen = window.__remoteSeen || new Set();
+  const jobs = [];
+  DATA.forEach((d, i) => {
+    const s = effState(d, i);
+    if ((s.confirmed || s.flagged) && !seen.has(i)) jobs.push(pushRemote(i, d, s));
+  });
+  if (jobs.length) { await Promise.all(jobs); setSync('Shared list loaded · synced ' + jobs.length + ' from this phone'); }
+}
 render();
-fetchRemote().then(function(ok){ if (ok) render(); });
+fetchRemote().then(async function(ok){
+  if (ok) {
+    if (!mergedOnce) { mergedOnce = true; await pushLocalExtras(); const ok2 = await fetchRemote(); if (ok2) render(); return; }
+    render();
+  }
+});
 setInterval(function(){
   const a = document.activeElement;
   if (a && a.tagName === 'INPUT') return;
