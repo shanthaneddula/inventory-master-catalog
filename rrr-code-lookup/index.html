@@ -20,6 +20,7 @@ main{padding:10px 12px 40px;max-width:640px;margin:0 auto}
 .code{font-size:15px;font-weight:700;background:#000;color:#fff;display:inline-block;padding:2px 8px;border-radius:6px;margin:5px 0}
 .meta{font-size:15px;line-height:1.5}
 .price{font-size:20px;font-weight:800}
+.tag{font-size:20px;font-weight:800;text-decoration:underline}
 .src{font-size:12px;color:#666}
 .empty{font-size:16px;color:#555;padding:24px 6px;text-align:center}
 .count{font-size:13px;color:#555;margin:4px 0 10px}
@@ -30,7 +31,7 @@ main{padding:10px 12px 40px;max-width:640px;margin:0 auto}
 <h1>RRR Code Lookup</h1>
 <p class="sub">Order #1418 (Dec 9, 2026) + Invoice #19881 (Dec 11, 2026) — Z Smoke Shop</p>
 <input id="q" type="text" inputmode="search" placeholder="Enter code or product name…" autocomplete="off" autocapitalize="characters">
-<div class="hint">Type the SKU / UPC code from the box. You’ll see the photo, price paid, and quantity ordered. Some codes are used for 2 products on RRR — check the name and price.</div>
+<div class="hint">Type the SKU / UPC code from the box. You’ll see the photo, price paid, quantity ordered, and tag price (cost × 2 + 20%). Some codes are used for 2 products on RRR — check the name and price.</div>
 </header>
 <main>
 <div class="count" id="count"></div>
@@ -45,9 +46,11 @@ function money(n){ return '$' + n.toFixed(2); }
 function card(d){
   const img = d.image ? '<img src="' + d.image + '" alt="">' : '<div class="noimg">No photo on RRR</div>';
   const code = d.code ? d.code : 'No code — search by name';
+  const tag = d.price * 2.2;
   return '<div class="card">' + img + '<div><div class="name">' + d.name + '</div>' +
     '<span class="code">' + code + '</span>' +
     '<div class="meta"><span class="price">' + money(d.price) + '</span> each<br>' +
+    'Tag price: <span class="tag">' + money(tag) + '</span><br>' +
     'Qty ordered: <b>' + d.qty + '</b><br>Line total: <b>' + money(d.amount) + '</b></div>' +
     '<div class="src">' + d.source + '</div></div></div>';
 }
